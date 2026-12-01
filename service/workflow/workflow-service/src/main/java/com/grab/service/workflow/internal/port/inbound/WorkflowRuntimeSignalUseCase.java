@@ -1,7 +1,7 @@
 package com.grab.service.workflow.internal.port.inbound;
 
-import com.grab.service.contract.message.workflow.WorkflowRuntimeSignalPort.SignalMessage;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeSignalPort.SignalResult;
+import com.grab.service.workflow.internal.model.SignalMessage;
+import com.grab.service.workflow.internal.model.SignalResult;
 
 public interface WorkflowRuntimeSignalUseCase {
 

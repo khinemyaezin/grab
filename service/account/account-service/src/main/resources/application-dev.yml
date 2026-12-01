@@ -1,6 +1,6 @@
 account:
   datasource:
-    url: ${ACCOUNT_DB_URL:jdbc:postgresql://localhost:5432/identity_account}
+    url: ${ACCOUNT_DB_URL:jdbc:postgresql://localhost:5432/account}
     username: ${ACCOUNT_DB_USERNAME:admin}
     password: ${ACCOUNT_DB_PASSWORD:123}
 

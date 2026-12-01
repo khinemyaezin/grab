@@ -18,7 +18,6 @@
         <module>scheduling-infrastructure</module>
         <module>manifest-adapter-persistence</module>
         <module>workflow-infrastructure</module>
-        <module>rmi-adapter</module>
         <module>redpanda-adapter</module>
         <module>catalog-domain</module>
         <module>catalog-application</module>

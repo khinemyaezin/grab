@@ -61,8 +61,7 @@ grab:
     access-token-ttl: ${AUTHORIZATION_ACCESS_TOKEN_TTL:PT15M}
     refresh-token-ttl: ${AUTHORIZATION_REFRESH_TOKEN_TTL:P7D}
     cleanup-delay: ${AUTHORIZATION_CLEANUP_DELAY:PT1H}
-    account-host: ${AUTHORIZATION_ACCOUNT_HOST:localhost}
-    account-port: ${AUTHORIZATION_ACCOUNT_PORT:1199}
+    account-base-url: ${AUTHORIZATION_ACCOUNT_HTTP_URL:http://localhost:8081}
     account-connect-timeout: ${AUTHORIZATION_CONNECT_TIMEOUT_MS:1500}
     account-read-timeout: ${AUTHORIZATION_READ_TIMEOUT_MS:3000}
     rate-limit-max-attempts: ${AUTHORIZATION_RATE_LIMIT_MAX:30}
@@ -73,7 +72,3 @@ grab:
     key-store-password: ${AUTHORIZATION_SIGNING_PASSWORD:}
     signing-alias: ${AUTHORIZATION_SIGNING_ALIAS:issuer-current}
     retiring-aliases: ${AUTHORIZATION_RETIRING_ALIASES:}
-    account-client-key-store: ${AUTHORIZATION_CLIENT_KEYSTORE:}
-    account-client-key-password: ${AUTHORIZATION_CLIENT_KEY_PASSWORD:}
-    account-trust-store: ${AUTHORIZATION_CLIENT_TRUSTSTORE:}
-    account-trust-password: ${AUTHORIZATION_CLIENT_TRUST_PASSWORD:}

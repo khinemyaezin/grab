@@ -16,25 +16,31 @@ services:
 
   account-service:
     ports:
-      - "${ACCOUNT_PORT:-1099}:1099"
+      - "${ACCOUNT_PORT:-8081}:8081"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
 
   merchandising-service:
     ports:
-      - "${MERCHANDISING_PORT:-1100}:1100"
+      - "${MERCHANDISING_PORT:-8082}:8082"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
 
   channel-service:
     ports:
-      - "${CHANNEL_PORT:-1101}:1101"
+      - "${CHANNEL_PORT:-8083}:8083"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
 
   checkout-service:
     ports:
-      - "${CHECKOUT_PORT:-1102}:1102"
+      - "${CHECKOUT_PORT:-8084}:8084"
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+
+  workflow-service:
+    ports:
+      - "${WORKFLOW_PORT:-8085}:8085"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
 

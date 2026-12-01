@@ -6,7 +6,7 @@ import com.grab.service.authorizationserver.config.AuthorizationClientProperties
 import com.grab.service.authorizationserver.core.user.IamUser;
 import com.grab.service.authorizationserver.core.user.IamUserRepository;
 import com.grab.service.authorizationserver.core.user.SelectedContext;
-import com.grab.service.contract.message.account.scim.GrabOidcClaims;
+import com.grab.service.contract.http.account.scim.GrabOidcClaims;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;

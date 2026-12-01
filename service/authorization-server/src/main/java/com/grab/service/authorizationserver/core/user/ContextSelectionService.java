@@ -3,8 +3,8 @@ package com.grab.service.authorizationserver.core.user;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.service.authorizationserver.port.outbound.ScimClientPort;
-import com.grab.service.contract.message.account.scim.ScimAccessContext;
-import com.grab.service.contract.message.account.scim.ScimAccessContextExtension;
+import com.grab.service.contract.http.account.scim.ScimAccessContext;
+import com.grab.service.contract.http.account.scim.ScimAccessContextExtension;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;

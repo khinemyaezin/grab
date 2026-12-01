@@ -22,7 +22,7 @@ COPY --from=builder --chown=appuser:appgroup /app/service/workflow/workflow-serv
 
 USER appuser
 
-EXPOSE 1103
+EXPOSE 8085
 
 ENV JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport \
     -XX:MaxRAMPercentage=75.0 \
@@ -30,12 +30,6 @@ ENV JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport \
     -Djava.security.egd=file:/dev/./urandom"
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD if [ "${GRAB_RPC_ENABLED:-false}" = "true" ]; then \
-            host="${GRAB_RPC_BIND_ADDRESS:-127.0.0.1}"; \
-            case "$host" in 0.0.0.0) host=127.0.0.1 ;; ::) host=::1 ;; esac; \
-            nc -z "$host" "${GRAB_RPC_REGISTRY_PORT:-1103}"; \
-        else \
-            kill -0 1; \
-        fi
+    CMD wget -q -O /dev/null "http://127.0.0.1:${SERVER_PORT:-8085}/actuator/health/readiness" || exit 1
 
 ENTRYPOINT ["java", "-jar", "workflow-service.jar"]

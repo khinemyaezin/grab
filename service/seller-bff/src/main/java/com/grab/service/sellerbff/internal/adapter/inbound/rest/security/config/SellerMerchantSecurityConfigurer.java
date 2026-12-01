@@ -33,11 +33,11 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
                         "/api/v1/merchants/applications/{applicationId}/submit")
                 .authenticated();
         access.requestMatchers(GET, "/api/v1/merchants/{merchantId}")
-                .hasAuthority(MerchantAuthorityManifest.PROFILE_READ);
+                .authenticated();
         access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}")
-                .hasAuthority(MerchantAuthorityManifest.PROFILE_READ);
+                .authenticated();
         access.requestMatchers(PATCH, "/api/v1/merchants/{merchantId}/profile")
-                .hasAuthority(MerchantAuthorityManifest.PROFILE_WRITE);
+                .authenticated();
         access.requestMatchers(GET, "/api/v1/merchants/{merchantId}/members")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_READ);
         access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}/members")

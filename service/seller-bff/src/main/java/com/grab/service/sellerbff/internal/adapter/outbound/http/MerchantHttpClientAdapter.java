@@ -1,0 +1,317 @@
+package com.grab.service.sellerbff.internal.adapter.outbound.http;
+
+import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
+import com.grab.service.contract.http.account.merchant.FirstPartyApplicationHttpResponse;
+import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
+import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
+import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
+import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.MerchantHttpClientMapper;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
+@Component
+public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
+
+    private static final String SERVICE_NAME = "account-service";
+
+    private final WebClient accountWebClient;
+    private final WebClientExecutor executor;
+    private final MerchantHttpClientMapper mapper;
+
+    public MerchantHttpClientAdapter(
+            @Qualifier("accountWebClient") WebClient accountWebClient,
+            WebClientExecutor executor,
+            MerchantHttpClientMapper mapper) {
+        this.accountWebClient = accountWebClient;
+        this.executor = executor;
+        this.mapper = mapper;
+    }
+
+    @Override
+    public MerchantOutboundResult startApplication(StartApplicationRecord record) {
+        MerchantHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/applications")
+                        .bodyValue(mapper.toStartRequest(record))
+                        .retrieve()
+                        .bodyToMono(MerchantHttpResponse.class));
+        return mapper.toMerchantResult(response);
+    }
+
+    @Override
+    public MerchantOutboundResult submitApplication(String applicationId, String actorId) {
+        MerchantHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/internal/v1/merchants/{merchantId}/submit")
+                                .queryParam("applicantUserId", actorId)
+                                .build(applicationId))
+                        .retrieve()
+                        .bodyToMono(MerchantHttpResponse.class));
+        return mapper.toMerchantResult(response);
+    }
+
+    @Override
+    public Optional<MerchantOutboundResult> findMerchantById(String merchantId, String actorId) {
+        if (merchantId == null || merchantId.isBlank()) {
+            return Optional.empty();
+        }
+        return executor.callOptional(SERVICE_NAME, () ->
+                        accountWebClient.get()
+                                .uri(uriBuilder -> {
+                                    var b = uriBuilder.path("/internal/v1/merchants/{merchantId}")
+                                            .queryParam("reviewerAccess", false)
+                                            .queryParam("scopedAccess", true);
+                                    if (actorId != null && !actorId.isBlank()) {
+                                        b.queryParam("actorId", actorId);
+                                    }
+                                    return b.build(merchantId);
+                                })
+                                .retrieve()
+                                .bodyToMono(MerchantHttpResponse.class))
+                .map(mapper::toMerchantResult);
+    }
+
+    @Override
+    public List<MerchantOutboundResult> listMyMerchants(String actorId) {
+        if (actorId == null || actorId.isBlank()) {
+            return Collections.emptyList();
+        }
+        List<MerchantHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/merchants/by-applicant/{applicantUserId}", actorId)
+                        .retrieve()
+                        .bodyToMono(new ParameterizedTypeReference<List<MerchantHttpResponse>>() {}));
+        return responses == null ? Collections.emptyList() : mapper.toMerchantResultList(responses);
+    }
+
+    @Override
+    public MerchantOutboundResult updateProfile(UpdateProfileRecord record) {
+        MerchantHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.put()
+                        .uri("/internal/v1/merchants/{merchantId}/profile", record.merchantId())
+                        .bodyValue(mapper.toUpdateProfileRequest(record))
+                        .retrieve()
+                        .bodyToMono(MerchantHttpResponse.class));
+        return mapper.toMerchantResult(response);
+    }
+
+    @Override
+    public StorefrontOutboundResult createStorefront(CreateStorefrontRecord record) {
+        StorefrontHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/{merchantId}/storefronts", record.merchantId())
+                        .bodyValue(mapper.toCreateStorefrontRequest(record))
+                        .retrieve()
+                        .bodyToMono(StorefrontHttpResponse.class));
+        return mapper.toStorefrontResult(response);
+    }
+
+    @Override
+    public Optional<StorefrontOutboundResult> findStorefrontById(String merchantId, String storefrontId) {
+        return executor.callOptional(SERVICE_NAME, () ->
+                        accountWebClient.get()
+                                .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}",
+                                        merchantId, storefrontId)
+                                .retrieve()
+                                .bodyToMono(StorefrontHttpResponse.class))
+                .map(mapper::toStorefrontResult);
+    }
+
+    @Override
+    public List<StorefrontOutboundResult> listStorefronts(String merchantId) {
+        List<StorefrontHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/merchants/{merchantId}/storefronts", merchantId)
+                        .retrieve()
+                        .bodyToMono(new ParameterizedTypeReference<List<StorefrontHttpResponse>>() {}));
+        return responses == null ? Collections.emptyList() : mapper.toStorefrontResultList(responses);
+    }
+
+    @Override
+    public StorefrontOutboundResult updateStorefront(UpdateStorefrontRecord record) {
+        StorefrontHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.put()
+                        .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}",
+                                record.merchantId(), record.storefrontId())
+                        .bodyValue(mapper.toUpdateStorefrontRequest(record))
+                        .retrieve()
+                        .bodyToMono(StorefrontHttpResponse.class));
+        return mapper.toStorefrontResult(response);
+    }
+
+    @Override
+    public void activateStorefront(String merchantId, String storefrontId) {
+        executor.run(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}/activate",
+                                merchantId, storefrontId)
+                        .retrieve()
+                        .bodyToMono(Void.class));
+    }
+
+    @Override
+    public void closeStorefront(String merchantId, String storefrontId) {
+        executor.run(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}/close",
+                                merchantId, storefrontId)
+                        .retrieve()
+                        .bodyToMono(Void.class));
+    }
+
+    @Override
+    public MerchantMemberOutboundResult inviteMember(InviteMemberRecord record) {
+        MemberHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/{merchantId}/members", record.merchantId())
+                        .bodyValue(mapper.toInviteMemberRequest(record))
+                        .retrieve()
+                        .bodyToMono(MemberHttpResponse.class));
+        return mapper.toMemberResult(response);
+    }
+
+    @Override
+    public MerchantMemberOutboundResult acceptInvitation(String merchantId, String memberId, String actorId) {
+        MemberHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/internal/v1/merchants/{merchantId}/members/{memberId}/accept")
+                                .queryParam("actorUserId", actorId)
+                                .build(merchantId, memberId))
+                        .retrieve()
+                        .bodyToMono(MemberHttpResponse.class));
+        return mapper.toMemberResult(response);
+    }
+
+    @Override
+    public MerchantMemberOutboundResult updateMemberRole(UpdateMemberRoleRecord record) {
+        MemberHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.put()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/internal/v1/merchants/{merchantId}/members/{memberId}/role")
+                                .queryParam("actorId", record.actorId())
+                                .queryParam("newRole", record.newRole())
+                                .build(record.merchantId(), record.memberId()))
+                        .retrieve()
+                        .bodyToMono(MemberHttpResponse.class));
+        return mapper.toMemberResult(response);
+    }
+
+    @Override
+    public void removeMember(String merchantId, String memberId, String actorId) {
+        executor.run(SERVICE_NAME, () ->
+                accountWebClient.delete()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/internal/v1/merchants/{merchantId}/members/{memberId}")
+                                .queryParam("actorId", actorId)
+                                .build(merchantId, memberId))
+                        .retrieve()
+                        .bodyToMono(Void.class));
+    }
+
+    @Override
+    public List<MerchantMemberOutboundResult> listMembers(String merchantId) {
+        List<MemberHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/merchants/{merchantId}/members", merchantId)
+                        .retrieve()
+                        .bodyToMono(new ParameterizedTypeReference<List<MemberHttpResponse>>() {}));
+        return responses == null ? Collections.emptyList() : mapper.toMemberResultList(responses);
+    }
+
+    @Override
+    public MerchantOutboundResult approveMerchant(String merchantId, String actorId) {
+        return transitionLifecycle(merchantId, "approve", actorId, null, null);
+    }
+
+    @Override
+    public MerchantOutboundResult rejectMerchant(String merchantId, String actorId, String reason) {
+        return transitionLifecycle(merchantId, "reject", actorId, reason, null);
+    }
+
+    @Override
+    public MerchantOutboundResult requestChanges(String merchantId, String actorId, String comments) {
+        return transitionLifecycle(merchantId, "request-changes", actorId, null, comments);
+    }
+
+    @Override
+    public MerchantOutboundResult suspendMerchant(String merchantId, String actorId, String reason) {
+        return transitionLifecycle(merchantId, "suspend", actorId, reason, null);
+    }
+
+    @Override
+    public MerchantOutboundResult reactivateMerchant(String merchantId, String actorId) {
+        return transitionLifecycle(merchantId, "reactivate", actorId, null, null);
+    }
+
+    @Override
+    public MerchantOutboundResult closeMerchant(String merchantId, String actorId) {
+        return transitionLifecycle(merchantId, "close", actorId, null, null);
+    }
+
+    private MerchantOutboundResult transitionLifecycle(
+            String merchantId, String action, String actorId, String reason, String comments) {
+        MerchantHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri(uriBuilder -> {
+                            var b = uriBuilder.path("/internal/v1/merchants/{merchantId}/" + action)
+                                    .queryParam("actorId", actorId);
+                            if (reason != null) {
+                                b.queryParam("reason", reason);
+                            }
+                            if (comments != null) {
+                                b.queryParam("comments", comments);
+                            }
+                            return b.build(merchantId);
+                        })
+                        .retrieve()
+                        .bodyToMono(MerchantHttpResponse.class));
+        return mapper.toMerchantResult(response);
+    }
+
+    @Override
+    public List<MerchantOutboundResult> listReviewQueue(String status) {
+        List<MerchantHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri(uriBuilder -> {
+                            var b = uriBuilder.path("/internal/v1/merchants/review-queue");
+                            if (status != null) {
+                                b.queryParam("status", status);
+                            }
+                            return b.build();
+                        })
+                        .retrieve()
+                        .bodyToMono(new ParameterizedTypeReference<List<MerchantHttpResponse>>() {}));
+        return responses == null ? Collections.emptyList() : mapper.toMerchantResultList(responses);
+    }
+
+    @Override
+    public C2CApplicationOutboundResult getC2CApplication(String applicantUserId) {
+        return executor.callOptional(SERVICE_NAME, () ->
+                        accountWebClient.get()
+                                .uri("/internal/v1/merchants/applications/c2c/{applicantUserId}", applicantUserId)
+                                .retrieve()
+                                .bodyToMono(C2CApplicationHttpResponse.class))
+                .map(mapper::toC2CResult)
+                .orElse(null);
+    }
+
+    @Override
+    public FirstPartyRetailerApplicationOutboundResult getFirstPartyApplication(String applicantUserId) {
+        return executor.callOptional(SERVICE_NAME, () ->
+                        accountWebClient.get()
+                                .uri("/internal/v1/merchants/applications/first-party/{applicantUserId}", applicantUserId)
+                                .retrieve()
+                                .bodyToMono(FirstPartyApplicationHttpResponse.class))
+                .map(mapper::toFirstPartyResult)
+                .orElse(null);
+    }
+}

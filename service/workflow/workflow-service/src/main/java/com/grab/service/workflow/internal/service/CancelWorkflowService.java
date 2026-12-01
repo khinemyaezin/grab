@@ -2,7 +2,8 @@ package com.grab.service.workflow.internal.service;
 
 import com.grab.framework.id.impl.CommonId;
 import com.grab.framework.workflow.WorkflowRuntime;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeCommandPort;
+import com.grab.service.workflow.internal.model.CancelMessage;
+import com.grab.service.workflow.internal.model.OperationResult;
 import com.grab.service.workflow.internal.port.inbound.CancelWorkflowUseCase;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -23,7 +24,7 @@ public class CancelWorkflowService implements CancelWorkflowUseCase {
     }
 
     @Override
-    public WorkflowRuntimeCommandPort.OperationResult execute(WorkflowRuntimeCommandPort.CancelMessage message) {
+    public OperationResult execute(CancelMessage message) {
         Instant now = clock.instant();
         WorkflowRuntime.RuntimeOperationResult result = runtime.cancel(
                 message.callerScope(),
@@ -31,7 +32,7 @@ public class CancelWorkflowService implements CancelWorkflowUseCase {
                 message.reason(),
                 now
         );
-        return new WorkflowRuntimeCommandPort.OperationResult(
+        return new OperationResult(
                 new CommonId(result.executionId()),
                 result.status().name()
         );

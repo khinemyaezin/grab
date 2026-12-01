@@ -3,7 +3,7 @@ package com.grab.service.authorizationserver.core.token;
 import com.grab.service.authorizationserver.config.AuthorizationClientPolicies;
 import com.grab.service.authorizationserver.core.user.IamUserRepository;
 import com.grab.service.authorizationserver.core.user.SelectedContext;
-import com.grab.service.contract.message.account.scim.GrabOidcClaims;
+import com.grab.service.contract.http.account.scim.GrabOidcClaims;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames;

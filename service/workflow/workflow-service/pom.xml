@@ -23,12 +23,7 @@
         </dependency>
         <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>
-            <artifactId>rmi-adapter</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.coolstuff.ecommerce.grab</groupId>
-            <artifactId>workflow-message-contract</artifactId>
+            <artifactId>workflow-http-contract</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -92,6 +87,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

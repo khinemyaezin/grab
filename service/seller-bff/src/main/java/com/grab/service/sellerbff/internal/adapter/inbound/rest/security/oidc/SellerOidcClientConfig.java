@@ -5,7 +5,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.slf4j.MDC;
 import org.springframework.http.client.ClientHttpRequestFactory;
+import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.http.ResponseEntity;
@@ -90,6 +92,22 @@ class SellerOidcClientConfig {
         return requests;
     }
 
+    private static RestTemplate newIssuerRestTemplate(ClientHttpRequestFactory requestFactory) {
+        RestTemplate rest = new RestTemplate(requestFactory);
+        rest.getInterceptors().add(traceIdInterceptor());
+        return rest;
+    }
+
+    static ClientHttpRequestInterceptor traceIdInterceptor() {
+        return (request, body, execution) -> {
+            String traceId = MDC.get("traceId");
+            if (traceId != null && !traceId.isBlank() && !request.getHeaders().containsKey("X-Trace-Id")) {
+                request.getHeaders().add("X-Trace-Id", traceId);
+            }
+            return execution.execute(request, body);
+        };
+    }
+
     @Bean
     @ConditionalOnMissingBean(ClientRegistrationRepository.class)
     ClientRegistrationRepository sellerClientRegistrations(SellerOidcProperties properties,
@@ -98,7 +116,7 @@ class SellerOidcClientConfig {
                 ? properties.issuer() + "/.well-known/openid-configuration" : properties.metadataUri();
         Map<String, Object> metadata;
         try {
-            RestTemplate rest = new RestTemplate(sellerIssuerRequests);
+            RestTemplate rest = newIssuerRestTemplate(sellerIssuerRequests);
             ResponseEntity<Map<String, Object>> responseEntity = rest.exchange(discoveryUri,
                     org.springframework.http.HttpMethod.GET, null,
                     new ParameterizedTypeReference<>() {
@@ -142,7 +160,7 @@ class SellerOidcClientConfig {
     JwtDecoderFactory<ClientRegistration> sellerIdTokenDecoderFactory(SellerOidcProperties properties,
                                                                       ClientHttpRequestFactory sellerIssuerRequests) {
         return registration -> {
-            RestTemplate jwks = new RestTemplate(sellerIssuerRequests);
+            RestTemplate jwks = newIssuerRestTemplate(sellerIssuerRequests);
             NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(registration.getProviderDetails().getJwkSetUri())
                     .jwsAlgorithm(org.springframework.security.oauth2.jose.jws.SignatureAlgorithm.RS256)
                     .restOperations(jwks).build();
@@ -157,7 +175,7 @@ class SellerOidcClientConfig {
     @Bean
     OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> sellerAuthorizationCodeClient(
             ClientHttpRequestFactory sellerIssuerRequests) {
-        RestTemplate rest = new RestTemplate(sellerIssuerRequests);
+        RestTemplate rest = newIssuerRestTemplate(sellerIssuerRequests);
         rest.getMessageConverters().add(0, new OAuth2AccessTokenResponseHttpMessageConverter());
         rest.setErrorHandler(new OAuth2ErrorResponseErrorHandler());
         DefaultAuthorizationCodeTokenResponseClient client = new DefaultAuthorizationCodeTokenResponseClient();
@@ -168,7 +186,7 @@ class SellerOidcClientConfig {
     @Bean
     OAuth2AccessTokenResponseClient<OAuth2RefreshTokenGrantRequest> sellerRefreshTokenClient(
             ClientHttpRequestFactory sellerIssuerRequests) {
-        RestTemplate rest = new RestTemplate(sellerIssuerRequests);
+        RestTemplate rest = newIssuerRestTemplate(sellerIssuerRequests);
         rest.getMessageConverters().add(0, new OAuth2AccessTokenResponseHttpMessageConverter());
         rest.setErrorHandler(new OAuth2ErrorResponseErrorHandler());
         DefaultRefreshTokenTokenResponseClient client = new DefaultRefreshTokenTokenResponseClient();
@@ -183,7 +201,7 @@ class SellerOidcClientConfig {
         ClientRegistration registration = requiredRegistration(registrations);
         String uri = configuredOrDiscovered(properties, properties.introspectionEndpoint(), registration,
                 "introspection_endpoint", "introspection-uri");
-        RestTemplate rest = new RestTemplate(sellerIssuerRequests);
+        RestTemplate rest = newIssuerRestTemplate(sellerIssuerRequests);
         rest.getInterceptors().add(new BasicAuthenticationInterceptor(
                 properties.resourceClientId(), properties.resourceClientSecret()));
         rest.setErrorHandler(new OAuth2ErrorResponseErrorHandler());

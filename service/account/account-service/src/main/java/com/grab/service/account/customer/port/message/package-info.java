@@ -1,2 +1,0 @@
-@org.springframework.modulith.NamedInterface("port")
-package com.grab.service.account.customer.port.message;

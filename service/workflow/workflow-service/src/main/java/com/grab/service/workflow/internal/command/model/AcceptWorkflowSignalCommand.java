@@ -1,8 +1,8 @@
 package com.grab.service.workflow.internal.command.model;
 
 import com.grab.framework.cqrs.command.Command;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeSignalPort.SignalMessage;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeSignalPort.SignalResult;
+import com.grab.service.workflow.internal.model.SignalMessage;
+import com.grab.service.workflow.internal.model.SignalResult;
 
 public record AcceptWorkflowSignalCommand(
         SignalMessage message

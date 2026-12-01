@@ -1,7 +1,7 @@
 package com.grab.service.workflow.internal.command.handler;
 
 import com.grab.framework.cqrs.command.CommandHandler;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeCommandPort.OperationResult;
+import com.grab.service.workflow.internal.model.OperationResult;
 import com.grab.service.workflow.internal.command.model.CancelWorkflowRuntimeCommand;
 import com.grab.service.workflow.internal.config.WorkflowConcurrencyRetryable;
 import com.grab.service.workflow.internal.config.WorkflowTransactional;

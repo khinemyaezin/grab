@@ -2,7 +2,8 @@ package com.grab.service.workflow.internal.service;
 
 import com.grab.framework.id.impl.CommonId;
 import com.grab.framework.workflow.WorkflowRuntime;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeCommandPort;
+import com.grab.service.workflow.internal.model.RetryIncidentMessage;
+import com.grab.service.workflow.internal.model.OperationResult;
 import com.grab.service.workflow.internal.port.inbound.RetryWorkflowIncidentUseCase;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -23,7 +24,7 @@ public class RetryWorkflowIncidentService implements RetryWorkflowIncidentUseCas
     }
 
     @Override
-    public WorkflowRuntimeCommandPort.OperationResult execute(WorkflowRuntimeCommandPort.RetryIncidentMessage message) {
+    public OperationResult execute(RetryIncidentMessage message) {
         Instant now = clock.instant();
         WorkflowRuntime.RuntimeOperationResult result = runtime.retryIncident(
                 message.callerScope(),
@@ -31,7 +32,7 @@ public class RetryWorkflowIncidentService implements RetryWorkflowIncidentUseCas
                 message.reason(),
                 now
         );
-        return new WorkflowRuntimeCommandPort.OperationResult(
+        return new OperationResult(
                 new CommonId(result.executionId()),
                 result.status().name()
         );

@@ -6,7 +6,8 @@ import com.grab.framework.workflow.WorkflowDefinition;
 import com.grab.framework.workflow.WorkflowDefinitionRegistry;
 import com.grab.framework.workflow.WorkflowPayloadCodec;
 import com.grab.framework.workflow.WorkflowRuntime;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeCommandPort;
+import com.grab.service.workflow.internal.model.StartMessage;
+import com.grab.service.workflow.internal.model.StartResult;
 import com.grab.service.workflow.internal.port.inbound.StartWorkflowUseCase;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,7 +44,7 @@ public class StartWorkflowService implements StartWorkflowUseCase {
     }
 
     @Override
-    public WorkflowRuntimeCommandPort.StartResult execute(WorkflowRuntimeCommandPort.StartMessage message) {
+    public StartResult execute(StartMessage message) {
         if (!startsEnabled) {
             throw new IllegalStateException("Workflow starts are disabled");
         }
@@ -62,7 +63,7 @@ public class StartWorkflowService implements StartWorkflowUseCase {
                 executionId,
                 now
         );
-        return new WorkflowRuntimeCommandPort.StartResult(
+        return new StartResult(
                 new CommonId(result.execution().state().executionId()),
                 result.execution().state().workflowName(),
                 result.execution().state().definitionVersion(),

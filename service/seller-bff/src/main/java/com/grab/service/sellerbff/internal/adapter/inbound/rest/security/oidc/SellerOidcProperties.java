@@ -5,7 +5,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 
@@ -17,11 +16,6 @@ public record SellerOidcProperties(String issuer, String audience, List<String> 
                                    String tokenEndpoint, String jwkSetEndpoint,
                                    String userInfoEndpoint, String introspectionEndpoint,
                                    String revocationEndpoint, String logoutEndpoint,
-                                   String accountHost, int registrationPort,
-                                   Path accountKeyStore, String accountKeyPassword,
-                                   Path accountTrustStore, String accountTrustPassword,
-                                   @DefaultValue("2s") Duration accountConnectTimeout,
-                                   @DefaultValue("6s") Duration accountReadTimeout,
                                    @DefaultValue("true") boolean secureCookies,
                                    @DefaultValue("GRAB_SELLER_SESSION") String cookieName,
                                    @DefaultValue("grab:seller") String redisNamespace,
@@ -73,10 +67,6 @@ public record SellerOidcProperties(String issuer, String audience, List<String> 
         validateOptionalEndpoint("token-endpoint", tokenEndpoint);
         validateOptionalEndpoint("jwk-set-endpoint", jwkSetEndpoint);
         validateOptionalEndpoint("user-info-endpoint", userInfoEndpoint);
-        requireText("account-host", accountHost);
-        if (registrationPort < 1 || registrationPort > 65535) {
-            throw invalid("registration-port", "must be a valid TCP port");
-        }
         if (!cookieName.matches("[A-Za-z0-9_-]+")) {
             throw invalid("cookie-name", "must contain only letters, digits, hyphens or underscores");
         }
@@ -92,8 +82,6 @@ public record SellerOidcProperties(String issuer, String audience, List<String> 
         if (refreshSkew.compareTo(Duration.ZERO) < 0) {
             throw invalid("refresh-skew", "must not be negative");
         }
-        validateHttpTimeout("account-connect-timeout", accountConnectTimeout);
-        validateHttpTimeout("account-read-timeout", accountReadTimeout);
         Duration maxCallBudget = lockTtl.minusSeconds(6).dividedBy(2);
         if (lockTtl.compareTo(Duration.ofSeconds(10)) < 0 || maxCallBudget.isNegative()) {
             throw invalid("lock-ttl", "must allow the configured dependency timeout budget and lease renewal margin");
@@ -101,9 +89,6 @@ public record SellerOidcProperties(String issuer, String audience, List<String> 
         Duration callBudget = connectTimeout.plus(readTimeout);
         if (callBudget.compareTo(maxCallBudget) > 0) {
             throw invalid("connect-timeout and read-timeout", "must total at most " + maxCallBudget);
-        }
-        if (accountConnectTimeout.plus(accountReadTimeout).compareTo(maxCallBudget) > 0) {
-            throw invalid("account-connect-timeout and account-read-timeout", "must total at most " + maxCallBudget);
         }
         if (revocationRetryDelay == null || revocationRetryDelay.compareTo(Duration.ofMillis(1)) < 0) {
             throw invalid("revocation-retry-delay", "must be at least 1ms");

@@ -1,21 +1,24 @@
 package com.grab.service.channel.saleschannel.internal.adapter;
 
-import com.grab.service.contract.message.channel.region.RegionPort;
-import com.grab.service.channel.saleschannel.internal.config.SalesChannelTransactional;
+import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.id.Id;
+import com.grab.service.channel.saleschannel.internal.config.SalesChannelTransactional;
+import com.region.application.model.read.GetRegionQuery;
+import com.region.application.model.read.RegionResult;
 import com.saleschannel.application.port.outbound.RegionStatusPort;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 
-import java.rmi.RemoteException;
+import java.util.Optional;
 
 @Component
 public class RegionStatusAdapter implements RegionStatusPort {
 
-    private final RegionPort regionPort;
+    private final QueryBus queryBus;
 
-    public RegionStatusAdapter(RegionPort regionPort) {
-        this.regionPort = regionPort;
+    public RegionStatusAdapter(@Qualifier("channelQueryBus") QueryBus queryBus) {
+        this.queryBus = queryBus;
     }
 
     @Override
@@ -24,12 +27,7 @@ public class RegionStatusAdapter implements RegionStatusPort {
         if (regionId == null) {
             return false;
         }
-        try {
-            var region = regionPort.findRegionById(regionId);
-            return region != null && region.active();
-        } catch (RemoteException exception) {
-            throw new IllegalStateException("Local region lookup failed", exception);
-        }
+        Optional<RegionResult> region = queryBus.dispatch(new GetRegionQuery(regionId.getValue()));
+        return region.map(result -> "ACTIVE".equalsIgnoreCase(result.status())).orElse(false);
     }
 }
-

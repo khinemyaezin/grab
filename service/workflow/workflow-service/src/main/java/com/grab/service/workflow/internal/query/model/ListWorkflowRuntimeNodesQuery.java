@@ -2,7 +2,7 @@ package com.grab.service.workflow.internal.query.model;
 
 import com.grab.framework.cqrs.query.Query;
 import com.grab.framework.id.Id;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeQueryPort.WorkflowNodeView;
+import com.grab.service.workflow.internal.model.WorkflowNodeView;
 
 import java.util.List;
 
