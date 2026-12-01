@@ -10,13 +10,12 @@ import com.grab.redpanda.adapter.exception.InvalidRedpandaMessageException;
 import com.grab.redpanda.adapter.message.RedpandaHeaders;
 import com.grab.redpanda.adapter.message.RedpandaInboundMessage;
 import com.grab.redpanda.adapter.message.RedpandaOutboundMessage;
-import com.grab.redpanda.adapter.publisher.DefaultProducerRecordFactory;
 import com.grab.redpanda.adapter.publisher.KafkaTemplateRedpandaPublisher;
-import com.grab.redpanda.adapter.publisher.ProducerRecordFactory;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.MockConsumer;
 import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.Headers;
 import org.apache.kafka.common.header.internals.RecordHeaders;
@@ -54,10 +53,8 @@ class RedpandaIntegrationEventFlowTest {
     @Test
     void publishesOutboundMessageWithHeadersAndConsumesIntoApplicationHandler() {
         RecordingStringKafkaTemplate stringTemplate = new RecordingStringKafkaTemplate();
-        ProducerRecordFactory recordFactory = new DefaultProducerRecordFactory();
         KafkaTemplateRedpandaPublisher publisher = new KafkaTemplateRedpandaPublisher(
                 stringTemplate,
-                recordFactory,
                 SHARED_TOPIC,
                 Duration.ofSeconds(5)
         );
@@ -117,12 +114,31 @@ class RedpandaIntegrationEventFlowTest {
     }
 
     @Test
-    void propagatesBrokerSendFailureOnPublish() {
-        FailingStringKafkaTemplate failingTemplate = new FailingStringKafkaTemplate();
-        ProducerRecordFactory recordFactory = new DefaultProducerRecordFactory();
-        KafkaTemplateRedpandaPublisher publisher = new KafkaTemplateRedpandaPublisher(
-                failingTemplate,
-                recordFactory,
+    void normalizesBlankPartitionKeyToNull() {
+        RedpandaOutboundMessage outboundMessage = new RedpandaOutboundMessage(
+                UUID.randomUUID(),
+                SAMPLE_EVENT_TYPE,
+                1,
+                "   ",
+                Instant.now(),
+                null,
+                "{\"ok\":true}"
+        );
+
+        assertThat(outboundMessage.partitionKey()).isNull();
+    }
+
+    @Test
+    void propagatesAsyncAndSyncBrokerSendFailuresOnPublish() {
+        FailingStringKafkaTemplate asyncFailingTemplate = new FailingStringKafkaTemplate(false);
+        KafkaTemplateRedpandaPublisher asyncPublisher = new KafkaTemplateRedpandaPublisher(
+                asyncFailingTemplate,
+                SHARED_TOPIC,
+                Duration.ofSeconds(1)
+        );
+        FailingStringKafkaTemplate syncFailingTemplate = new FailingStringKafkaTemplate(true);
+        KafkaTemplateRedpandaPublisher syncPublisher = new KafkaTemplateRedpandaPublisher(
+                syncFailingTemplate,
                 SHARED_TOPIC,
                 Duration.ofSeconds(1)
         );
@@ -137,9 +153,60 @@ class RedpandaIntegrationEventFlowTest {
                 "{\"variantId\":\"variant-2\"}"
         );
 
-        assertThatThrownBy(() -> publisher.publish(message))
+        assertThatThrownBy(() -> asyncPublisher.publish(message))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Failed to publish message to Redpanda");
+        assertThatThrownBy(() -> syncPublisher.publish(message))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Failed to publish message to Redpanda");
+    }
+
+    @Test
+    void wildcardSubscriptionRespectsIgnoredEventsAndRejectsInvalidRuleSyntax() {
+        RedpandaMessageFilter filter = new ConfiguredRedpandaMessageFilter(
+                List.of("*"),
+                List.of("account.customer.registered", SAMPLE_EVENT_TYPE + ":2")
+        );
+
+        assertThat(filter.evaluate(SAMPLE_EVENT_TYPE, 1)).isEqualTo(RedpandaMessageFilter.FilterDecision.ACCEPT);
+        assertThat(filter.evaluate(SAMPLE_EVENT_TYPE, 2)).isEqualTo(RedpandaMessageFilter.FilterDecision.SKIP);
+        assertThat(filter.evaluate("account.customer.registered", 1))
+                .isEqualTo(RedpandaMessageFilter.FilterDecision.SKIP);
+
+        assertThatThrownBy(() -> new ConfiguredRedpandaMessageFilter(List.of("foo:v1"), List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Invalid event rule");
+        assertThatThrownBy(() -> new ConfiguredRedpandaMessageFilter(List.of("foo:0"), List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("positive");
+    }
+
+    @Test
+    void skipsOldIgnoredMessagesWithoutSendingToDeadLetterTopic() {
+        Instant fixedNow = Instant.parse("2026-12-20T00:00:00Z");
+        Clock fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC);
+        InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), fixedClock);
+        RedpandaMessageFilter filter = new ConfiguredRedpandaMessageFilter(
+                List.of(SAMPLE_EVENT_TYPE),
+                List.of("account.customer.registered")
+        );
+        AtomicInteger handledCount = new AtomicInteger(0);
+        RedpandaMessageHandler handler = message -> handledCount.incrementAndGet();
+        RedpandaConsumerListener listener = new RedpandaConsumerListener(reader, filter, handler);
+
+        Instant oldOccurredAt = Instant.parse("2026-12-01T00:00:00Z");
+        ConsumerRecord<String, byte[]> oldIgnoredRecord = buildRawRecord(
+                "account.customer.registered",
+                1,
+                oldOccurredAt,
+                "{}".getBytes(StandardCharsets.UTF_8),
+                0L
+        );
+        AtomicBoolean acknowledged = new AtomicBoolean(false);
+        listener.onMessage(oldIgnoredRecord, () -> acknowledged.set(true));
+
+        assertThat(acknowledged).isTrue();
+        assertThat(handledCount.get()).isZero();
     }
 
     @Test
@@ -172,6 +239,7 @@ class RedpandaIntegrationEventFlowTest {
         ConsumerRecord<String, byte[]> ignoredRecord = buildRawRecord(
                 "account.customer.registered",
                 1,
+                Instant.now(),
                 ignoredPayload,
                 0L
         );
@@ -181,7 +249,13 @@ class RedpandaIntegrationEventFlowTest {
         assertThat(handlerAttempts.get()).isZero();
 
         byte[] unknownPayload = "{\"x\":1}".getBytes(StandardCharsets.UTF_8);
-        ConsumerRecord<String, byte[]> unknownRecord = buildRawRecord("unknown.event.type", 1, unknownPayload, 1L);
+        ConsumerRecord<String, byte[]> unknownRecord = buildRawRecord(
+                "unknown.event.type",
+                1,
+                Instant.now(),
+                unknownPayload,
+                1L
+        );
         boolean unknownHandled = invokeWithErrorHandler(listener, errorHandler, kafkaConsumer, unknownRecord, 1);
         assertThat(unknownHandled).isTrue();
 
@@ -189,6 +263,7 @@ class RedpandaIntegrationEventFlowTest {
         ConsumerRecord<String, byte[]> unsupportedRecord = buildRawRecord(
                 SAMPLE_EVENT_TYPE,
                 2,
+                Instant.now(),
                 unsupportedVersionPayload,
                 2L
         );
@@ -196,7 +271,13 @@ class RedpandaIntegrationEventFlowTest {
         assertThat(unsupportedHandled).isTrue();
 
         byte[] validPayload = "{\"variantId\":\"v-fail\"}".getBytes(StandardCharsets.UTF_8);
-        ConsumerRecord<String, byte[]> transientRecord = buildRawRecord(SAMPLE_EVENT_TYPE, 1, validPayload, 3L);
+        ConsumerRecord<String, byte[]> transientRecord = buildRawRecord(
+                SAMPLE_EVENT_TYPE,
+                1,
+                Instant.now(),
+                validPayload,
+                3L
+        );
         boolean transientHandled = invokeWithErrorHandler(listener, errorHandler, kafkaConsumer, transientRecord, 3);
         assertThat(transientHandled).isTrue();
         assertThat(handlerAttempts.get()).isEqualTo(3);
@@ -218,37 +299,25 @@ class RedpandaIntegrationEventFlowTest {
     }
 
     @Test
-    void rejectsExpiredOrMalformedInboundMessages() {
+    void rejectsExpiredMalformedOrInvalidUtf8InboundMessages() {
         Instant fixedNow = Instant.parse("2026-12-10T00:00:00Z");
         Clock fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC);
         InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), fixedClock);
 
-        Headers expiredHeaders = new RecordHeaders();
-        String eventId = UUID.randomUUID().toString();
         Instant oldTimestamp = Instant.parse("2026-12-01T00:00:00Z");
-        expiredHeaders.add(RedpandaHeaders.EVENT_ID, eventId.getBytes(StandardCharsets.UTF_8));
-        expiredHeaders.add(RedpandaHeaders.EVENT_TYPE, SAMPLE_EVENT_TYPE.getBytes(StandardCharsets.UTF_8));
-        expiredHeaders.add(RedpandaHeaders.SCHEMA_VERSION, "1".getBytes(StandardCharsets.UTF_8));
-        expiredHeaders.add(RedpandaHeaders.OCCURRED_AT, oldTimestamp.toString().getBytes(StandardCharsets.UTF_8));
-        byte[] payload = "{}".getBytes(StandardCharsets.UTF_8);
-        ConsumerRecord<String, byte[]> expiredRecord = new ConsumerRecord<>(
-                SHARED_TOPIC,
-                0,
-                0L,
-                oldTimestamp.toEpochMilli(),
-                TimestampType.CREATE_TIME,
-                0,
-                payload.length,
-                "key-1",
-                payload,
-                expiredHeaders,
-                Optional.empty()
+        ConsumerRecord<String, byte[]> expiredRecord = buildRawRecord(
+                SAMPLE_EVENT_TYPE,
+                1,
+                oldTimestamp,
+                "{}".getBytes(StandardCharsets.UTF_8),
+                0L
         );
 
         assertThatThrownBy(() -> reader.read(expiredRecord))
                 .isInstanceOf(InvalidRedpandaMessageException.class)
                 .hasMessageContaining("replay window");
 
+        byte[] payload = "{}".getBytes(StandardCharsets.UTF_8);
         ConsumerRecord<String, byte[]> missingHeaderRecord = new ConsumerRecord<>(
                 SHARED_TOPIC,
                 0,
@@ -266,6 +335,19 @@ class RedpandaIntegrationEventFlowTest {
         assertThatThrownBy(() -> reader.read(missingHeaderRecord))
                 .isInstanceOf(InvalidRedpandaMessageException.class)
                 .hasMessageContaining("Missing required header");
+
+        byte[] invalidUtf8 = new byte[]{(byte) 0xFF, (byte) 0xFE};
+        ConsumerRecord<String, byte[]> invalidUtf8Record = buildRawRecord(
+                SAMPLE_EVENT_TYPE,
+                1,
+                fixedNow,
+                invalidUtf8,
+                2L
+        );
+
+        assertThatThrownBy(() -> reader.read(invalidUtf8Record))
+                .isInstanceOf(InvalidRedpandaMessageException.class)
+                .hasMessageContaining("UTF-8");
     }
 
     private boolean invokeWithErrorHandler(
@@ -310,22 +392,23 @@ class RedpandaIntegrationEventFlowTest {
     private ConsumerRecord<String, byte[]> buildRawRecord(
             String eventType,
             int schemaVersion,
+            Instant occurredAt,
             byte[] payload,
             long offset
     ) {
         Headers headers = new RecordHeaders();
         String eventId = UUID.randomUUID().toString();
-        String occurredAt = Instant.now().toString();
+        String occurredAtText = occurredAt.toString();
         headers.add(RedpandaHeaders.EVENT_ID, eventId.getBytes(StandardCharsets.UTF_8));
         headers.add(RedpandaHeaders.EVENT_TYPE, eventType.getBytes(StandardCharsets.UTF_8));
         headers.add(RedpandaHeaders.SCHEMA_VERSION, Integer.toString(schemaVersion).getBytes(StandardCharsets.UTF_8));
-        headers.add(RedpandaHeaders.OCCURRED_AT, occurredAt.getBytes(StandardCharsets.UTF_8));
+        headers.add(RedpandaHeaders.OCCURRED_AT, occurredAtText.getBytes(StandardCharsets.UTF_8));
         headers.add(RedpandaHeaders.CONTENT_TYPE, RedpandaHeaders.JSON_CONTENT_TYPE.getBytes(StandardCharsets.UTF_8));
         return new ConsumerRecord<>(
                 SHARED_TOPIC,
                 0,
                 offset,
-                Instant.now().toEpochMilli(),
+                occurredAt.toEpochMilli(),
                 TimestampType.CREATE_TIME,
                 0,
                 payload.length,
@@ -366,13 +449,19 @@ class RedpandaIntegrationEventFlowTest {
 
     static final class FailingStringKafkaTemplate extends KafkaTemplate<String, String> {
 
+        private final boolean throwSynchronously;
+
         @SuppressWarnings("unchecked")
-        FailingStringKafkaTemplate() {
+        FailingStringKafkaTemplate(boolean throwSynchronously) {
             super((ProducerFactory<String, String>) () -> null);
+            this.throwSynchronously = throwSynchronously;
         }
 
         @Override
         public CompletableFuture<SendResult<String, String>> send(ProducerRecord<String, String> record) {
+            if (throwSynchronously) {
+                throw new TimeoutException("Metadata timeout");
+            }
             CompletableFuture<SendResult<String, String>> failed = new CompletableFuture<>();
             failed.completeExceptionally(new RuntimeException("Broker unavailable"));
             return failed;

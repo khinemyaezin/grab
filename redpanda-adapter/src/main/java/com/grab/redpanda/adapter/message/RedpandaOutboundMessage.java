@@ -32,6 +32,7 @@ public record RedpandaOutboundMessage(
             throw new IllegalArgumentException("payload must not be blank");
         }
         eventType = eventType.trim();
+        partitionKey = partitionKey == null || partitionKey.isBlank() ? null : partitionKey.trim();
         contentType = contentType == null || contentType.isBlank()
                 ? RedpandaHeaders.JSON_CONTENT_TYPE
                 : contentType.trim();

@@ -25,7 +25,10 @@ public final class ConfiguredRedpandaMessageFilter implements RedpandaMessageFil
 
         Set<String> parsedIgnoredExact = new HashSet<>();
         Set<String> parsedIgnoredTypes = new HashSet<>();
-        parseRules(ignoredEvents, parsedIgnoredExact, parsedIgnoredTypes);
+        boolean ignoreWildcard = parseRules(ignoredEvents, parsedIgnoredExact, parsedIgnoredTypes);
+        if (ignoreWildcard) {
+            throw new IllegalArgumentException("ignoredEvents must not contain wildcard '*'");
+        }
 
         this.acceptAll = wildcard;
         this.acceptedExact = Set.copyOf(parsedAcceptedExact);
@@ -41,14 +44,14 @@ public final class ConfiguredRedpandaMessageFilter implements RedpandaMessageFil
         }
         String normalizedType = eventType.trim();
         String exactKey = normalizedType + VERSION_SEPARATOR + schemaVersion;
+        if (ignoredExact.contains(exactKey) || ignoredTypes.contains(normalizedType)) {
+            return FilterDecision.SKIP;
+        }
         if (acceptAll) {
             return FilterDecision.ACCEPT;
         }
         if (acceptedExact.contains(exactKey) || acceptedTypes.contains(normalizedType)) {
             return FilterDecision.ACCEPT;
-        }
-        if (ignoredExact.contains(exactKey) || ignoredTypes.contains(normalizedType)) {
-            return FilterDecision.SKIP;
         }
         return FilterDecision.REJECT;
     }
@@ -74,12 +77,42 @@ public final class ConfiguredRedpandaMessageFilter implements RedpandaMessageFil
                 wildcardFound = true;
                 continue;
             }
-            if (trimmed.contains(VERSION_SEPARATOR)) {
-                exactTargets.add(trimmed);
+            int separatorIndex = trimmed.indexOf(VERSION_SEPARATOR);
+            if (separatorIndex >= 0) {
+                String normalizedExact = parseExactRule(trimmed, separatorIndex);
+                exactTargets.add(normalizedExact);
             } else {
                 typeTargets.add(trimmed);
             }
         }
         return wildcardFound;
+    }
+
+    private static String parseExactRule(String entry, int separatorIndex) {
+        int nextSeparator = entry.indexOf(VERSION_SEPARATOR, separatorIndex + 1);
+        if (nextSeparator >= 0) {
+            throw new IllegalArgumentException("Invalid event rule syntax: " + entry);
+        }
+        String rawType = entry.substring(0, separatorIndex);
+        String eventType = rawType.trim();
+        String rawVersion = entry.substring(separatorIndex + 1);
+        String versionText = rawVersion.trim();
+        if (eventType.isEmpty() || versionText.isEmpty()) {
+            throw new IllegalArgumentException("Invalid event rule syntax: " + entry);
+        }
+        int version = parsePositiveVersion(versionText, entry);
+        return eventType + VERSION_SEPARATOR + version;
+    }
+
+    private static int parsePositiveVersion(String versionText, String entry) {
+        try {
+            int version = Integer.parseInt(versionText);
+            if (version < 1) {
+                throw new IllegalArgumentException("Event rule version must be positive: " + entry);
+            }
+            return version;
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Invalid event rule version: " + entry, exception);
+        }
     }
 }

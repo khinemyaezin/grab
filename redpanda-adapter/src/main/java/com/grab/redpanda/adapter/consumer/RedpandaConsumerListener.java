@@ -34,14 +34,14 @@ public final class RedpandaConsumerListener implements AcknowledgingMessageListe
         Objects.requireNonNull(record, "record is required");
         Objects.requireNonNull(acknowledgment, "acknowledgment is required");
 
-        RedpandaInboundMessage inboundMessage = messageReader.read(record);
-        String eventType = inboundMessage.eventType();
-        int schemaVersion = inboundMessage.schemaVersion();
-        UUID messageId = inboundMessage.messageId();
+        InboundMessageReader.EnvelopeHeader envelopeHeader = messageReader.readEnvelopeHeader(record);
+        UUID messageId = envelopeHeader.messageId();
+        String eventType = envelopeHeader.eventType();
+        int schemaVersion = envelopeHeader.schemaVersion();
 
         RedpandaMessageFilter.FilterDecision decision = messageFilter.evaluate(eventType, schemaVersion);
         if (decision == RedpandaMessageFilter.FilterDecision.SKIP) {
-            log.debug("Skipping unsubscribed Redpanda message eventType={} messageId={}", eventType, messageId);
+            log.debug("Skipping ignored Redpanda message eventType={} messageId={}", eventType, messageId);
             acknowledgment.acknowledge();
             return;
         }
@@ -51,6 +51,7 @@ public final class RedpandaConsumerListener implements AcknowledgingMessageListe
             );
         }
 
+        RedpandaInboundMessage inboundMessage = messageReader.read(record, envelopeHeader);
         messageHandler.handle(inboundMessage);
         acknowledgment.acknowledge();
     }

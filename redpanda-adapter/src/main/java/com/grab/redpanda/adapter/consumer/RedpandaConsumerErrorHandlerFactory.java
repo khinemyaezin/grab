@@ -34,12 +34,29 @@ public final class RedpandaConsumerErrorHandlerFactory {
     ) {
         Objects.requireNonNull(deadLetterKafkaOperations, "deadLetterKafkaOperations is required");
         Objects.requireNonNull(deadLetterTopic, "deadLetterTopic is required");
+        if (deadLetterTopic.isBlank()) {
+            throw new IllegalArgumentException("deadLetterTopic must not be blank");
+        }
         Objects.requireNonNull(consumerGroupId, "consumerGroupId is required");
+        if (consumerGroupId.isBlank()) {
+            throw new IllegalArgumentException("consumerGroupId must not be blank");
+        }
+        if (retryAttempts < 0) {
+            throw new IllegalArgumentException("retryAttempts must not be negative");
+        }
         Objects.requireNonNull(retryBackoff, "retryBackoff is required");
+        if (retryBackoff.isNegative()) {
+            throw new IllegalArgumentException("retryBackoff must not be negative");
+        }
         Objects.requireNonNull(sendTimeout, "sendTimeout is required");
+        if (sendTimeout.isZero() || sendTimeout.isNegative()) {
+            throw new IllegalArgumentException("sendTimeout must be positive");
+        }
 
+        String targetDeadLetterTopic = deadLetterTopic.trim();
+        String normalizedGroupId = consumerGroupId.trim();
         BiFunction<ConsumerRecord<?, ?>, Exception, TopicPartition> destinationResolver =
-                (record, exception) -> new TopicPartition(deadLetterTopic, -1);
+                (record, exception) -> new TopicPartition(targetDeadLetterTopic, -1);
 
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
                 deadLetterKafkaOperations,
@@ -48,11 +65,12 @@ public final class RedpandaConsumerErrorHandlerFactory {
         recoverer.setFailIfSendResultIsError(true);
         recoverer.setWaitForSendResultTimeout(sendTimeout);
         recoverer.setVerifyPartition(false);
-        recoverer.addHeadersFunction((record, exception) -> buildFailureHeaders(consumerGroupId, exception));
+        recoverer.addHeadersFunction(
+                (record, exception) -> buildFailureHeaders(normalizedGroupId, exception)
+        );
 
         long backoffIntervalMs = retryBackoff.toMillis();
-        long maxAttempts = Math.max(0, retryAttempts);
-        FixedBackOff backOff = new FixedBackOff(backoffIntervalMs, maxAttempts);
+        FixedBackOff backOff = new FixedBackOff(backoffIntervalMs, retryAttempts);
 
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);
         errorHandler.addNotRetryableExceptions(NonRetryableRedpandaException.class);

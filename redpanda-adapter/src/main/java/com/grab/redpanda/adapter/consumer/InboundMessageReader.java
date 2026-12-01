@@ -7,6 +7,11 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.Headers;
 
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -27,7 +32,7 @@ public final class InboundMessageReader {
         this.clock = Objects.requireNonNull(clock, "clock is required");
     }
 
-    public RedpandaInboundMessage read(ConsumerRecord<String, byte[]> record) {
+    public EnvelopeHeader readEnvelopeHeader(ConsumerRecord<String, byte[]> record) {
         Objects.requireNonNull(record, "record is required");
         Headers headers = record.headers();
         String messageIdRaw = readRequiredHeader(headers, RedpandaHeaders.EVENT_ID);
@@ -35,6 +40,22 @@ public final class InboundMessageReader {
         String eventType = readRequiredHeader(headers, RedpandaHeaders.EVENT_TYPE);
         String schemaVersionRaw = readRequiredHeader(headers, RedpandaHeaders.SCHEMA_VERSION);
         int schemaVersion = parseSchemaVersion(schemaVersionRaw);
+        return new EnvelopeHeader(messageId, eventType, schemaVersion);
+    }
+
+    public RedpandaInboundMessage read(ConsumerRecord<String, byte[]> record) {
+        EnvelopeHeader envelopeHeader = readEnvelopeHeader(record);
+        return read(record, envelopeHeader);
+    }
+
+    public RedpandaInboundMessage read(ConsumerRecord<String, byte[]> record, EnvelopeHeader envelopeHeader) {
+        Objects.requireNonNull(record, "record is required");
+        Objects.requireNonNull(envelopeHeader, "envelopeHeader is required");
+        Headers headers = record.headers();
+        UUID messageId = envelopeHeader.messageId();
+        String eventType = envelopeHeader.eventType();
+        int schemaVersion = envelopeHeader.schemaVersion();
+
         String occurredAtRaw = readRequiredHeader(headers, RedpandaHeaders.OCCURRED_AT);
         Instant occurredAt = parseOccurredAt(occurredAtRaw);
         validateReplayWindow(occurredAt, messageId);
@@ -161,10 +182,22 @@ public final class InboundMessageReader {
     }
 
     private String decodePayload(byte[] rawPayload) {
-        String payload = new String(rawPayload, StandardCharsets.UTF_8);
-        if (payload.isBlank()) {
-            throw new InvalidRedpandaMessageException("Blank message payload");
+        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder();
+        decoder.onMalformedInput(CodingErrorAction.REPORT);
+        decoder.onUnmappableCharacter(CodingErrorAction.REPORT);
+        ByteBuffer buffer = ByteBuffer.wrap(rawPayload);
+        try {
+            CharBuffer decoded = decoder.decode(buffer);
+            String payload = decoded.toString();
+            if (payload.isBlank()) {
+                throw new InvalidRedpandaMessageException("Blank message payload");
+            }
+            return payload;
+        } catch (CharacterCodingException exception) {
+            throw new InvalidRedpandaMessageException("Invalid UTF-8 message payload", exception);
         }
-        return payload;
+    }
+
+    public record EnvelopeHeader(UUID messageId, String eventType, int schemaVersion) {
     }
 }
