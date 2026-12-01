@@ -115,6 +115,21 @@ services:
         max-size: "50m"
         max-file: "5"
 
+  workflow-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+
   # ============================================================================
   # Storage Infrastructure
   # ============================================================================

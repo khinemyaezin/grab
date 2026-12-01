@@ -49,7 +49,10 @@ final class SellerOAuthClient {
         this.revocationUri = revocationUri;
         this.logoutUri = logoutUri;
         this.metrics = metrics;
-        revocationClient = RestClient.builder().requestFactory(requestFactory).build();
+        revocationClient = RestClient.builder()
+                .requestFactory(requestFactory)
+                .requestInterceptor(SellerOidcClientConfig.traceIdInterceptor())
+                .build();
     }
 
     Tokens refresh(Tokens current) {

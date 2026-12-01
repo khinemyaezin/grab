@@ -12,11 +12,11 @@ services:
       authorization-server:
         condition: service_healthy
       account-service:
-        condition: service_started
+        condition: service_healthy
       merchandising-service:
-        condition: service_started
+        condition: service_healthy
       channel-service:
-        condition: service_started
+        condition: service_healthy
     networks:
       - app-network
     env_file:
@@ -41,9 +41,11 @@ services:
       GRAB_SELLER_OIDC_REVOCATION_ENDPOINT: "${AUTHORIZATION_REVOCATION_ENDPOINT:-http://authorization-server:9000/oauth2/revoke}"
       GRAB_SELLER_OIDC_LOGOUT_ENDPOINT: "${AUTHORIZATION_LOGOUT_ENDPOINT:-http://localhost:9000/connect/logout}"
       SELLER_OIDC_REDIS_URL: "${SELLER_COMPOSE_REDIS_URL:-redis://authorization-redis:6379}"
-    volumes:
-      - ${AUTHORIZATION_SECRETS_DIR:-./docker/secrets/authorization}/bff:/run/secrets/seller-auth:ro
-      - ${SELLER_BFF_SECRETS_DIR:-./docker/secrets/authorization/bff}:/run/secrets/seller-bff:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health/liveness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
   # ============================================================================
@@ -156,8 +158,6 @@ services:
       JWT_AUDIENCE: "${JWT_AUDIENCE:-grab-commerce-api}"
       JWT_ACCESS_TOKEN_TTL: "${JWT_ACCESS_TOKEN_TTL:-PT15M}"
       JWT_REFRESH_TOKEN_TTL: "${JWT_REFRESH_TOKEN_TTL:-P7D}"
-    volumes:
-      - ${AUTHORIZATION_SECRETS_DIR:-./docker/secrets/authorization}/account:/run/secrets/seller-auth:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness || exit 1"]
       interval: 10s
@@ -194,6 +194,11 @@ services:
       STORAGE_S3_SECRET_KEY: "${STORAGE_S3_SECRET_KEY:-s3secret}"
       STORAGE_S3_PUBLIC_BASE_URL: "${STORAGE_S3_PUBLIC_BASE_URL:-http://localhost:8333/grab-media}"
       SERVER_PORT: 8082
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8082/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
   channel-service:
@@ -206,7 +211,7 @@ services:
       postgres:
         condition: service_healthy
       merchandising-service:
-        condition: service_started
+        condition: service_healthy
     networks:
       - app-network
     env_file:
@@ -220,6 +225,11 @@ services:
       CHANNEL_DB_DRIVER: org.postgresql.Driver
       SERVER_PORT: 8083
       GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8083/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
   checkout-service:
@@ -232,9 +242,9 @@ services:
       postgres:
         condition: service_healthy
       channel-service:
-        condition: service_started
+        condition: service_healthy
       merchandising-service:
-        condition: service_started
+        condition: service_healthy
     networks:
       - app-network
     env_file:
@@ -249,6 +259,39 @@ services:
       SERVER_PORT: 8084
       GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
       GRAB_HTTP_CLIENTS_CHANNEL_URL: "${GRAB_HTTP_CLIENTS_CHANNEL_URL:-http://channel-service:8083}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8084/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  workflow-service:
+    build:
+      context: .
+      dockerfile: service/workflow/workflow-service/Dockerfile
+    container_name: grab-workflow-service
+    hostname: workflow-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app-network
+    env_file:
+      - path: docker/env/workflow-service.env
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      WORKFLOW_DB_URL: "${WORKFLOW_DB_URL:-jdbc:postgresql://order-management-db:5432/checkout}"
+      WORKFLOW_DB_USERNAME: "${WORKFLOW_DB_USERNAME:-admin}"
+      WORKFLOW_DB_PASSWORD: "${WORKFLOW_DB_PASSWORD:-123}"
+      WORKFLOW_DB_DRIVER: org.postgresql.Driver
+      SERVER_PORT: 8085
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8085/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
   # ============================================================================
