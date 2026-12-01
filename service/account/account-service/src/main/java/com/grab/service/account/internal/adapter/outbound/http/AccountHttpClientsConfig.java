@@ -1,0 +1,49 @@
+package com.grab.service.account.internal.adapter.outbound.http;
+
+import io.netty.channel.ChannelOption;
+import org.slf4j.MDC;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.netty.http.client.HttpClient;
+
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(AccountHttpClientsProperties.class)
+public class AccountHttpClientsConfig {
+
+    private static final String TRACE_ID_KEY = "traceId";
+    private static final String TRACE_HEADER = "X-Trace-Id";
+
+    @Bean(name = "accountChannelWebClient")
+    public WebClient accountChannelWebClient(
+            WebClient.Builder builder,
+            AccountHttpClientsProperties properties) {
+        AccountHttpClientsProperties.ClientProperties config = properties.channel();
+        HttpClient httpClient = HttpClient.create()
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) config.connectTimeout().toMillis())
+                .responseTimeout(config.readTimeout());
+
+        return builder.clone()
+                .baseUrl(config.baseUrl())
+                .clientConnector(new ReactorClientHttpConnector(httpClient))
+                .filter(traceIdPropagationFilter())
+                .build();
+    }
+
+    private ExchangeFilterFunction traceIdPropagationFilter() {
+        return (request, next) -> {
+            String traceId = MDC.get(TRACE_ID_KEY);
+            if (traceId == null || traceId.isBlank()) {
+                return next.exchange(request);
+            }
+            ClientRequest traced = ClientRequest.from(request)
+                    .header(TRACE_HEADER, traceId)
+                    .build();
+            return next.exchange(traced);
+        };
+    }
+}

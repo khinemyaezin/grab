@@ -15,7 +15,9 @@ import com.grab.framework.workflow.WorkflowRuntime;
 import com.grab.framework.workflow.WorkflowSignal;
 import com.grab.framework.workflow.WorkflowSignalOutcome;
 import com.grab.framework.workflow.WorkflowUnit;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeSignalPort;
+import com.grab.service.workflow.internal.model.SignalMessage;
+import com.grab.service.workflow.internal.model.SignalOutcome;
+import com.grab.service.workflow.internal.model.SignalResult;
 import com.grab.service.workflow.internal.port.inbound.WorkflowRuntimeSignalUseCase;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -48,7 +50,7 @@ public final class WorkflowRuntimeSignalService implements WorkflowRuntimeSignal
     }
 
     @Override
-    public WorkflowRuntimeSignalPort.SignalResult accept(WorkflowRuntimeSignalPort.SignalMessage message) {
+    public SignalResult accept(SignalMessage message) {
         String executionId = message.executionId().getValue();
         WorkflowExecutionMetadata metadata = executionStore.findMetadata(executionId)
                 .orElseThrow(() -> new IllegalArgumentException("Workflow execution was not found: " + executionId));
@@ -67,7 +69,7 @@ public final class WorkflowRuntimeSignalService implements WorkflowRuntimeSignal
         } catch (WorkflowDefinitionUnavailableException | WorkflowCodecUnavailableException exception) {
             ExecutionStatus status = runtime.recordUnavailable(message.callerScope(), executionId,
                     exception.getMessage(), processingTime);
-            return new WorkflowRuntimeSignalPort.SignalResult(message.executionId(), status.name(), false);
+            return new SignalResult(message.executionId(), status.name(), false);
         }
         WorkflowSignal signal = new WorkflowSignal(
                 message.messageId(), executionId, message.nodeId(), message.logicalOperationId(), message.attemptId(),
@@ -76,15 +78,15 @@ public final class WorkflowRuntimeSignalService implements WorkflowRuntimeSignal
                 message.occurredAt()
         );
         WorkflowRuntime.RuntimeSignalResult result = runtime.accept(message.callerScope(), signal, processingTime);
-        return new WorkflowRuntimeSignalPort.SignalResult(new CommonId(result.executionId()), result.status().name(), result.duplicate());
+        return new SignalResult(new CommonId(result.executionId()), result.status().name(), result.duplicate());
     }
 
-    private Object readPayload(WorkflowRuntimeSignalPort.SignalMessage message, WorkflowDefinition<?, ?> definition, WorkflowPayloadCodec codec) {
+    private Object readPayload(SignalMessage message, WorkflowDefinition<?, ?> definition, WorkflowPayloadCodec codec) {
         if (message.phase() == WorkflowPhase.COMPENSATION
-                && message.outcome() == WorkflowRuntimeSignalPort.SignalOutcome.SUCCEEDED) {
+                && message.outcome() == SignalOutcome.SUCCEEDED) {
             return codec.readTyped(message.payloadJson(), WorkflowUnit.class);
         }
-        if (message.outcome() != WorkflowRuntimeSignalPort.SignalOutcome.SUCCEEDED) {
+        if (message.outcome() != SignalOutcome.SUCCEEDED) {
             if (message.payloadJson() == null || message.payloadJson().isBlank()) {
                 return null;
             }

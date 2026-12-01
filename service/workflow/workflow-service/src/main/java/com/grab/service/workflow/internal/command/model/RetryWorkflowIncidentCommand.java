@@ -1,8 +1,8 @@
 package com.grab.service.workflow.internal.command.model;
 
 import com.grab.framework.cqrs.command.Command;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeCommandPort.OperationResult;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeCommandPort.RetryIncidentMessage;
+import com.grab.service.workflow.internal.model.OperationResult;
+import com.grab.service.workflow.internal.model.RetryIncidentMessage;
 
 public record RetryWorkflowIncidentCommand(
         RetryIncidentMessage message

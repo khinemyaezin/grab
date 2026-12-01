@@ -7,7 +7,7 @@ import com.grab.service.authorizationserver.core.grant.AuthorizationIdentity.Ide
 import com.grab.service.authorizationserver.core.grant.AuthorizationTokenSupport;
 import com.grab.service.authorizationserver.core.user.IamUserRepository;
 import com.grab.service.authorizationserver.core.user.SelectedContext;
-import com.grab.service.contract.message.account.scim.GrabOidcClaims;
+import com.grab.service.contract.http.account.scim.GrabOidcClaims;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.oidc.OidcUserInfo;

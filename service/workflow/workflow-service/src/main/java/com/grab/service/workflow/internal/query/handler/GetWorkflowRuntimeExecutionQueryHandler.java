@@ -4,7 +4,7 @@ import com.grab.framework.cqrs.query.QueryHandler;
 import com.grab.framework.id.impl.CommonId;
 import com.grab.framework.workflow.WorkflowExecutionMetadata;
 import com.grab.framework.workflow.WorkflowQueryStore;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeQueryPort.WorkflowExecutionSummary;
+import com.grab.service.workflow.internal.model.WorkflowExecutionSummary;
 import com.grab.service.workflow.internal.config.WorkflowReadTransactional;
 import com.grab.service.workflow.internal.query.model.GetWorkflowRuntimeExecutionQuery;
 import org.springframework.stereotype.Component;

@@ -1,0 +1,18 @@
+package com.grab.service.account.identity.internal.adapter.inbound.http.mapper;
+
+import com.grab.framework.mapper.IdMapper;
+import com.grab.service.account.internal.config.CentralMapperConfig;
+import com.grab.service.contract.http.account.identity.RoleSuggestionHttpResponse;
+import com.identity.application.model.read.SearchRolesQuery;
+import com.identity.application.model.read.SearchRolesResult;
+import org.mapstruct.Mapper;
+
+@Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
+public abstract class SearchRolesHttpMapper {
+
+    public SearchRolesQuery toQuery(String name) {
+        return new SearchRolesQuery(name);
+    }
+
+    public abstract RoleSuggestionHttpResponse toResponse(SearchRolesResult.Role result);
+}

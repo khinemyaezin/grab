@@ -1,7 +1,7 @@
 package com.grab.service.workflow.internal.query.model;
 
 import com.grab.framework.cqrs.query.Query;
-import com.grab.service.contract.message.workflow.WorkflowRuntimeQueryPort.WorkflowIncidentView;
+import com.grab.service.workflow.internal.model.WorkflowIncidentView;
 
 import java.util.List;
 

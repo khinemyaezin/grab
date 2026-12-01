@@ -52,13 +52,12 @@
         </dependency>
         <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>
-            <artifactId>account-message-contract</artifactId>
+            <artifactId>account-http-contract</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.coolstuff.ecommerce.grab</groupId>
-            <artifactId>rmi-adapter</artifactId>
-            <version>${project.version}</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webflux</artifactId>
         </dependency>
         <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>

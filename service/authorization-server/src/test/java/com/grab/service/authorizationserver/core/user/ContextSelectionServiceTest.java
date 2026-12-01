@@ -1,8 +1,8 @@
 package com.grab.service.authorizationserver.core.user;
 
 import com.grab.service.authorizationserver.port.outbound.ScimClientPort;
-import com.grab.service.contract.message.account.scim.ScimAccessContext;
-import com.grab.service.contract.message.account.scim.ScimAccessContextExtension;
+import com.grab.service.contract.http.account.scim.ScimAccessContext;
+import com.grab.service.contract.http.account.scim.ScimAccessContextExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

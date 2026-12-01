@@ -1,6 +1,8 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.exception;
 
 import com.grab.framework.exception.DomainException;
+import com.grab.framework.exception.DownstreamServiceError;
+import com.grab.framework.exception.DownstreamServiceException;
 import com.grab.framework.exception.ErrorCategory;
 import com.grab.framework.exception.MessageResolver;
 import com.grab.framework.exception.MessageSource;
@@ -25,7 +27,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 
-import java.rmi.RemoteException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -121,14 +122,15 @@ public class GlobalApiExceptionHandler {
         return failure.getBody();
     }
 
-    @ExceptionHandler(RemoteException.class)
-    public ProblemDetail handleRemoteException(RemoteException exception, HttpServletRequest request) {
-        DomainException domainException = findDomainException(exception);
-        if (domainException != null) {
-            return handleDomainException(domainException, request);
-        }
-        log.error("Remote service communication failure on {}: {}", request.getRequestURI(), exception.getMessage(), exception);
-        return handleDomainException(SharedErrors.internalUnexpected(), request);
+    @ExceptionHandler(DownstreamServiceException.class)
+    public ProblemDetail handleDownstreamServiceException(DownstreamServiceException exception, HttpServletRequest request) {
+        log.error("Downstream service failure on {}: {}", request.getRequestURI(), exception.getMessage(), exception);
+        return toProblem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                exception.getMessageSource(),
+                exception.getMessage(),
+                request
+        );
     }
 
     @ExceptionHandler(Exception.class)

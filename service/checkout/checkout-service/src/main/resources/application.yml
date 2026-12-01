@@ -1,10 +1,13 @@
+server:
+  port: ${SERVER_PORT:8084}
+
 spring:
   application:
     name: checkout-service
   profiles:
     default: dev
   main:
-    web-application-type: none
+    web-application-type: ${SPRING_MAIN_WEB_APPLICATION_TYPE:servlet}
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
@@ -27,7 +30,7 @@ management:
         include: health,metrics
     web:
       exposure:
-        exclude: "*"
+        include: health
   endpoint:
     health:
       probes:
@@ -59,20 +62,16 @@ logging:
     root: ${LOGGING_LEVEL_ROOT:INFO}
 
 grab:
-  rpc:
-    enabled: ${GRAB_RPC_ENABLED:false}
-    registry-port: ${GRAB_RPC_REGISTRY_PORT:1102}
-    bind-address: ${GRAB_RPC_BIND_ADDRESS:127.0.0.1}
-    advertised-host: ${GRAB_RPC_ADVERTISED_HOST:localhost}
-    connect-timeout-ms: ${GRAB_RPC_CONNECT_TIMEOUT_MS:3000}
-    read-timeout-ms: ${GRAB_RPC_READ_TIMEOUT_MS:30000}
+  http:
     clients:
       merchandising:
-        host: ${GRAB_RPC_CLIENTS_MERCHANDISING_HOST:}
-        port: ${GRAB_RPC_CLIENTS_MERCHANDISING_PORT:1100}
+        base-url: ${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:http://localhost:8082}
+        connect-timeout: ${GRAB_HTTP_CLIENTS_MERCHANDISING_CONNECT_TIMEOUT:2s}
+        read-timeout: ${GRAB_HTTP_CLIENTS_MERCHANDISING_READ_TIMEOUT:5s}
       channel:
-        host: ${GRAB_RPC_CLIENTS_CHANNEL_HOST:}
-        port: ${GRAB_RPC_CLIENTS_CHANNEL_PORT:1101}
+        base-url: ${GRAB_HTTP_CLIENTS_CHANNEL_URL:http://localhost:8083}
+        connect-timeout: ${GRAB_HTTP_CLIENTS_CHANNEL_CONNECT_TIMEOUT:2s}
+        read-timeout: ${GRAB_HTTP_CLIENTS_CHANNEL_READ_TIMEOUT:5s}
 
 checkout:
   datasource:

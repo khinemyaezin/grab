@@ -29,15 +29,10 @@ services:
       JWT_ISSUER: "${JWT_ISSUER:-https://identity.local.grab}"
       JWT_AUDIENCE: "${JWT_AUDIENCE:-grab-commerce-api}"
       SECURITY_API_CORS: "${SECURITY_API_CORS:-http://localhost:3000,http://localhost:5173}"
-      GRAB_RPC_CLIENTS_ACCOUNT_HOST: account-service
-      GRAB_RPC_CLIENTS_ACCOUNT_PORT: 1099
-      GRAB_RPC_CLIENTS_MERCHANDISING_HOST: merchandising-service
-      GRAB_RPC_CLIENTS_MERCHANDISING_PORT: 1100
-      GRAB_RPC_CLIENTS_CHANNEL_HOST: channel-service
-      GRAB_RPC_CLIENTS_CHANNEL_PORT: 1101
+      GRAB_HTTP_CLIENTS_ACCOUNT_URL: "${GRAB_HTTP_CLIENTS_ACCOUNT_URL:-http://account-service:8081}"
+      GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
+      GRAB_HTTP_CLIENTS_CHANNEL_URL: "${GRAB_HTTP_CLIENTS_CHANNEL_URL:-http://channel-service:8083}"
       LOGGING_LEVEL_ROOT: "${LOGGING_LEVEL_ROOT:-INFO}"
-      SELLER_AUTH_ACCOUNT_HOST: account-service
-      SELLER_AUTH_REGISTRATION_PORT: "${SELLER_AUTH_REGISTRATION_PORT:-1200}"
       GRAB_SELLER_OIDC_METADATA_URI: "${AUTHORIZATION_METADATA_URI:-http://authorization-server:9000/.well-known/openid-configuration}"
       GRAB_SELLER_OIDC_TOKEN_ENDPOINT: "${AUTHORIZATION_TOKEN_ENDPOINT:-http://authorization-server:9000/oauth2/token}"
       GRAB_SELLER_OIDC_JWK_SET_ENDPOINT: "${AUTHORIZATION_JWK_SET_ENDPOINT:-http://authorization-server:9000/oauth2/jwks}"
@@ -102,8 +97,7 @@ services:
         required: false
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
-      AUTHORIZATION_ACCOUNT_HOST: account-service
-      AUTHORIZATION_ACCOUNT_PORT: "${AUTHORIZATION_ACCOUNT_PORT:-1199}"
+      AUTHORIZATION_ACCOUNT_HTTP_URL: "${AUTHORIZATION_ACCOUNT_HTTP_URL:-http://account-service:8081}"
       AUTHORIZATION_REDIS_URL: "${AUTHORIZATION_COMPOSE_REDIS_URL:-redis://authorization-redis:6379}"
       AUTHORIZATION_PORT: 9000
       SPRING_CONFIG_IMPORT: file:/app/config/authorization-clients.yml
@@ -156,23 +150,16 @@ services:
       ACCOUNT_DB_USERNAME: "${ACCOUNT_DB_USERNAME:-admin}"
       ACCOUNT_DB_PASSWORD: "${ACCOUNT_DB_PASSWORD:-123}"
       ACCOUNT_DB_DRIVER: org.postgresql.Driver
-      GRAB_RPC_ENABLED: "${GRAB_RPC_ENABLED:-true}"
-      GRAB_RPC_REGISTRY_PORT: 1099
-      GRAB_RPC_BIND_ADDRESS: 0.0.0.0
-      GRAB_RPC_ADVERTISED_HOST: account-service
-      GRAB_RPC_CLIENTS_CHANNEL_HOST: channel-service
-      GRAB_RPC_CLIENTS_CHANNEL_PORT: 1101
+      SERVER_PORT: 8081
+      GRAB_HTTP_CLIENTS_CHANNEL_URL: "${GRAB_HTTP_CLIENTS_CHANNEL_URL:-http://channel-service:8083}"
       JWT_ISSUER: "${JWT_ISSUER:-https://identity.local.grab}"
       JWT_AUDIENCE: "${JWT_AUDIENCE:-grab-commerce-api}"
       JWT_ACCESS_TOKEN_TTL: "${JWT_ACCESS_TOKEN_TTL:-PT15M}"
       JWT_REFRESH_TOKEN_TTL: "${JWT_REFRESH_TOKEN_TTL:-P7D}"
-      SELLER_AUTH_RPC_ENABLED: "true"
-      SELLER_AUTH_ISSUER_PORT: "${AUTHORIZATION_ACCOUNT_PORT:-1199}"
-      SELLER_AUTH_REGISTRATION_PORT: "${SELLER_AUTH_REGISTRATION_PORT:-1200}"
     volumes:
       - ${AUTHORIZATION_SECRETS_DIR:-./docker/secrets/authorization}/account:/run/secrets/seller-auth:ro
     healthcheck:
-      test: ["CMD-SHELL", "nc -z -w 2 127.0.0.1 ${AUTHORIZATION_ACCOUNT_PORT:-1199} && nc -z -w 2 127.0.0.1 ${SELLER_AUTH_REGISTRATION_PORT:-1200}"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -206,10 +193,7 @@ services:
       STORAGE_S3_ACCESS_KEY: "${STORAGE_S3_ACCESS_KEY:-s3admin}"
       STORAGE_S3_SECRET_KEY: "${STORAGE_S3_SECRET_KEY:-s3secret}"
       STORAGE_S3_PUBLIC_BASE_URL: "${STORAGE_S3_PUBLIC_BASE_URL:-http://localhost:8333/grab-media}"
-      GRAB_RPC_ENABLED: "${GRAB_RPC_ENABLED:-true}"
-      GRAB_RPC_REGISTRY_PORT: 1100
-      GRAB_RPC_BIND_ADDRESS: 0.0.0.0
-      GRAB_RPC_ADVERTISED_HOST: merchandising-service
+      SERVER_PORT: 8082
     restart: unless-stopped
 
   channel-service:
@@ -234,12 +218,8 @@ services:
       CHANNEL_DB_USERNAME: "${CHANNEL_DB_USERNAME:-admin}"
       CHANNEL_DB_PASSWORD: "${CHANNEL_DB_PASSWORD:-123}"
       CHANNEL_DB_DRIVER: org.postgresql.Driver
-      GRAB_RPC_ENABLED: "${GRAB_RPC_ENABLED:-true}"
-      GRAB_RPC_REGISTRY_PORT: 1101
-      GRAB_RPC_BIND_ADDRESS: 0.0.0.0
-      GRAB_RPC_ADVERTISED_HOST: channel-service
-      GRAB_RPC_CLIENTS_MERCHANDISING_HOST: merchandising-service
-      GRAB_RPC_CLIENTS_MERCHANDISING_PORT: 1100
+      SERVER_PORT: 8083
+      GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
     restart: unless-stopped
 
   checkout-service:
@@ -266,14 +246,9 @@ services:
       CHECKOUT_DB_USERNAME: "${CHECKOUT_DB_USERNAME:-admin}"
       CHECKOUT_DB_PASSWORD: "${CHECKOUT_DB_PASSWORD:-123}"
       CHECKOUT_DB_DRIVER: org.postgresql.Driver
-      GRAB_RPC_ENABLED: "${GRAB_RPC_ENABLED:-true}"
-      GRAB_RPC_REGISTRY_PORT: 1102
-      GRAB_RPC_BIND_ADDRESS: 0.0.0.0
-      GRAB_RPC_ADVERTISED_HOST: checkout-service
-      GRAB_RPC_CLIENTS_CHANNEL_HOST: channel-service
-      GRAB_RPC_CLIENTS_CHANNEL_PORT: 1101
-      GRAB_RPC_CLIENTS_MERCHANDISING_HOST: merchandising-service
-      GRAB_RPC_CLIENTS_MERCHANDISING_PORT: 1100
+      SERVER_PORT: 8084
+      GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
+      GRAB_HTTP_CLIENTS_CHANNEL_URL: "${GRAB_HTTP_CLIENTS_CHANNEL_URL:-http://channel-service:8083}"
     restart: unless-stopped
 
   # ============================================================================

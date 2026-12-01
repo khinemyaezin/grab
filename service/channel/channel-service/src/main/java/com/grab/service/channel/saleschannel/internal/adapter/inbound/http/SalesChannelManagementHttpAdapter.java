@@ -1,0 +1,93 @@
+package com.grab.service.channel.saleschannel.internal.adapter.inbound.http;
+
+import com.grab.framework.cqrs.command.CommandBus;
+import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.framework.exception.DomainException;
+import com.grab.framework.exception.ErrorCategory;
+import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.GetSalesChannelHttpMapper;
+import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.ListSalesChannelsHttpMapper;
+import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.ProvisionSalesChannelHttpMapper;
+import com.grab.service.contract.http.channel.saleschannel.ProvisionChannelHttpResponse;
+import com.grab.service.contract.http.channel.saleschannel.SalesChannelHttpResponse;
+import com.saleschannel.application.model.read.GetSalesChannelQuery;
+import com.saleschannel.application.model.read.ListSalesChannelsQuery;
+import com.saleschannel.application.model.read.SalesChannelResult;
+import com.saleschannel.application.model.write.ProvisionMerchantWebsiteChannelCommand;
+import com.saleschannel.application.model.write.ProvisionSalesChannelResult;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Collections;
+import java.util.List;
+
+@RestController
+@RequestMapping("/internal/v1/sales-channels")
+public class SalesChannelManagementHttpAdapter {
+
+    private final CommandBus commandBus;
+    private final QueryBus queryBus;
+    private final ProvisionSalesChannelHttpMapper provisionMapper;
+    private final GetSalesChannelHttpMapper getChannelMapper;
+    private final ListSalesChannelsHttpMapper listChannelsMapper;
+
+    public SalesChannelManagementHttpAdapter(
+            @Qualifier("channelCommandBus") CommandBus commandBus,
+            @Qualifier("channelQueryBus") QueryBus queryBus,
+            ProvisionSalesChannelHttpMapper provisionMapper,
+            GetSalesChannelHttpMapper getChannelMapper,
+            ListSalesChannelsHttpMapper listChannelsMapper) {
+        this.commandBus = commandBus;
+        this.queryBus = queryBus;
+        this.provisionMapper = provisionMapper;
+        this.getChannelMapper = getChannelMapper;
+        this.listChannelsMapper = listChannelsMapper;
+    }
+
+    @PostMapping("/provision-website")
+    public ResponseEntity<ProvisionChannelHttpResponse> provisionMerchantWebsiteChannel(
+            @RequestParam String merchantId,
+            @RequestParam String countryCode) {
+        ProvisionMerchantWebsiteChannelCommand command = provisionMapper.toCommand(merchantId, countryCode);
+        ProvisionSalesChannelResult result = commandBus.dispatch(command);
+        return ResponseEntity.ok(provisionMapper.toResponse(result));
+    }
+
+    @GetMapping("/{salesChannelId}")
+    public ResponseEntity<SalesChannelHttpResponse> findChannelById(
+            @PathVariable String salesChannelId,
+            @RequestParam(required = false) String merchantId) {
+        GetSalesChannelQuery query = getChannelMapper.toQuery(salesChannelId, merchantId);
+        try {
+            SalesChannelResult result = queryBus.dispatch(query);
+            if (result == null) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(getChannelMapper.toResponse(result));
+        } catch (DomainException e) {
+            if (e.getMessageSource() != null && e.getMessageSource().kind() == ErrorCategory.NOT_FOUND) {
+                return ResponseEntity.notFound().build();
+            }
+            throw e;
+        }
+    }
+
+    @GetMapping
+    public ResponseEntity<List<SalesChannelHttpResponse>> listChannels(
+            @RequestParam(required = false) String merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        ListSalesChannelsQuery query = listChannelsMapper.toQuery(merchantId, page, size);
+        Page<SalesChannelResult> pageResult = queryBus.dispatch(query);
+        if (pageResult == null || pageResult.isEmpty()) {
+            return ResponseEntity.ok(Collections.emptyList());
+        }
+        return ResponseEntity.ok(pageResult.map(listChannelsMapper::toResponse).getContent());
+    }
+}

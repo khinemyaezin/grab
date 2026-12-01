@@ -8,7 +8,6 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
-import java.nio.file.Files;
 
 @Component
 @Profile("prod")
@@ -41,8 +40,6 @@ final class SellerProductionConfigurationValidator implements EnvironmentAware {
         requireConfigured("SELLER_OIDC_CALLBACK");
         requireConfigured("SELLER_OIDC_UI");
         requireConfigured("SELLER_OIDC_POST_LOGOUT_URI");
-        requireConfigured("SELLER_AUTH_ACCOUNT_HOST");
-        requireConfigured("SELLER_AUTH_REGISTRATION_PORT");
         requireConfigured("SELLER_OIDC_REDIS_NAMESPACE");
         requireConfigured("SELLER_OIDC_REDIS_URL");
         requireHttps("issuer", seller.issuer());
@@ -61,11 +58,6 @@ final class SellerProductionConfigurationValidator implements EnvironmentAware {
         }
         if (!redis.getSsl().isEnabled() || redis.getPassword() == null || redis.getPassword().isBlank()) {
             throw invalid("Redis TLS and authentication must be enabled in production");
-        }
-        if (seller.accountKeyPassword() == null || seller.accountKeyPassword().isBlank()
-                || seller.accountTrustPassword() == null || seller.accountTrustPassword().isBlank()
-                || !Files.isReadable(seller.accountKeyStore()) || !Files.isReadable(seller.accountTrustStore())) {
-            throw invalid("Seller Account mTLS secret files and passwords must be configured and readable");
         }
     }
 

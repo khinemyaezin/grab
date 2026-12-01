@@ -85,8 +85,8 @@ class AuthorizationRegistrationMigrationTest {
 
             Flyway.configure().dataSource(dataSource).locations(migrations).load().migrate();
             AuthorizationIssuerProperties settings = new AuthorizationIssuerProperties("https://id.example",
-                    Duration.ofMinutes(15), Duration.ofDays(7), "localhost", 1199, null, null, null, List.of(),
-                    null, null, null, null, 1500, 3000, 30, 60, Duration.ofDays(1), 6021278L);
+                    Duration.ofMinutes(15), Duration.ofDays(7), "http://localhost:8081", null, null, null, List.of(),
+                    1500, 3000, 30, 60, Duration.ofDays(1), 6021278L);
             JdbcGrantFamilyStoreAdapter store = new JdbcGrantFamilyStoreAdapter(jdbc, dataSource, settings);
             Client portal = client("portal", "configured-registration", "portal-api", "https://portal.example/new");
             Client basic = client("basic", null, "basic-api", "https://basic.example/callback");
