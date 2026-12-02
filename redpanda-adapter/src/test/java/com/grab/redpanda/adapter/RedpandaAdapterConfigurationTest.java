@@ -42,19 +42,21 @@ class RedpandaAdapterConfigurationTest {
                 .withPropertyValues(
                         "redpanda.enabled=true",
                         "spring.kafka.bootstrap-servers=localhost:19092",
-                        "redpanda.topic=grab.events.v1"
+                        "redpanda.topic=grab.events.v1",
+                        "redpanda.consumer.group-id=grab.notifications.v1"
                 )
                 .run(context -> {
                     RedpandaProperties properties = context.getBean(RedpandaProperties.class);
                     assertThat(properties.getTopic()).isEqualTo("grab.events.v1");
                     assertThat(context).hasSingleBean(RedpandaPublisher.class);
+                    assertThat(context).doesNotHaveBean(RedpandaMessageHandler.class);
                     assertThat(context).doesNotHaveBean(ConsumerFactory.class);
                     assertThat(context).doesNotHaveBean(ConcurrentMessageListenerContainer.class);
                 });
     }
 
     @Test
-    void activatesProducerAndConsumerWithSpringKafkaPropertiesAndDefaults() {
+    void activatesProducerAndConsumerWhenCustomHandlerAndGroupIdArePresent() {
         RedpandaMessageHandler handler = message -> {};
         contextRunner
                 .withPropertyValues(
@@ -132,6 +134,21 @@ class RedpandaAdapterConfigurationTest {
                     assertThat(consumerProps.get(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG)).isEqualTo("SASL_SSL");
                     assertThat(consumerProps.get(SaslConfigs.SASL_MECHANISM)).isEqualTo("SCRAM-SHA-256");
                     assertThat(context).hasSingleBean(ConcurrentMessageListenerContainer.class);
+                });
+    }
+
+    @Test
+    void failsFastWhenEnabledWithoutTopic() {
+        contextRunner
+                .withPropertyValues(
+                        "redpanda.enabled=true",
+                        "spring.kafka.bootstrap-servers=localhost:19092"
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasRootCauseInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("redpanda.topic");
                 });
     }
 

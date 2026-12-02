@@ -78,7 +78,7 @@ public class RedpandaAdapterConfiguration {
                 @Qualifier("redpandaKafkaTemplate") KafkaTemplate<String, String> kafkaTemplate,
                 RedpandaProperties properties
         ) {
-            String topic = properties.getTopic();
+            String topic = resolveTopic(properties);
             RedpandaProperties.ProducerProperties producer = properties.getProducer();
             Duration sendTimeout = producer.getSendTimeout();
             return new KafkaTemplateRedpandaPublisher(kafkaTemplate, topic, sendTimeout);
@@ -192,7 +192,7 @@ public class RedpandaAdapterConfiguration {
                 RedpandaProperties properties,
                 KafkaProperties kafkaProperties
         ) {
-            String topic = properties.getTopic();
+            String topic = resolveTopic(properties);
             RedpandaProperties.ConsumerProperties consumer = properties.getConsumer();
             String groupId = resolveGroupId(properties, kafkaProperties);
             int concurrency = consumer.getConcurrency();
@@ -211,6 +211,14 @@ public class RedpandaAdapterConfiguration {
             container.setAutoStartup(autoStartup);
             return container;
         }
+    }
+
+    private static String resolveTopic(RedpandaProperties properties) {
+        String configuredTopic = properties.getTopic();
+        if (configuredTopic != null && !configuredTopic.isBlank()) {
+            return configuredTopic.trim();
+        }
+        throw new IllegalStateException("Redpanda requires redpanda.topic");
     }
 
     private static String resolveGroupId(RedpandaProperties properties, KafkaProperties kafkaProperties) {

@@ -2,29 +2,30 @@
 
 Load when adding or changing JPA entities, mappers, persistence adapters, specifications, or persistence configuration.
 
-## 1. Multi-Schema Database Isolation & Connection Budgeting
+## 1. Database-per-Service & Multi-Schema Isolation
 
-The persistence layer enforces strict physical and logical multi-schema isolation:
+The persistence layer enforces strict physical and logical isolation across standalone services and bounded contexts:
 
-- **Dedicated Schemas per Service Group**:
-  - `account`: Identity, Merchant, Customer persistence.
-  - `catalog`: Merchandising (Products, Variants, Categories, Pricing, Inventory).
-  - `channel`: Sales Channels, API Keys, Regions, Discovery projections.
-  - `"order"`: Checkout (Cart, Order, Payment).
-  - `discovery`: Dedicated high-throughput read-only connection pool.
-- **Connection Budgeting**:
-  - Each service group configures an isolated HikariCP connection pool with explicit sizing limits (`maximum-pool-size`, `minimum-idle`, `connection-timeout`, `leak-detection-threshold`).
-  - Connection exhaustion in one service group (e.g. `catalog`) CANNOT starve or degrade another group (e.g. `order`).
+- **Dedicated Databases & Schemas**:
+  - `account` DB (`accountDataSource`): `identity`, `merchant`, `customer` schemas.
+  - `merchandising` DB (`merchandisingDataSource`): `catalog`, `inventory`, `pricing` schemas.
+  - `channel` DB (`channelDataSource`): `saleschannel`, `region`, `discovery` schemas.
+  - `checkout` DB (`checkoutDataSource`): `cart` schema (and future `order`, `payment` schemas).
+  - `workflow-service` (`workflowsDataSource`): `workflows` persistence tables (currently hosted on `order-management-db` in Compose, isolated from `cart`).
+  - `authorization` DB (`authorization-server`): `authorization_server` schema.
+- **Connection Budgeting & EntityManager Isolation**:
+  - Each standalone service configures a single HikariCP connection pool (`{Group}DataSourceConfig`) with explicit sizing limits (`maximum-pool-size`, `minimum-idle`, `connection-timeout`, `idle-timeout`, `max-lifetime`).
+  - Each bounded-context module inside a service configures its own isolated Flyway migration history (`{module}Flyway`), `LocalContainerEntityManagerFactoryBean` (`{module}EntityManagerFactory` with `hibernate.default_schema`), and `PlatformTransactionManager` (`{module}TransactionManager`).
 - **Zero Cross-Schema Coupling**:
-  - **Zero Cross-Schema Foreign Keys**: Foreign references must be stored as logical identifier columns (`String` or `Id`), never as database-level foreign key constraints across schemas.
-  - **Zero Cross-Schema JPA Relationships**: A JPA entity in one module MUST NOT have `@OneToMany`, `@ManyToOne`, or `@ManyToMany` relationships pointing to entities in another module or schema.
-  - **Zero Cross-Schema SQL Joins**: SQL queries cannot join tables across schema boundaries.
+  - **Zero Cross-Schema Foreign Keys**: Foreign references across schemas or services must be stored as logical identifier columns (`String` or `Id`), never as database-level foreign key constraints.
+  - **Zero Cross-Schema JPA Relationships**: A JPA entity in one module MUST NOT have `@OneToMany`, `@ManyToOne`, or `@ManyToMany` relationships pointing to entities in another module, schema, or service.
+  - **Zero Cross-Schema SQL Joins**: SQL queries cannot join tables across schema or service boundaries.
 
 ---
 
 ## 2. Adapter and Port Layout
 
-Path base: `{name}-adapter-persistence/src/main/java/com/{name}/adapter/persistence/`
+Path base: `{name}-adapter-persistence/src/main/java/com/{name}/adapter/persistence/` (or `com/grab/discovery/adapter/persistence/` for `discovery-persistence-adapter`).
 
 Separate write and query concerns into distinct ports and adapters:
 
@@ -94,4 +95,4 @@ Separate write and query concerns into distinct ports and adapters:
 - Command handlers / use cases -> domain write port `{Domain}Repository` only.
 - Query handlers / use cases (list/search/paged) -> application query port `{Domain}QueryPort` only.
 - Handlers and use cases MUST NOT inject `{Domain}JpaRepository`, `EntityManager`, or concrete `*Adapter` classes directly.
-- Controllers, services, mappers, assemblers, and policies MUST NOT use any repository, port, or adapter.
+- Controllers, HTTP adapters, BFF services, mappers, assemblers, and policies MUST NOT use any repository, port, or persistence adapter.

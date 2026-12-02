@@ -8,10 +8,8 @@ import java.util.List;
 @ConfigurationProperties(prefix = "redpanda")
 public class RedpandaProperties {
 
-    public static final String DEFAULT_TOPIC = "grab.events.v1";
-
     private boolean enabled = false;
-    private String topic = DEFAULT_TOPIC;
+    private String topic = "";
     private ProducerProperties producer = new ProducerProperties();
     private ConsumerProperties consumer = new ConsumerProperties();
 
@@ -60,11 +58,12 @@ public class RedpandaProperties {
         if (!configuredDeadLetterTopic.isBlank()) {
             return configuredDeadLetterTopic;
         }
+        String configuredTopic = requireNonBlank(topic, "Redpanda requires redpanda.topic");
         if (effectiveGroupId == null || effectiveGroupId.isBlank()) {
-            return topic + ".dlt";
+            return configuredTopic + ".dlt";
         }
         String trimmedGroupId = effectiveGroupId.trim();
-        return topic + "." + trimmedGroupId + ".dlt";
+        return configuredTopic + "." + trimmedGroupId + ".dlt";
     }
 
     private static String requireNonBlank(String value, String message) {

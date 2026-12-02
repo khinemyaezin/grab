@@ -26,31 +26,33 @@ public final class KafkaTemplateRedpandaPublisher implements RedpandaPublisher {
     private static final Logger log = Loggers.getLogger(KafkaTemplateRedpandaPublisher.class);
 
     private final KafkaTemplate<String, String> kafkaTemplate;
-    private final String topic;
+    private final String defaultTopic;
     private final long sendTimeoutMs;
 
     public KafkaTemplateRedpandaPublisher(
             KafkaTemplate<String, String> kafkaTemplate,
-            String topic,
+            String defaultTopic,
             Duration sendTimeout
     ) {
         this.kafkaTemplate = Objects.requireNonNull(kafkaTemplate, "kafkaTemplate is required");
-        Objects.requireNonNull(topic, "topic is required");
-        if (topic.isBlank()) {
-            throw new IllegalArgumentException("topic must not be blank");
-        }
+        this.defaultTopic = requireNonBlankTopic(defaultTopic);
         Objects.requireNonNull(sendTimeout, "sendTimeout is required");
         if (sendTimeout.isZero() || sendTimeout.isNegative()) {
             throw new IllegalArgumentException("sendTimeout must be positive");
         }
-        this.topic = topic.trim();
         this.sendTimeoutMs = sendTimeout.toMillis();
     }
 
     @Override
     public void publish(RedpandaOutboundMessage message) {
+        publish(defaultTopic, message);
+    }
+
+    @Override
+    public void publish(String topic, RedpandaOutboundMessage message) {
+        String targetTopic = requireNonBlankTopic(topic);
         Objects.requireNonNull(message, "message is required");
-        ProducerRecord<String, String> record = createRecord(message);
+        ProducerRecord<String, String> record = createRecord(targetTopic, message);
         UUID messageId = message.messageId();
         try {
             CompletableFuture<SendResult<String, String>> sendFuture = kafkaTemplate.send(record);
@@ -60,18 +62,26 @@ public final class KafkaTemplateRedpandaPublisher implements RedpandaPublisher {
             currentThread.interrupt();
             throw new IllegalStateException("Interrupted while publishing message to Redpanda", exception);
         } catch (ExecutionException | TimeoutException | RuntimeException exception) {
-            log.warn("Redpanda publication failed for messageId={} topic={}", messageId, topic, exception);
+            log.warn("Redpanda publication failed for messageId={} topic={}", messageId, targetTopic, exception);
             throw new IllegalStateException("Failed to publish message to Redpanda", exception);
         }
     }
 
-    private ProducerRecord<String, String> createRecord(RedpandaOutboundMessage message) {
+    private static String requireNonBlankTopic(String topic) {
+        Objects.requireNonNull(topic, "topic is required");
+        if (topic.isBlank()) {
+            throw new IllegalArgumentException("topic must not be blank");
+        }
+        return topic.trim();
+    }
+
+    private ProducerRecord<String, String> createRecord(String targetTopic, RedpandaOutboundMessage message) {
         Headers headers = buildHeaders(message);
         Instant occurredAt = message.occurredAt();
         long timestamp = occurredAt.toEpochMilli();
         String partitionKey = message.partitionKey();
         String payload = message.payload();
-        return new ProducerRecord<>(topic, null, timestamp, partitionKey, payload, headers);
+        return new ProducerRecord<>(targetTopic, null, timestamp, partitionKey, payload, headers);
     }
 
     private Headers buildHeaders(RedpandaOutboundMessage message) {

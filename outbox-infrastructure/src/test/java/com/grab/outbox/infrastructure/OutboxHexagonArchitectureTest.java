@@ -27,7 +27,8 @@ class OutboxHexagonArchitectureTest {
         noClasses().that().resideOutsideOfPackage(ROOT + "adapter.out.jpa..")
                 .should().dependOnClassesThat().haveFullyQualifiedName("jakarta.persistence.LockModeType").check(classes);
         noClasses().should().dependOnClassesThat().resideInAnyPackage(
-                "com.grab.scheduling.infrastructure..", "com.grab.app..", "com.grab.store..", "com.grab.workflow..",
+                "com.grab.scheduling.infrastructure..", "com.grab.redpanda..", "com.grab.outbox.redpanda..",
+                "com.grab.app..", "com.grab.store..", "com.grab.workflow..",
                 "com.catalog..", "com.inventory..", "com.cart..", "com.customer..", "com.identity..", "com.merchant..",
                 "com.pricing..", "com.region..", "com.saleschannel..").check(classes);
     }

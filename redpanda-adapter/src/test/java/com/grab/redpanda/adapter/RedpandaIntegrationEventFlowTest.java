@@ -114,6 +114,35 @@ class RedpandaIntegrationEventFlowTest {
     }
 
     @Test
+    void publishesNotificationDirectlyToExplicitTopic() {
+        RecordingStringKafkaTemplate stringTemplate = new RecordingStringKafkaTemplate();
+        KafkaTemplateRedpandaPublisher publisher = new KafkaTemplateRedpandaPublisher(
+                stringTemplate,
+                SHARED_TOPIC,
+                Duration.ofSeconds(5)
+        );
+        RedpandaOutboundMessage notification = new RedpandaOutboundMessage(
+                UUID.randomUUID(),
+                "notification.email.order-confirmed",
+                1,
+                "user-42",
+                Instant.now(),
+                "trace-notif-1",
+                "{\"userId\":\"user-42\"}"
+        );
+
+        publisher.publish("grab.notifications.v1", notification);
+
+        List<ProducerRecord<String, String>> sentRecords = stringTemplate.sentRecords();
+        assertThat(sentRecords).hasSize(1);
+        ProducerRecord<String, String> produced = sentRecords.get(0);
+        assertThat(produced.topic()).isEqualTo("grab.notifications.v1");
+        assertThat(produced.key()).isEqualTo("user-42");
+        assertThat(headerValue(produced.headers(), RedpandaHeaders.EVENT_TYPE))
+                .isEqualTo("notification.email.order-confirmed");
+    }
+
+    @Test
     void normalizesBlankPartitionKeyToNull() {
         RedpandaOutboundMessage outboundMessage = new RedpandaOutboundMessage(
                 UUID.randomUUID(),

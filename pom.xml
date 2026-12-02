@@ -15,6 +15,7 @@
         <module>logger-slf4j</module>
         <module>storage-adapter-s3</module>
         <module>outbox-infrastructure</module>
+        <module>outbox-redpanda-adapter</module>
         <module>scheduling-infrastructure</module>
         <module>manifest-adapter-persistence</module>
         <module>workflow-infrastructure</module>
