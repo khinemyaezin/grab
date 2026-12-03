@@ -1,6 +1,5 @@
 package com.grab.outbox.redpanda.adapter;
 
-import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
 import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
 import com.grab.redpanda.adapter.publisher.RedpandaPublisher;
@@ -48,8 +47,8 @@ public class OutboxRedpandaAutoConfiguration {
 
     @Bean
     @ConditionalOnProperty(prefix = "redpanda.producer", name = "enabled", havingValue = "true", matchIfMissing = true)
-    @ConditionalOnMissingBean(OutboxEventDispatcher.class)
-    OutboxEventDispatcher redpandaOutboxEventDispatcher(
+    @ConditionalOnMissingBean(RedpandaOutboxEventDispatcher.class)
+    RedpandaOutboxEventDispatcher redpandaOutboxEventDispatcher(
             RedpandaPublisher redpandaPublisher,
             RedpandaEventContractRegistry contractRegistry
     ) {

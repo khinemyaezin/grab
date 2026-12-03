@@ -141,6 +141,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redpanda:
+        condition: service_healthy
     networks:
       - app-network
     env_file:
@@ -158,6 +160,11 @@ services:
       JWT_AUDIENCE: "${JWT_AUDIENCE:-grab-commerce-api}"
       JWT_ACCESS_TOKEN_TTL: "${JWT_ACCESS_TOKEN_TTL:-PT15M}"
       JWT_REFRESH_TOKEN_TTL: "${JWT_REFRESH_TOKEN_TTL:-P7D}"
+      REDPANDA_ENABLED: "${ACCOUNT_REDPANDA_ENABLED:-true}"
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
+      REDPANDA_CONSUMER_ENABLED: "${ACCOUNT_REDPANDA_CONSUMER_ENABLED:-true}"
+      REDPANDA_CONSUMER_GROUP_ID: "${ACCOUNT_REDPANDA_CONSUMER_GROUP_ID:-grab.account.events.v1}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness || exit 1"]
       interval: 10s
@@ -175,6 +182,8 @@ services:
       postgres:
         condition: service_healthy
       seaweedfs:
+        condition: service_healthy
+      redpanda:
         condition: service_healthy
     networks:
       - app-network
@@ -194,6 +203,10 @@ services:
       STORAGE_S3_SECRET_KEY: "${STORAGE_S3_SECRET_KEY:-s3secret}"
       STORAGE_S3_PUBLIC_BASE_URL: "${STORAGE_S3_PUBLIC_BASE_URL:-http://localhost:8333/grab-media}"
       SERVER_PORT: 8082
+      REDPANDA_ENABLED: "${MERCHANDISING_REDPANDA_ENABLED:-true}"
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
+      REDPANDA_CONSUMER_ENABLED: "${MERCHANDISING_REDPANDA_CONSUMER_ENABLED:-false}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8082/actuator/health/readiness || exit 1"]
       interval: 10s
@@ -212,6 +225,8 @@ services:
         condition: service_healthy
       merchandising-service:
         condition: service_healthy
+      redpanda:
+        condition: service_healthy
     networks:
       - app-network
     env_file:
@@ -225,6 +240,10 @@ services:
       CHANNEL_DB_DRIVER: org.postgresql.Driver
       SERVER_PORT: 8083
       GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
+      REDPANDA_ENABLED: "${CHANNEL_REDPANDA_ENABLED:-true}"
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
+      REDPANDA_CONSUMER_ENABLED: "${CHANNEL_REDPANDA_CONSUMER_ENABLED:-false}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8083/actuator/health/readiness || exit 1"]
       interval: 10s
@@ -376,6 +395,56 @@ services:
     networks:
       - app-network
 
+  # ============================================================================
+  # Streaming Event Broker (Redpanda)
+  # ============================================================================
+  redpanda:
+    image: redpandadata/redpanda:v24.2.15
+    container_name: grab-redpanda-dev
+    hostname: redpanda
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr
+      - internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr
+      - internal://redpanda:8082,external://localhost:18082
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --overprovisioned
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redpanda-init:
+    image: redpandadata/redpanda:v24.2.15
+    container_name: grab-redpanda-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}" -X brokers=redpanda:9092 -p 3 -r 1 || true
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.account.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
+    environment:
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+    networks:
+      - app-network
+
 networks:
   app-network:
     name: "${DOCKER_NETWORK:-grab-network}"
@@ -390,3 +459,5 @@ volumes:
     name: "${SEAWEEDFS_VOLUME:-seaweed-data}"
   seller-auth-redis:
     name: "${SELLER_AUTH_REDIS_VOLUME:-seller-auth-redis}"
+  redpanda-data:
+    name: "${REDPANDA_VOLUME:-redpanda-data}"

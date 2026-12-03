@@ -1,6 +1,7 @@
 package com.grab.service.workflow.internal.config;
 
 import com.grab.framework.event.DomainEventProducer;
+import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.scheduling.SingletonJobExecutor;
 import com.grab.framework.workflow.WorkflowDispatchPublisher;
 import com.grab.outbox.infrastructure.core.port.in.DeliverOutboxEventsUseCase;
@@ -21,7 +22,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -141,7 +141,7 @@ public class WorkflowDataSourceConfig {
     public OutboxModule<WorkflowOutboxEvent> workflowsOutboxModule(
             JpaContext context,
             @Qualifier("workflowsTransactionManager") PlatformTransactionManager transactionManager,
-            ApplicationEventPublisher publisher,
+            OutboxEventDispatcher dispatcher,
             Environment environment,
             ObjectProvider<MeterRegistry> meters
     ) {
@@ -149,7 +149,7 @@ public class WorkflowDataSourceConfig {
         return OutboxModule.builder("workflows", WorkflowOutboxEvent.class, WorkflowOutboxEvent::pending)
                 .entityManager(entityManager)
                 .transactionManager(transactionManager)
-                .eventPublisher(publisher)
+                .dispatcher(dispatcher)
                 .properties(environment)
                 .meterRegistry(meters.getIfAvailable())
                 .build();

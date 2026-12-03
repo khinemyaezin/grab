@@ -2,6 +2,7 @@ package com.grab.service.merchandising.pricing.internal.config;
 
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.inbox.ProcessedEventRepository;
+import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.scheduling.SingletonJobExecutor;
 import com.grab.outbox.infrastructure.core.port.in.DeliverOutboxEventsUseCase;
 import com.grab.outbox.infrastructure.inbox.ObservedProcessedEventRepository;
@@ -18,7 +19,6 @@ import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -50,7 +50,7 @@ public class PricingModuleOutboxConfig {
     public OutboxModule<PricingOutboxEvent> pricingOutboxModule(
             JpaContext context,
             @Qualifier("pricingTransactionManager") PlatformTransactionManager transactionManager,
-            ApplicationEventPublisher publisher,
+            OutboxEventDispatcher dispatcher,
             Environment environment,
             ObjectProvider<MeterRegistry> meters
     ) {
@@ -58,7 +58,7 @@ public class PricingModuleOutboxConfig {
         return OutboxModule.builder("pricing", PricingOutboxEvent.class, PricingOutboxEvent::pending)
                 .entityManager(entityManager)
                 .transactionManager(transactionManager)
-                .eventPublisher(publisher)
+                .dispatcher(dispatcher)
                 .properties(environment)
                 .meterRegistry(meters.getIfAvailable())
                 .build();

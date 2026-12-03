@@ -300,6 +300,55 @@ class OutboxRedpandaAdapterTest {
                 .hasMessageContaining("No registered Redpanda contract");
     }
 
+    @Test
+    void routesRegisteredEventsToRedpandaAndUnregisteredEventsToFallbackDispatcher() {
+        List<RedpandaOutboundMessage> brokerMessages = new ArrayList<>();
+        RedpandaPublisher redpandaPublisher = new RecordingPublisher(brokerMessages);
+        RedpandaEventContractRegistry registry = new DefaultRedpandaEventContractRegistry(List.of(
+                RedpandaEventContract.of(PUBLIC_EVENT_TYPE, 1, PublicIntegrationEvent.class)
+        ));
+        RedpandaOutboxEventDispatcher redpandaDispatcher = new RedpandaOutboxEventDispatcher(
+                redpandaPublisher,
+                registry
+        );
+        List<Event> localDispatched = new ArrayList<>();
+        OutboxEventDispatcher fallbackDispatcher = localDispatched::add;
+        ContractRoutingOutboxEventDispatcher routingDispatcher = new ContractRoutingOutboxEventDispatcher(
+                redpandaDispatcher,
+                registry,
+                fallbackDispatcher
+        );
+
+        UnregisteredEvent localEvent = new UnregisteredEvent("p-local");
+        routingDispatcher.dispatch(localEvent);
+        assertThat(localDispatched).containsExactly(localEvent);
+        assertThat(brokerMessages).isEmpty();
+
+        UUID eventId = UUID.randomUUID();
+        Instant occurredAt = Instant.parse("2026-12-01T16:00:00Z");
+        OutboxDispatchMetadata metadata = new OutboxDispatchMetadata(
+                eventId,
+                PublicIntegrationEvent.class.getName(),
+                "ProductVariant",
+                "v-9",
+                1,
+                occurredAt,
+                "{}",
+                "{}"
+        );
+        PublicIntegrationEvent publicEvent = new PublicIntegrationEvent(
+                "v-9",
+                "sc-1",
+                new CommonId("e-9"),
+                occurredAt
+        );
+        OutboxDeliveryContext.run(metadata, () -> routingDispatcher.dispatch(publicEvent));
+
+        assertThat(localDispatched).hasSize(1);
+        assertThat(brokerMessages).hasSize(1);
+        assertThat(brokerMessages.get(0).messageId()).isEqualTo(eventId);
+    }
+
     record UnregisteredEvent(String productId) implements Event {
     }
 

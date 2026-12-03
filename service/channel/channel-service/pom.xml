@@ -74,6 +74,11 @@
         </dependency>
         <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>outbox-redpanda-adapter</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
             <artifactId>scheduling-infrastructure</artifactId>
             <version>${project.version}</version>
         </dependency>

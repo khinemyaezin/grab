@@ -2,6 +2,7 @@ package com.grab.service.checkout.cart.internal.config;
 
 import com.cart.adapter.persistence.outbox.CartOutboxEvent;
 import com.grab.framework.event.DomainEventProducer;
+import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.scheduling.SingletonJobExecutor;
 import com.grab.outbox.infrastructure.core.port.in.DeliverOutboxEventsUseCase;
 import com.grab.outbox.infrastructure.module.OutboxModule;
@@ -14,7 +15,6 @@ import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -43,7 +43,7 @@ public class CartModuleOutboxConfig {
     public OutboxModule<CartOutboxEvent> cartOutboxModule(
             JpaContext context,
             @Qualifier("cartTransactionManager") PlatformTransactionManager transactionManager,
-            ApplicationEventPublisher publisher,
+            OutboxEventDispatcher dispatcher,
             Environment environment,
             ObjectProvider<MeterRegistry> meters
     ) {
@@ -51,7 +51,7 @@ public class CartModuleOutboxConfig {
         return OutboxModule.builder("cart", CartOutboxEvent.class, CartOutboxEvent::pending)
                 .entityManager(entityManager)
                 .transactionManager(transactionManager)
-                .eventPublisher(publisher)
+                .dispatcher(dispatcher)
                 .properties(environment)
                 .meterRegistry(meters.getIfAvailable())
                 .build();
