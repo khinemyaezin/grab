@@ -8,6 +8,7 @@ import com.grab.outbox.infrastructure.adapter.out.spring.InProcessOutboxEventDis
 import com.grab.outbox.redpanda.adapter.ContractRoutingOutboxEventDispatcher;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractRegistry;
 import com.grab.outbox.redpanda.adapter.RedpandaOutboxEventDispatcher;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -31,11 +32,15 @@ public class ServiceSharedConfiguration {
     @Primary
     @ConditionalOnProperty(prefix = "redpanda", name = "enabled", havingValue = "true")
     public OutboxEventDispatcher outboxEventDispatcher(
-            RedpandaOutboxEventDispatcher publisher,
+            ObjectProvider<RedpandaOutboxEventDispatcher> publisherProvider,
             RedpandaEventContractRegistry contractRegistry,
             ApplicationEventPublisher applicationEventPublisher
     ) {
         OutboxEventDispatcher fallbackDispatcher = new InProcessOutboxEventDispatcher(applicationEventPublisher);
+        RedpandaOutboxEventDispatcher publisher = publisherProvider.getIfAvailable();
+        if (publisher == null) {
+            return fallbackDispatcher;
+        }
         return new ContractRoutingOutboxEventDispatcher(publisher, contractRegistry, fallbackDispatcher);
     }
 

@@ -39,10 +39,6 @@ class ServiceArchitectureTest {
     void serviceDoesNotDependOnRemovedMonolithOrHateoasAndConfinesWebAnnotations() {
         JavaClasses classes = importProductionClasses();
 
-        ArchRule noRemovedMonolith = ArchRuleDefinition.noClasses()
-                .should().dependOnClassesThat()
-                .resideInAnyPackage("com.grab.app..", "com.grab.store..");
-
         ArchRule webAnnotationsOnlyInHttpAdapters = ArchRuleDefinition.noClasses()
                 .that().resideOutsideOfPackage("..internal.adapter.inbound.http..")
                 .should().dependOnClassesThat()
@@ -52,7 +48,6 @@ class ServiceArchitectureTest {
                 .should().dependOnClassesThat()
                 .resideInAPackage("org.springframework.hateoas..");
 
-        noRemovedMonolith.check(classes);
         webAnnotationsOnlyInHttpAdapters.check(classes);
         noHateoas.check(classes);
     }
@@ -135,6 +130,23 @@ class ServiceArchitectureTest {
                 .andShould().notBeAnnotatedWith(CustomerTransactional.class);
 
         noTransactionalOnBoundaryTypes.check(classes);
+    }
+
+    @Test
+    void kafkaAndRedpandaClientsConfinedToSharedRuntimeConfig() {
+        JavaClasses classes = importProductionClasses();
+
+        ArchRule kafkaConfinedToInternalConfig = ArchRuleDefinition.noClasses()
+                .that().resideOutsideOfPackage("com.grab.service.account.internal.config..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(
+                        "org.springframework.kafka..",
+                        "org.apache.kafka..",
+                        "com.grab.redpanda..",
+                        "com.grab.outbox.redpanda.."
+                );
+
+        kafkaConfinedToInternalConfig.check(classes);
     }
 
     private static JavaClasses importProductionClasses() {

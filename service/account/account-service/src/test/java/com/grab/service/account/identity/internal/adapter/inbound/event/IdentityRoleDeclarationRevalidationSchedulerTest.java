@@ -1,8 +1,6 @@
 package com.grab.service.account.identity.internal.adapter.inbound.event;
 
-import com.grab.framework.cqrs.command.Command;
 import com.grab.framework.cqrs.command.CommandBus;
-import com.grab.framework.cqrs.query.Query;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.scheduling.SingletonJob;
 import com.grab.framework.scheduling.SingletonJobExecutor;
@@ -13,16 +11,32 @@ import com.identity.application.model.read.WaitingRoleDeclarationView;
 import com.identity.application.model.write.RegisterRoleDeclarationCommand;
 import com.identity.application.model.write.RegisterRoleDeclarationResult;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class IdentityRoleDeclarationRevalidationSchedulerTest {
+
+    @Mock
+    private QueryBus queryBus;
+
+    @Mock
+    private CommandBus commandBus;
+
+    @Mock
+    private SingletonJobExecutor jobExecutor;
 
     @Test
     void revalidateQueriesWaitingDeclarationsAndDispatchesCommandsWithRevalidationEnabled() {
@@ -39,28 +53,34 @@ class IdentityRoleDeclarationRevalidationSchedulerTest {
                 secondRole, "evt-2", secondDigest, secondReceivedAt);
 
         List<WaitingRoleDeclarationView> waitingViews = List.of(firstView, secondView);
-        RecordingQueryBus queryBus = new RecordingQueryBus(waitingViews);
-        RecordingCommandBus commandBus = new RecordingCommandBus(null);
-        RecordingSingletonJobExecutor jobExecutor = new RecordingSingletonJobExecutor(true);
+        ListWaitingRoleDeclarationsQuery expectedQuery = new ListWaitingRoleDeclarationsQuery(50);
+
+        when(jobExecutor.execute(any(SingletonJob.class), any(Runnable.class))).thenAnswer(invocation -> {
+            Runnable task = invocation.getArgument(1);
+            task.run();
+            return true;
+        });
+        when(queryBus.dispatch(expectedQuery)).thenReturn(waitingViews);
 
         IdentityRoleDeclarationRevalidationScheduler scheduler = new IdentityRoleDeclarationRevalidationScheduler(
                 queryBus, commandBus, 50, jobExecutor);
 
         scheduler.revalidate();
 
-        List<String> executedJobs = jobExecutor.executedJobs();
-        assertThat(executedJobs).containsExactly("identity.role-declaration.revalidation");
+        ArgumentCaptor<SingletonJob> jobCaptor = ArgumentCaptor.forClass(SingletonJob.class);
+        verify(jobExecutor).execute(jobCaptor.capture(), any(Runnable.class));
+        SingletonJob capturedJob = jobCaptor.getValue();
+        String jobName = capturedJob.name();
+        assertThat(jobName).isEqualTo("identity.role-declaration.revalidation");
 
-        List<Query<?>> dispatchedQueries = queryBus.dispatchedQueries();
-        ListWaitingRoleDeclarationsQuery expectedQuery = new ListWaitingRoleDeclarationsQuery(50);
-        assertThat(dispatchedQueries).containsExactly(expectedQuery);
+        verify(queryBus).dispatch(expectedQuery);
 
-        List<RegisterRoleDeclarationCommand> dispatchedCommands = commandBus.dispatchedCommands();
         RegisterRoleDeclarationCommand expectedFirstCommand = new RegisterRoleDeclarationCommand(
                 merchantAdmin, firstDigest, firstReceivedAt, true);
         RegisterRoleDeclarationCommand expectedSecondCommand = new RegisterRoleDeclarationCommand(
                 secondRole, secondDigest, secondReceivedAt, true);
-        assertThat(dispatchedCommands).containsExactly(expectedFirstCommand, expectedSecondCommand);
+        verify(commandBus).dispatch(expectedFirstCommand);
+        verify(commandBus).dispatch(expectedSecondCommand);
     }
 
     @Test
@@ -78,43 +98,49 @@ class IdentityRoleDeclarationRevalidationSchedulerTest {
                 succeedingDeclaration, "evt-2", succeedingDigest, secondReceivedAt);
 
         List<WaitingRoleDeclarationView> waitingViews = List.of(firstView, secondView);
-        RecordingQueryBus queryBus = new RecordingQueryBus(waitingViews);
-        RecordingCommandBus commandBus = new RecordingCommandBus("MERCHANT_ADMIN");
-        RecordingSingletonJobExecutor jobExecutor = new RecordingSingletonJobExecutor(true);
+        ListWaitingRoleDeclarationsQuery expectedQuery = new ListWaitingRoleDeclarationsQuery(100);
+        RegisterRoleDeclarationCommand failingCommand = new RegisterRoleDeclarationCommand(
+                failingDeclaration, failingDigest, firstReceivedAt, true);
+        RegisterRoleDeclarationCommand succeedingCommand = new RegisterRoleDeclarationCommand(
+                succeedingDeclaration, succeedingDigest, secondReceivedAt, true);
+        RegisterRoleDeclarationResult appliedResult = new RegisterRoleDeclarationResult(
+                "MERCHANT_VIEWER", "merchant", 1, "APPLIED", null);
+
+        when(jobExecutor.execute(any(SingletonJob.class), any(Runnable.class))).thenAnswer(invocation -> {
+            Runnable task = invocation.getArgument(1);
+            task.run();
+            return true;
+        });
+        when(queryBus.dispatch(expectedQuery)).thenReturn(waitingViews);
+        when(commandBus.dispatch(failingCommand)).thenThrow(new IllegalStateException("Simulated failure"));
+        when(commandBus.dispatch(succeedingCommand)).thenReturn(appliedResult);
 
         IdentityRoleDeclarationRevalidationScheduler scheduler = new IdentityRoleDeclarationRevalidationScheduler(
                 queryBus, commandBus, 100, jobExecutor);
 
         scheduler.revalidate();
 
-        List<RegisterRoleDeclarationCommand> dispatchedCommands = commandBus.dispatchedCommands();
-        assertThat(dispatchedCommands).hasSize(2);
-        RegisterRoleDeclarationCommand secondDispatchedCommand = dispatchedCommands.get(1);
-        RoleDeclaration secondDeclaration = secondDispatchedCommand.declaration();
-        String secondRoleCode = secondDeclaration.roleCode();
-        assertThat(secondRoleCode).isEqualTo("MERCHANT_VIEWER");
+        verify(commandBus).dispatch(failingCommand);
+        verify(commandBus).dispatch(succeedingCommand);
     }
 
     @Test
     void revalidateDoesNotQueryWhenSingletonLockNotAcquired() {
-        List<WaitingRoleDeclarationView> emptyViews = List.of();
-        RecordingQueryBus queryBus = new RecordingQueryBus(emptyViews);
-        RecordingCommandBus commandBus = new RecordingCommandBus(null);
-        RecordingSingletonJobExecutor jobExecutor = new RecordingSingletonJobExecutor(false);
+        when(jobExecutor.execute(any(SingletonJob.class), any(Runnable.class))).thenReturn(false);
 
         IdentityRoleDeclarationRevalidationScheduler scheduler = new IdentityRoleDeclarationRevalidationScheduler(
                 queryBus, commandBus, 100, jobExecutor);
 
         scheduler.revalidate();
 
-        List<String> executedJobs = jobExecutor.executedJobs();
-        assertThat(executedJobs).containsExactly("identity.role-declaration.revalidation");
+        ArgumentCaptor<SingletonJob> jobCaptor = ArgumentCaptor.forClass(SingletonJob.class);
+        verify(jobExecutor).execute(jobCaptor.capture(), any(Runnable.class));
+        SingletonJob capturedJob = jobCaptor.getValue();
+        String jobName = capturedJob.name();
+        assertThat(jobName).isEqualTo("identity.role-declaration.revalidation");
 
-        List<Query<?>> dispatchedQueries = queryBus.dispatchedQueries();
-        assertThat(dispatchedQueries).isEmpty();
-
-        List<RegisterRoleDeclarationCommand> dispatchedCommands = commandBus.dispatchedCommands();
-        assertThat(dispatchedCommands).isEmpty();
+        verifyNoInteractions(queryBus);
+        verifyNoInteractions(commandBus);
     }
 
     private static RoleDeclaration declaration(String roleCode) {
@@ -129,85 +155,5 @@ class IdentityRoleDeclarationRevalidationSchedulerTest {
                 minimumOwnerRevisions,
                 permissions
         );
-    }
-
-    private static final class RecordingQueryBus implements QueryBus {
-        private final List<WaitingRoleDeclarationView> response;
-        private final List<Query<?>> dispatched = new ArrayList<>();
-
-        private RecordingQueryBus(List<WaitingRoleDeclarationView> response) {
-            this.response = response;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public <R> R dispatch(Query<R> query) {
-            dispatched.add(query);
-            return (R) response;
-        }
-
-        private List<Query<?>> dispatchedQueries() {
-            return dispatched;
-        }
-    }
-
-    private static final class RecordingCommandBus implements CommandBus {
-        private final String failingRoleCode;
-        private final List<RegisterRoleDeclarationCommand> dispatched = new ArrayList<>();
-
-        private RecordingCommandBus(String failingRoleCode) {
-            this.failingRoleCode = failingRoleCode;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public <R> R dispatch(Command<R> command) {
-            RegisterRoleDeclarationCommand registerCommand = (RegisterRoleDeclarationCommand) command;
-            dispatched.add(registerCommand);
-            RoleDeclaration declaration = registerCommand.declaration();
-            String roleCode = declaration.roleCode();
-            if (roleCode.equals(failingRoleCode)) {
-                throw new IllegalStateException("Simulated failure for " + roleCode);
-            }
-            String owner = declaration.owner();
-            int revision = declaration.declarationRevision();
-            RegisterRoleDeclarationResult result = new RegisterRoleDeclarationResult(
-                    roleCode,
-                    owner,
-                    revision,
-                    "APPLIED",
-                    null
-            );
-            return (R) result;
-        }
-
-        private List<RegisterRoleDeclarationCommand> dispatchedCommands() {
-            return dispatched;
-        }
-    }
-
-    private static final class RecordingSingletonJobExecutor implements SingletonJobExecutor {
-        private final AtomicBoolean acquireLock;
-        private final List<String> jobs = new ArrayList<>();
-
-        private RecordingSingletonJobExecutor(boolean acquireLock) {
-            this.acquireLock = new AtomicBoolean(acquireLock);
-        }
-
-        @Override
-        public boolean execute(SingletonJob job, Runnable task) {
-            String jobName = job.name();
-            jobs.add(jobName);
-            boolean acquired = acquireLock.get();
-            if (!acquired) {
-                return false;
-            }
-            task.run();
-            return true;
-        }
-
-        private List<String> executedJobs() {
-            return jobs;
-        }
     }
 }
