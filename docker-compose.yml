@@ -143,6 +143,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
     networks:
       - app-network
     env_file:
@@ -185,6 +187,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
     networks:
       - app-network
     env_file:
@@ -227,6 +231,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
     networks:
       - app-network
     env_file:

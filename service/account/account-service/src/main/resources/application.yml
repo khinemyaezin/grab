@@ -12,6 +12,14 @@ spring:
     exclude:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
       - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULER_POOL_SIZE:4}
+      thread-name-prefix: account-scheduled-
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
   jmx:
     enabled: true
   datasource:
@@ -172,6 +180,10 @@ security:
     revalidation:
       fixed-delay-ms: ${SECURITY_MANIFEST_REVALIDATION_FIXED_DELAY_MS:30000}
       batch-size: ${SECURITY_MANIFEST_REVALIDATION_BATCH_SIZE:100}
+  role-declaration:
+    revalidation:
+      fixed-delay-ms: ${SECURITY_ROLE_DECLARATION_REVALIDATION_FIXED_DELAY_MS:30000}
+      batch-size: ${SECURITY_ROLE_DECLARATION_REVALIDATION_BATCH_SIZE:100}
   local-jwt:
     issuer: ${JWT_ISSUER:https://identity.local.grab}
     audience: ${JWT_AUDIENCE:grab-commerce-api}
