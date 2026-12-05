@@ -1,13 +1,13 @@
 # R17. Events & Transactional Outbox
 
-Load when adding domain events, integration events, outbox relays, or event listeners.
+Load when adding domain events, integration events, outbox relays, Redpanda dispatchers, or event listeners.
 
-## Schema-Isolated Transactional Outbox Pattern
+## Schema-Isolated Transactional Outbox & Broker Choreography
 
-To eliminate distributed transactions across isolated database schemas, cross-domain state changes rely on the **Transactional Outbox Pattern**:
-1. When an aggregate changes state within a local schema transaction, a domain/integration event record is inserted into the outbox table inside that same schema.
-2. A schema-isolated outbox relay / poller reads pending events, publishes them as Spring integration events (or message broker events), and marks them published within the local schema.
-3. Consuming domains listen asynchronously to these integration events and trigger local sagas or state projections.
+To eliminate distributed transactions across isolated schemas and standalone services, cross-domain state changes rely on the **Transactional Outbox Pattern** paired with `outbox-infrastructure`, `outbox-redpanda-adapter`, and `redpanda-adapter`:
+1. When an aggregate changes state within a local module transaction, a domain/integration event record is inserted into the outbox table inside that same module schema.
+2. A schema-isolated outbox relay (`OutboxDeliveryEngine` / `OutboxScheduledJobs` via `scheduling-infrastructure`) claims pending rows, binds `OutboxDeliveryContext`, and invokes `OutboxEventDispatcher` (in-process `ApplicationEventPublisher` and/or `RedpandaOutboxEventDispatcher` in `outbox-redpanda-adapter` publishing via `redpanda-adapter`), then marks the row published.
+3. Consuming services/modules receive integration events, restore delivery/trace context, persist an inbox receipt (`ProcessedEventRepository` / `AbstractIntegrationEventListener`) inside their own module transaction, and cascade local commands via their scoped `CommandBus`.
 
 ## Event Dispatch & Listener Annotation Rules
 
@@ -15,21 +15,23 @@ The choice of listener annotation depends on the **event delivery mechanism and 
 
 | Event Source | Annotation | Rationale |
 |---|---|---|
-| **Outbox-dispatched events** (cross-module integration events, outbox domain events, workflow signals) | `@EventListener` | `AbstractOutboxProcessor` dispatches synchronously inside `publishTransactionTemplate`. `@EventListener` allows exceptions to be caught so the processor can mark the event as `FAILED` and schedule retries (guaranteeing at-least-once delivery). |
-| **Direct in-memory events** (published inside an active DB transaction before commit, e.g. SSE UI notifications) | `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` | Defers execution until the active transaction commits, preventing phantom side effects or UI race conditions if the transaction rolls back. |
+| **Outbox-dispatched events** (cross-service/cross-module integration events, outbox domain events, workflow signals) | `@EventListener` | `AbstractOutboxProcessor` / broker ingress dispatches synchronously inside the delivery/inbox transaction. `@EventListener` allows exceptions to propagate so failures trigger retry or dead-letter handling (guaranteeing at-least-once delivery). |
+| **Direct in-memory events** (published inside an active DB transaction before commit, e.g. intra-process UI/lifecycle hooks) | `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` | Defers execution until the active transaction commits, preventing phantom side effects if the transaction rolls back. |
 
 ## MUST
 
-- Place cross-module integration event contracts in the owning service group's `*-event-contract` module under `com.grab.service.{group}.{submodule}`. These modules contain only immutable event records and their minimal framework event/security API dependencies.
-- Keep legacy `com.grab.app.shared.events.*` event classes available while persisted outbox rows can still reference their fully qualified class names. Forward deserialized legacy event records to the matching service event-contract type so migrated listeners continue receiving queued events.
-- For independent module startup, each module emits its authority manifest integration event asynchronously and non-blocking upon receiving `ApplicationReadyEvent`. Identity listens to these manifest events and registers them idempotently.
-- Use `@EventListener` in event listener classes for all outbox-dispatched events (cross-module integration events, outbox domain events, and workflow signals).
+- Place cross-service / cross-module integration event contracts in the owning service group's `*-event-contract` module under `com.grab.service.contract.event.{group}.{submodule}`. These modules contain only immutable event `record`s and minimal `framework` event/security API dependencies.
+- Confine Kafka/Redpanda client dependencies and topic/serialization configuration to `redpanda-adapter`, `outbox-redpanda-adapter`, and service assembly (`*-service`). Never import Kafka types into `*-domain`, `*-application`, `*-adapter-persistence`, `outbox-infrastructure`, or `*-event-contract`.
+- Keep startup manifest emissions asynchronous and non-blocking upon `ApplicationReadyEvent`; Identity registers manifests idempotently.
+- Use `@EventListener` in event listener classes for all outbox-dispatched and broker-delivered integration events.
 - Use `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` ONLY for direct in-memory events published during an active database transaction.
-- Event listener classes cascade work by dispatching commands via the destination domain's group-scoped `CommandBus`.
+- Event listener classes cascade work by dispatching commands via the destination service's scoped `CommandBus`.
+- If historic outbox rows or JSON payloads reference legacy `com.grab.app.shared.events.*` names during migration, translate/alias them at outbox deserialization or ingress boundary into the matching `com.grab.service.contract.event.*` type.
 
 ## MUST NOT
 
 - Block application startup or wait on asynchronous event acknowledgements (no two-way ACK sagas or thread-blocking wait loops at boot time).
 - Introduce HTTP readiness filters returning 503 for startup metadata initialization.
 - Use `@TransactionalEventListener` on outbox-dispatched events. It defers execution until AFTER `AbstractOutboxProcessor` commits `markPublished()`, silently breaking outbox error handling and retries.
-- Call command handlers or write domain repositories directly from event listeners. Cascading work must go through the destination group's `CommandBus`.
+- Fall back to silent local-only success when broker publication fails.
+- Call command handlers or write domain repositories directly from event listeners. Cascading work must go through the destination service's scoped `CommandBus`.

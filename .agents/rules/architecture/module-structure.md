@@ -1,59 +1,54 @@
 # R1. Module Structure and Dependencies
 
-Load when adding a module, changing package layout, or wiring Modulith dependencies.
+Load when adding a module, changing package layout, or wiring service dependencies.
 
 ## Layout
 
 - **Multi-Module Topology**:
   - Pure Domain: `{name}-domain/` (e.g. `catalog-domain`, `cart-domain`, `inventory-domain`)
   - Application: `{name}-application/` (e.g. `catalog-application`, `pricing-application`)
-  - Persistence Adapter: `{name}-adapter-persistence/` (e.g. `catalog-adapter-persistence`)
-  - Infrastructure & Platform: `storage-adapter-s3/`, `outbox-infrastructure/`, `manifest-adapter-persistence/`, `workflow-infrastructure/`, `logger-slf4j/`
-  - Application Assembly & Runtime (`app/`):
-    - Platform BFFs:
-      - `sellercentral/`: Seller Platform BFF (REST, JWT authentication, OpenAPI, seller persona DTOs & HATEOAS).
-      - `marketplace/`: Marketplace Platform BFF (REST, edge security, buyer/guest persona DTOs & HATEOAS).
-    - Headless Domain Service Groups (Zero REST Controllers):
-      - `account/`: `identity`, `merchant`, `customer` domains.
-      - `merchandising/`: `catalog`/product, `inventory`, `pricing` domains.
-      - `channel/`: `saleschannel`, `region`, `discovery` domains.
-      - `checkout/`: `cart`, `order`, `payment` domains.
-      - `workflow/`: Core saga workflow orchestration engine.
+  - Persistence Adapter: `{name}-adapter-persistence/` (e.g. `catalog-adapter-persistence`, `discovery-persistence-adapter`)
+  - Infrastructure & Platform: `framework/`, `logger-slf4j/`, `storage-adapter-s3/`, `outbox-infrastructure/`, `outbox-redpanda-adapter/`, `scheduling-infrastructure/`, `manifest-adapter-persistence/`, `workflow-infrastructure/`, `redpanda-adapter/`
+  - **Standalone Services (`service/`)**:
+    - **Platform Edge & IAM**:
+      - `service/seller-bff/`: Seller Platform BFF (`com.grab.service.sellerbff`, REST `/api/v1/...`, OAuth2 Client + Redis sessions + Resource Server, HATEOAS, seller CQRS buses `sellerCommandBus` / `sellerQueryBus`, outbound HTTP client adapters).
+      - `service/authorization-server/`: Dedicated OAuth 2.0 / OIDC Authorization Server (`com.grab.service.authorizationserver`, In-IAM context selection, SCIM provisioning, Redis sessions, PostgreSQL `authorization` DB) integrating with `account-service` via `account-http-contract`.
+    - **Headless Domain Services** (No public BFF REST controllers or HATEOAS; internal HTTP adapters only):
+      - `service/account/` (`account-http-contract`, `account-event-contract`, `account-service`): `identity`, `merchant`, `customer` domains.
+      - `service/marchendising/` (`merchandising-http-contract`, `merchandising-event-contract`, `merchandising-service`, package `com.grab.service.merchandising`): `catalog`, `inventory`, `pricing` domains.
+      - `service/channel/` (`channel-http-contract`, `channel-event-contract`, `channel-service`): `saleschannel`, `region`, `discovery` domains.
+      - `service/checkout/` (`checkout-http-contract`, `checkout-event-contract`, `checkout-service`): `cart` domain (and future `order`, `payment` modules).
+      - `service/workflow/` (`workflow-http-contract`, `workflow-event-contract`, `workflow-service`): Core saga workflow orchestration engine built on `workflow-infrastructure`.
 
 - **Dependency Direction (Hexagonal / Ports & Adapters)**:
   - `framework` <- `{name}-domain`
   - `{name}-domain` <- `{name}-application`
   - `{name}-domain` + `{name}-application` <- `{name}-adapter-persistence`
-  - Headless Domain Service Groups in `app/` wire application use cases, group-scoped CQRS buses, and universal Java port adapters (`port.message.*Port` + `internal.adapter.inbound.message.*PortAdapter`).
-  - Platform BFFs in `app/` depend on universal Java port interfaces (`port.message.*Port`).
-  - Service message-contract modules under `service/{group}/*-message-contract` publish additive native Java RMI interfaces under `com.grab.service.contract.message.{group}.{submodule}`; the existing app interfaces remain valid compatibility APIs.
-  - Group runtime providers live in `service/{group}/{group}-service`, implement the published RMI contracts, and dispatch through group-scoped CQRS buses. These service modules depend on module application artifacts and message contracts, never on `app`.
+  - `framework` <- `{group}-http-contract` and `{group}-event-contract` (API-only; no adapters, handlers, repositories, or business logic)
+  - `{group}-service` depends on its `{name}-application`, `{name}-adapter-persistence`, `{group}-http-contract`, `{group}-event-contract`, and consumed downstream `*-http-contract` / `*-event-contract` artifacts.
+  - `seller-bff` depends on `framework`, `logger-slf4j`, and downstream `*-http-contract` modules (`provided`-scoped `*-application` dependencies, if used for shared value/enum types, MUST be excluded from runtime packaging and NEVER used to bypass HTTP contracts).
   - **BFFs NEVER import domain `internal/` packages or domain JPA persistence adapters.**
-  - **Domain modules are strictly headless and NEVER depend on Platform BFFs or Spring Web MVC (`@RestController`, `@RequestMapping`).**
+  - **Domain services NEVER depend on BFFs (`seller-bff`) or expose public/HATEOAS APIs (`EntityModel`, `PagedModel`, `/api/...`).**
 
-## Spring Modulith
+## Service & Module Boundaries
 
-- Each bounded context has an `@ApplicationModule(allowedDependencies = "shared")` marker class or package-info.
-- `shared` is OPEN: `@ApplicationModule(type = ApplicationModule.Type.OPEN)` on `com.grab.app.shared` (and `com.grab.store.shared`).
-- Internal implementation details reside strictly under `internal/`.
-- Cross-module communication is permitted via:
-  1. Universal Inbound Java Ports (`com.grab.app.{group}.{domain}.port.message.*Port`).
-  2. Integration Events published via schema-isolated transactional outbox and consumed via `@EventListener`.
-  3. Published named interfaces (`@NamedInterface`). No direct method calls into another module's `internal/` packages.
+- Each service is an independently deployable Spring Boot application with its own database and process boundary.
+- Within multi-context services (e.g. `account-service`, `merchandising-service`, `channel-service`), bounded contexts reside in `com.grab.service.{group}.{domain}` with implementation details under `internal/`. Where Spring Modulith markers are used inside a service (e.g. `com.grab.service.account.shared` and `internal` marked `@ApplicationModule(type = ApplicationModule.Type.OPEN)`), modules MUST NOT import another context's `internal/` packages.
+- Cross-service communication is permitted ONLY via:
+  1. **Internal HTTP Contracts (`*-http-contract`)**: Synchronous HTTP calls between services or from BFFs via `WebClient` outbound adapters to `/internal/v1/...` inbound HTTP adapters.
+  2. **Asynchronous Integration Events (`*-event-contract`)**: Published via transactional outbox (`outbox-infrastructure`, dispatched via `outbox-redpanda-adapter` + `redpanda-adapter` or in-process `ApplicationEventPublisher`) and consumed via `@EventListener` with inbox idempotency.
 
-## Named interfaces
+## Contracts & Public Packages
 
-- Events: cross-module integration event contracts MUST be published from the owning `service/{group}/*-event-contract` module under `com.grab.service.{group}.{submodule}`. The app depends on those contracts for publishers and listeners. Legacy `app.shared.events` event classes remain temporarily available for persisted outbox type names and are forwarded to their new contract equivalents. Module-internal domain events stay inside their respective domain.
-- HATEOAS links: publish link facades from a public named-interface package (e.g. `com.grab.app.merchandising.catalog.api` with `@NamedInterface("api")`). Consuming modules declare `{module}::api` in `allowedDependencies`. See `inbound/hateoas.md`.
+- **HTTP Contracts (`service/{group}/{group}-http-contract/`)**: Immutable Java `record` DTOs under `com.grab.service.contract.http.{group}.{submodule}`. No Spring Web MVC, persistence, adapters, handlers, or business logic.
+- **Event Contracts (`service/{group}/{group}-event-contract/`)**: Immutable integration event `record`s under `com.grab.service.contract.event.{group}.{submodule}`. Depend only on `framework` event/security APIs. Module-internal domain events stay inside their respective `{name}-domain` module.
+- **HATEOAS Links**: Reside strictly in Platform BFFs (e.g. `service/seller-bff/.../adapter/inbound/rest/hateoas/*ApiLinks.java`). See `inbound/hateoas.md`.
 
-## Layer contents
+## Layer Contents
 
-- **Domain (`{name}-domain/`)**: Pure domain logic. No Spring, JPA, or MapStruct annotations. Contains aggregates, entities, value objects, domain events, domain policies, and outbound write repository ports (`port/outbound/{Domain}Repository`).
-- **Application (`{name}-application/`)**: Inbound use case ports (`port/inbound/*UseCase`), use case services (`service/*Service`), outbound intra query ports (`port/outbound/*QueryPort`), outbound inter-module ports (`port/outbound/{TargetDomain}*Port`), application commands/queries, and read views (`model/read/*View`).
-- **Persistence Adapter (`{name}-adapter-persistence/`)**: Strictly INTRA-module persistence. Outbound persistence adapters (`adapter/*RepositoryAdapter`, `adapter/*QueryAdapter`, `adapter/*PersistenceExecutor`), JPA entities, Spring Data JPA repositories (`repository/jpa/*JpaRepository`), specifications (`specification/jpa/`), mappers/assemblers (`mapper/`), outbox producers/processors (`outbox/`), and Spring bean configuration (`config/*PersistenceConfig`). Never contains cross-module adapters.
-- **Storage Adapter (`storage-adapter-s3/`)**: Outbound file storage adapter implementing `FileStoragePort` using AWS S3 / MinIO.
-- **Platform BFFs (`app/src/main/java/com/grab/app/{bff}/`)**: REST controllers, request/response DTOs, mappers, HATEOAS model assemblers, security perimeter configuration, and OpenAPI specifications. Delegates to universal Java ports.
-- **Headless Domain Groups (`app/src/main/java/com/grab/app/{group}/{domain}/`)**: Universal Java port interfaces (`port/message/*Port`), single-operation MapStruct mappers (`internal/adapter/inbound/message/mapper/*PortMapper`), inbound port adapters (`internal/adapter/inbound/message/*PortAdapter`), CQRS command/query handlers (`internal/command/handler/`, `internal/query/handler/`), group CQRS bus configurations (`internal/config/*BusConfig`), and multi-schema datasource configurations (`config/*DataSourceConfig`).
-- **Service Message Contracts (`service/{group}/*-message-contract/`)**: API-only Java RMI interfaces under `com.grab.service.contract.message.{group}.{submodule}`. Interfaces extend `Remote`, methods declare `RemoteException`, and serialized DTO records implement `Serializable`. These modules do not contain adapters, handlers, repositories, or business logic.
-- **Service Runtime Providers (`service/{group}/{group}-service/`)**: Headless Spring Boot group runtimes. RMI providers and operation mappers live under `com.grab.service.{group}.{domain}.internal.adapter.inbound.message`, implement the existing published contracts, and dispatch module application commands and queries via isolated group buses. They do not depend on `app`; RMI export is disabled by default until runtime handlers and persistence are wired.
-- **Service Event Contracts (`service/{group}/*-event-contract/`)**: API-only immutable integration event records under `com.grab.service.contract.event.{group}.{submodule}`. These modules depend only on the framework event/security API and contain no adapters, handlers, repositories, or business logic.
+- **Domain (`{name}-domain/`)**: Pure domain logic. No Spring, JPA, Jackson, or MapStruct annotations. Contains aggregates, entities, value objects, domain events, domain policies, and outbound write repository ports (`port/outbound/{Domain}Repository`).
+- **Application (`{name}-application/`)**: Inbound use case ports (`port/inbound/*UseCase`), use case services (`service/*Service`), outbound intra query ports (`port/outbound/*QueryPort`), outbound inter-service ports (`port/outbound/{TargetDomain}*Port`), application commands/queries, and read views (`model/read/*View`).
+- **Persistence Adapter (`{name}-adapter-persistence/`)**: Strictly INTRA-module persistence. Outbound persistence adapters (`adapter/*RepositoryAdapter`, `adapter/*QueryAdapter`, `adapter/*PersistenceExecutor`), JPA entities, Spring Data JPA repositories (`repository/jpa/*JpaRepository`), specifications (`specification/jpa/`), mappers/assemblers (`mapper/`), outbox entities/events (`outbox/`), and Spring bean configuration (`config/*PersistenceConfig`). Never contains cross-service or cross-module HTTP/adapter calls.
+- **Infrastructure (`storage-adapter-s3/`, `outbox-infrastructure/`, `outbox-redpanda-adapter/`, `scheduling-infrastructure/`, `manifest-adapter-persistence/`, `workflow-infrastructure/`, `redpanda-adapter/`)**: Technical platform adapters implementing `framework` ports.
+- **Platform BFF (`service/seller-bff/src/main/java/com/grab/service/sellerbff/`)**: Inbound REST controllers (`internal/adapter/inbound/rest/controller/`), request/response DTOs (`dto/`), mappers (`mapper/`), BFF CQRS command/query services (`service/`), HATEOAS assemblers (`assembler/`) and link facades (`hateoas/`), security perimeter & OIDC client (`security/`), BFF CQRS buses/handlers (`internal/command/`, `internal/query/`), outbound ports (`port/outbound/`), and outbound HTTP client adapters (`internal/adapter/outbound/http/`).
+- **Domain Service Runtimes (`service/{group}/{group}-service/src/main/java/com/grab/service/{group}/`)**: Service-scoped CQRS buses (`internal/config/{Group}BusConfig`), shared datasource (`internal/config/{Group}DataSourceConfig`), tracing config (`internal/config/tracing/`), internal HTTP exception handler (`internal/adapter/inbound/http/exception/InternalHttpExceptionHandler`), and per-domain `{domain}/` packages containing internal inbound HTTP adapters (`internal/adapter/inbound/http/*HttpAdapter`), single-operation HTTP mappers (`internal/adapter/inbound/http/mapper/*HttpMapper`), outbound HTTP/event/persistence adapters (`internal/adapter/outbound/`), CQRS command/query handlers (`internal/command/handler/`, `internal/query/handler/`), module datasource/Flyway/outbox configs (`internal/config/`), and module transactional annotations (`@{Module}Transactional`, `@{Module}ReadTransactional`).

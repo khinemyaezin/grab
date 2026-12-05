@@ -1,25 +1,32 @@
-# R3. Controllers
+# R3. Controllers & HTTP Boundaries
 
-Load when creating or changing REST controllers.
+Load when creating or changing BFF REST controllers or internal service HTTP adapters.
+
+## Boundary Separation
+
+1. **Public Platform BFF Controllers (`service/{bff}/.../adapter/inbound/rest/controller/`)**:
+   - Serve client-facing REST + HATEOAS APIs (currently `service/seller-bff` at `/api/v1/{resource}`).
+   - Inject `Seller*CommandService`, `Seller*QueryService`, and `*ModelAssembler` (or entity/operation assemblers).
+   - Return `ResponseEntity<EntityModel<T>>` (single), `ResponseEntity<PagedModel<EntityModel<T>>>` (paginated), or `ResponseEntity<Void>` plus `Location` header.
+   - Use `@Valid @RequestBody`, `@AuthenticationPrincipal SellerSecurityPrincipal` (or actor/scope principal), and `@PreAuthorize(...)` where required.
+2. **Internal Domain Service HTTP Adapters (`service/{group}/{group}-service/.../adapter/inbound/http/*HttpAdapter`)**:
+   - Headless domain services MUST NOT expose public BFF routes (`/api/...`) or HATEOAS representations (`EntityModel`, `PagedModel`).
+   - `@RestController` inside domain services is permitted **strictly** in `..internal.adapter.inbound.http..` under `@RequestMapping("/internal/v1/...")`.
+   - Accept and return `*-http-contract` `*HttpRequest` / `*HttpResponse` Java `record`s directly (`ResponseEntity<*HttpResponse>` or `ResponseEntity<List<*HttpResponse>>`).
+   - Inject only group-scoped `@Qualifier("{group}CommandBus")` or `@Qualifier("{group}QueryBus")` and single-operation `*HttpMapper`s.
 
 ## MUST
 
-- **Platform BFF Boundary Only**: `@RestController` resides **exclusively** within Platform BFF modules (`sellercentral`, `marketplace`). Headless domain modules MUST NOT contain REST controllers.
-- Route prefixes: `@RequestMapping("/api/seller/v1/{resource}")` (Seller Platform BFF) or `@RequestMapping("/api/marketplace/v1/{resource}")` (Marketplace Platform BFF).
-- Constructor injection: `@RequiredArgsConstructor`.
-- Inject Universal Java Port interfaces (`*Port`), BFF orchestration services, and `*ModelAssembler`.
-- Delegate write operations (POST, PUT, PATCH, DELETE) strictly to `*Port` write methods or `XxxCommandService`.
-- Delegate read operations (GET) strictly to `*Port` query methods or `XxxQueryService`.
+- Constructor injection (or `@RequiredArgsConstructor` when no `@Qualifier` is needed on the bus).
+- Delegate write operations (POST, PUT, PATCH, DELETE) strictly to `*CommandService` (in BFF) or `{group}CommandBus` (in internal HTTP adapters).
+- Delegate read operations (GET) strictly to `*QueryService` (in BFF) or `{group}QueryBus` (in internal HTTP adapters).
 - Keep write and read paths cleanly separated without mixing responsibilities.
-- Inject `PagedResourcesAssembler<ResponseDto>` as a method param for paginated endpoints.
-- Return `ResponseEntity<EntityModel<T>>` (single), `ResponseEntity<PagedModel<EntityModel<T>>>` (paginated), or `ResponseEntity<Void>` plus `Location` header (creation without body).
-- Use `@Valid @RequestBody` and persona identity headers (e.g. `@RequestHeader(value = "X-Actor-Id")` or security principal injection).
-- Apply perimeter authorization annotations (`@PreAuthorize("hasAuthority('...')")`).
 
 ## MUST NOT
 
-- **Create REST controllers inside domain service groups (`catalog`, `order`, `account`, `channel`, `workflow`)**. Domain services are strictly headless.
-- Put business logic in the controller. Delegate everything to Java ports or BFF services.
-- Inject or invoke `CommandBus` or `QueryBus` directly. Controllers must go through Java ports or BFF services.
-- Inject or call CQRS handlers, use cases, persistence repositories, or persistence adapters.
-- Call write port methods / command services from a GET endpoint, or query port methods / query services from a state-mutating endpoint.
+- Create public REST controllers or HATEOAS assemblers inside domain service groups (`account`, `merchandising`, `channel`, `checkout`, `workflow`).
+- Put `@RestController` or `org.springframework.web.bind.annotation..` classes outside `..internal.adapter.inbound.http..` in domain services or outside `..internal.adapter.inbound.rest..` in BFFs.
+- Put business logic in controllers or `*HttpAdapter`s.
+- Inject `CommandBus` or `QueryBus` directly in public BFF controllers (BFF controllers go through `Seller*CommandService` / `Seller*QueryService`).
+- Inject or call CQRS handlers, use cases, persistence repositories, or persistence adapters from controllers or `*HttpAdapter`s.
+- Call write methods / `CommandBus` from a GET endpoint, or read methods / `QueryBus` from a state-mutating endpoint.

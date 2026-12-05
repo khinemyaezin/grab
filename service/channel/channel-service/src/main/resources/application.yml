@@ -22,6 +22,18 @@ spring:
         await-termination-period: 30s
   jmx:
     enabled: true
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: ${SPRING_KAFKA_PRODUCER_ACKS:all}
+      client-id: ${SPRING_KAFKA_PRODUCER_CLIENT_ID:channel-service-producer}
+      properties:
+        enable.idempotence: ${SPRING_KAFKA_PRODUCER_PROPERTIES_ENABLE_IDEMPOTENCE:true}
+        delivery.timeout.ms: ${SPRING_KAFKA_PRODUCER_PROPERTIES_DELIVERY_TIMEOUT_MS:30000}
+        request.timeout.ms: ${SPRING_KAFKA_PRODUCER_PROPERTIES_REQUEST_TIMEOUT_MS:10000}
+        max.block.ms: ${SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS:10000}
+    consumer:
+      client-id: ${SPRING_KAFKA_CONSUMER_CLIENT_ID:channel-service-consumer}
 
 management:
   endpoints:
@@ -174,3 +186,21 @@ jobs:
   discovery-rebuild:
     enabled: ${JOBS_DISCOVERY_REBUILD_ENABLED:false}
     exit-on-completion: ${JOBS_DISCOVERY_REBUILD_EXIT_ON_COMPLETION:true}
+
+redpanda:
+  enabled: ${REDPANDA_ENABLED:false}
+  topic: ${REDPANDA_TOPIC:}
+  producer:
+    enabled: ${REDPANDA_PRODUCER_ENABLED:true}
+    send-timeout: ${REDPANDA_PRODUCER_SEND_TIMEOUT:10s}
+  consumer:
+    enabled: ${REDPANDA_CONSUMER_ENABLED:false}
+    auto-startup: ${REDPANDA_CONSUMER_AUTO_STARTUP:true}
+    group-id: ${REDPANDA_CONSUMER_GROUP_ID:grab.channel.events.v1}
+    concurrency: ${REDPANDA_CONSUMER_CONCURRENCY:1}
+    retry-attempts: ${REDPANDA_CONSUMER_RETRY_ATTEMPTS:3}
+    retry-backoff: ${REDPANDA_CONSUMER_RETRY_BACKOFF:2s}
+    dead-letter-topic: ${REDPANDA_CONSUMER_DEAD_LETTER_TOPIC:}
+    replay-window: ${REDPANDA_CONSUMER_REPLAY_WINDOW:7d}
+    subscribed-events: ${REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:}
+    ignored-events: ${REDPANDA_CONSUMER_IGNORED_EVENTS:}

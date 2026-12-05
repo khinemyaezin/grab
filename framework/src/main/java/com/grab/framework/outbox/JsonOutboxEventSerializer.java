@@ -101,7 +101,7 @@ public class JsonOutboxEventSerializer implements OutboxEventSerializer {
         return mapper;
     }
 
-    private static SimpleModule idModule() {
+    public static SimpleModule idModule() {
         SimpleModule module = new SimpleModule();
         module.addSerializer(Id.class, new JsonSerializer<>() {
             @Override

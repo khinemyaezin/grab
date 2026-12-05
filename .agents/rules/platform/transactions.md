@@ -2,24 +2,37 @@
 
 Load when adding transactional annotations or deciding where a transaction starts.
 
-## Multi-Schema Transaction Management
+## Database-per-Service & Per-Module Transaction Managers
 
-The system operates multi-schema database isolation with dedicated `DataSource` and `PlatformTransactionManager` beans per service group:
-- `accountTransactionManager` (Schema: `account`)
-- `merchandisingTransactionManager` (Schema: `catalog`)
-- `channelTransactionManager` (Schema: `channel`)
-- `checkoutTransactionManager` (Schema: `"order"`)
+Each standalone service configures a dedicated `DataSource` (`{group}DataSource`), while each bounded-context module inside that service configures its own isolated `EntityManagerFactory` and `PlatformTransactionManager`:
+
+- **`account-service`** (`accountDataSource`):
+  - `identityTransactionManager` (Schema: `identity`) -> `@IdentityTransactional`, `@IdentityReadTransactional`
+  - `merchantTransactionManager` (Schema: `merchant`) -> `@MerchantTransactional`, `@MerchantReadTransactional`
+  - `customerTransactionManager` (Schema: `customer`) -> `@CustomerTransactional`, `@CustomerReadTransactional`
+- **`merchandising-service`** (`merchandisingDataSource`):
+  - `catalogTransactionManager` (Schema: `catalog`) -> `@CatalogTransactional`, `@CatalogReadTransactional`
+  - `inventoryTransactionManager` (Schema: `inventory`) -> `@InventoryTransactional`, `@InventoryReadTransactional`
+  - `pricingTransactionManager` (Schema: `pricing`) -> `@PricingTransactional`, `@PricingReadTransactional`
+- **`channel-service`** (`channelDataSource`):
+  - `salesChannelTransactionManager` (Schema: `saleschannel`) -> `@SalesChannelTransactional`, `@SalesChannelReadTransactional`
+  - `regionTransactionManager` (Schema: `region`) -> `@RegionTransactional`, `@RegionReadTransactional`
+  - `discoveryTransactionManager` (Schema: `discovery`) -> `@DiscoveryTransactional`, `@DiscoveryReadTransactional`
+- **`checkout-service`** (`checkoutDataSource`):
+  - `cartTransactionManager` (Schema: `cart`) -> `@CartTransactional`, `@CartReadTransactional`
+- **`workflow-service`** (`workflowsDataSource`):
+  - `workflowsTransactionManager` -> `@WorkflowTransactional`, `@WorkflowReadTransactional`
 
 ## MUST
 
-- Each service group uses dedicated transactional meta-annotations binding to its transaction manager:
-  - Write: `@{Group}Transactional` (e.g. `@AccountTransactional`, `@MerchandisingTransactional`, `@ChannelTransactional`, `@CheckoutTransactional`)
-  - Read: `@{Group}ReadTransactional` (read-only optimization)
-- Demarcate transactions on **CQRS Handlers** (`CommandHandler` / `QueryHandler`) and port / shared-interface adapters only.
-- The handler or outbound query adapter demarcates the transactional unit of work. Business decisions inside that unit belong to aggregates/policies.
-- For outbound query adapters or inbound port adapters executing multi-step transactions, start the transaction on the adapter method with the corresponding group transactional annotation.
+- Each bounded-context module uses its dedicated transactional meta-annotations binding to its module `PlatformTransactionManager`:
+  - Write: `@{Module}Transactional` (e.g. `@IdentityTransactional`, `@CatalogTransactional`, `@CartTransactional`)
+  - Read: `@{Module}ReadTransactional` (read-only optimization)
+- Demarcate transactions on **CQRS Handlers** (`CommandHandler` / `QueryHandler`) and inbound/outbound persistence or inbox adapters only.
+- The handler or adapter demarcates the transactional unit of work; business decisions inside that unit belong to aggregates and policies.
+- Annotate outbound HTTP adapter methods invoked within a transactional flow with `@{Module}Transactional(propagation = Propagation.NOT_SUPPORTED)` (or execute HTTP I/O outside DB transactions) so remote calls do not hold database connections open.
 
 ## MUST NOT
 
-- Put `@Transactional` (or group equivalents) on controllers, BFF services, mappers, assemblers, or domain policies.
-- Attempt cross-schema distributed transactions (2PC / JTA). Cross-schema data consistency MUST be achieved asynchronously via the Transactional Outbox pattern.
+- Put `@Transactional` (or module equivalents) on BFF controllers, BFF services, BFF CQRS handlers, internal `*HttpAdapter`s, mappers, assemblers, or domain policies.
+- Attempt cross-schema or cross-service distributed transactions (2PC / JTA). Cross-schema and cross-service consistency MUST be achieved asynchronously via the Transactional Outbox pattern.

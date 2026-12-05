@@ -4,14 +4,15 @@ Load when adding links, assemblers, root controllers, or HAL configuration.
 
 ## Scope & Architectural Placement
 
-- **Platform BFF Boundary Only**: HATEOAS model assemblers and hypermedia navigation affordances belong **strictly to the Platform BFF layer** (`sellercentral`, `marketplace`).
-- **Headless Domain Exemption**: Domain service groups (`catalog`, `order`, `account`, `channel`, `workflow`) do NOT expose REST endpoints and do NOT produce HATEOAS `EntityModel` or `PagedModel` representations. They return pure Java records via `*Port` interfaces.
+- **Platform BFF Boundary Only**: HATEOAS model assemblers and hypermedia navigation affordances belong **strictly to the Platform BFF layer** (`service/seller-bff` and any future BFFs).
+- **Headless Domain Exemption**: Domain services (`account-service`, `merchandising-service`, `channel-service`, `checkout-service`, `workflow-service`) and `*-http-contract` modules MUST NOT produce HATEOAS `EntityModel`, `PagedModel`, or `RepresentationModel` payloads. They return pure `*HttpResponse` records.
 
 ## Implementation
 
+- Location: `service/{bff}/.../internal/adapter/inbound/rest/assembler/` and `.../hateoas/`.
 - `@Component`, implements `RepresentationModelAssembler<ResponseDto, EntityModel<ResponseDto>>`.
-- Use `linkTo(methodOn(XxxController.class).methodName(...))`. Never manual URL strings except Tier 2 root endpoints.
-- Pass `null` for `@RequestBody`, `@RequestHeader`, `Pageable`, and `PagedResourcesAssembler` params in `methodOn()`.
+- Use `linkTo(methodOn(XxxController.class).methodName(...))`. Never manual URL strings except root entry points if needed.
+- Pass `null` for `@RequestBody`, `@RequestHeader`, `@AuthenticationPrincipal`, `Pageable`, and `PagedResourcesAssembler` params in `methodOn()`.
 
 ## Assembler Granularity
 
@@ -41,18 +42,18 @@ Rules: kebab-case, action-first, plural for collections, never `paged-*`, never 
 ## Self-Link
 
 - `self` only for the canonical GET endpoint that returns the exact representation.
-- Command-result DTOs use `get-{entity}` instead of `self`.
+- Command-result DTOs use `get-{entity}` instead of `self` (e.g. `toCommandModel(...)`).
 
 ## PagedModel Links
 
 - Every `PagedModel` MUST expose `list-{entities}`.
 - Add `create-{entity}` when creation is available.
-- Add links on `PagedModel` after `pagedAssembler.toModel()`.
+- Add links on `PagedModel` after `pagedAssembler.toModel(...)` (or inside `assembler.toPageModel(...)`).
 
 ## API Discovery Tiers in Platform BFFs
 
-1. Tier 1: `ApiRootController` at `GET /api/seller/v1` (or `/api/marketplace/v1`) links to all resource roots.
-2. Tier 2: `{Resource}RootController` links to top-level resources plus cross-resource entry points.
+1. Tier 1: `SellerApiRootController` at `GET /api/v1` links to all resource roots.
+2. Tier 2: `Seller{Context}RootController` (e.g. `SellerCatalogRootController` at `/api/v1/catalog`) links to top-level resources plus cross-resource entry points.
 3. Tier 3: Individual resource endpoints.
 
 - Root endpoints return `ResponseEntity<RepresentationModel<?>>` with `MediaTypes.HAL_JSON_VALUE`.
@@ -62,24 +63,18 @@ Rules: kebab-case, action-first, plural for collections, never `paged-*`, never 
 - `EntityModel.of(dto)` without links is acceptable for bulk/utility/audit endpoints.
 - Prefer adding a meaningful navigation link.
 
-## Cross-Domain Link Relations in Platform BFFs
+## Cross-Resource Link Relations in Platform BFFs
 
-HATEOAS links may point across bounded contexts for UI/workflow discovery. Links are navigation affordances only. The owning module still serves the data and owns the endpoint.
+HATEOAS links may point across domain contexts for UI/workflow discovery inside the BFF.
 
 ### MUST
 
-- Advertise cross-domain navigation through a published link facade in the owning module: package `com.grab.app.{owner}.api` with `@NamedInterface("api")`.
-- Facade class name: `{Owner}ApiLinks`. Methods return `org.springframework.hateoas.Link` via `linkTo(methodOn(...))`. Never hardcoded path strings.
-- Consuming modules import only `{owner}.api` types and declare `allowedDependencies = { ..., "{owner}::api" }`.
-- Place cross-domain links where the client needs them:
-  - Tier 2 Root when the context entry exposes a use case that needs another context.
-  - Relevant `PagedModel` / assemblers that surface the create/compose workflow.
-- Keep the same `rel` names as the owning context's root. Do not invent parallel rel synonyms for the same endpoint.
+- Centralize reusable link builders inside `service/{bff}/.../internal/adapter/inbound/rest/hateoas/{Scope}ApiLinks.java` (e.g. `SellerProductApiLinks`, `SellerMerchantApplicationApiLinks`, `SellerDiscoveryApiLinks`).
+- Build links using `linkTo(methodOn(...))`—never hardcoded path strings.
+- Keep consistent `rel` names matching the owning resource root. Do not invent parallel rel synonyms for the same endpoint.
 
 ### MUST NOT
 
-- Import another module's `internal/` controllers, assemblers, services, or handlers from a consumer.
-- Proxy or re-implement another module's list/search/get under the consumer's API path solely to attach a HATEOAS link.
-- Hardcode absolute/relative URL strings in assemblers or root controllers for cross-domain endpoints.
-- Add `{owner}::api` dependency just in case. Only when a real cross-domain workflow link is required.
-- Put business data from another aggregate into the consuming module's response just because a link was added. Link means navigate; query the owner for payload.
+- Proxy or re-implement another resource's list/search/get under an unrelated API path solely to attach a HATEOAS link.
+- Hardcode absolute/relative URL strings in assemblers or root controllers.
+- Leak HATEOAS models or `org.springframework.hateoas` into domain services or `*-http-contract` modules.

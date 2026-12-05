@@ -5,44 +5,58 @@ services:
   seller-bff:
     ports:
       - "${SELLER_BFF_PORT:-8080}:8080"
+      - "${SELLER_BFF_DEBUG_PORT:-5005}:5005"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -Djava.security.egd=file:/dev/./urandom -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
 
   authorization-server:
     ports:
       - "127.0.0.1:${AUTHORIZATION_PUBLISHED_PORT:-9000}:9000"
+      - "127.0.0.1:${AUTHORIZATION_DEBUG_PORT:-5011}:5005"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      JAVA_TOOL_OPTIONS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
 
   account-service:
     ports:
       - "${ACCOUNT_PORT:-8081}:8081"
+      - "${ACCOUNT_DEBUG_PORT:-5006}:5005"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -Djava.security.egd=file:/dev/./urandom -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
 
   merchandising-service:
     ports:
       - "${MERCHANDISING_PORT:-8082}:8082"
+      - "${MERCHANDISING_DEBUG_PORT:-5007}:5005"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -Djava.security.egd=file:/dev/./urandom -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
 
   channel-service:
     ports:
       - "${CHANNEL_PORT:-8083}:8083"
+      - "${CHANNEL_DEBUG_PORT:-5008}:5005"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -Djava.security.egd=file:/dev/./urandom -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
 
   checkout-service:
     ports:
       - "${CHECKOUT_PORT:-8084}:8084"
+      - "${CHECKOUT_DEBUG_PORT:-5009}:5005"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -Djava.security.egd=file:/dev/./urandom -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
 
   workflow-service:
     ports:
       - "${WORKFLOW_PORT:-8085}:8085"
+      - "${WORKFLOW_DEBUG_PORT:-5010}:5005"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -Djava.security.egd=file:/dev/./urandom -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
 
   postgres:
     ports:
@@ -51,6 +65,10 @@ services:
   seaweedfs:
     ports:
       - "${SEAWEEDFS_S3_PORT:-8333}:8333"
+
+  redpanda:
+    ports:
+      - "${REDPANDA_KAFKA_PORT:-19092}:19092"
 
   # ============================================================================
   # Developer Tools: pgAdmin 4

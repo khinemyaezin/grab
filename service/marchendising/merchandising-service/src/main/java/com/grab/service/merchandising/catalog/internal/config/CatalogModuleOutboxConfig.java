@@ -3,6 +3,7 @@ package com.grab.service.merchandising.catalog.internal.config;
 import com.catalog.adapter.persistence.outbox.CatalogOutboxEvent;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.inbox.ProcessedEventRepository;
+import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.scheduling.SingletonJobExecutor;
 import com.grab.outbox.infrastructure.core.port.in.DeliverOutboxEventsUseCase;
 import com.grab.outbox.infrastructure.inbox.ObservedProcessedEventRepository;
@@ -50,7 +51,7 @@ public class CatalogModuleOutboxConfig {
     public OutboxModule<CatalogOutboxEvent> catalogOutboxModule(
             JpaContext context,
             @Qualifier("catalogTransactionManager") PlatformTransactionManager transactionManager,
-            ApplicationEventPublisher publisher,
+            OutboxEventDispatcher dispatcher,
             Environment environment,
             ObjectProvider<MeterRegistry> meters
     ) {
@@ -58,7 +59,7 @@ public class CatalogModuleOutboxConfig {
         return OutboxModule.builder("catalog", CatalogOutboxEvent.class, CatalogOutboxEvent::pending)
                 .entityManager(entityManager)
                 .transactionManager(transactionManager)
-                .eventPublisher(publisher)
+                .dispatcher(dispatcher)
                 .properties(environment)
                 .meterRegistry(meters.getIfAvailable())
                 .build();
