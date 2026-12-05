@@ -2,6 +2,7 @@ package com.grab.service.authorizationserver.config;
 
 import com.grab.service.authorizationserver.core.grant.AuthorizationTokenSupport;
 import org.flywaydb.core.Flyway;
+import com.grab.service.authorizationserver.adapter.inbound.web.HttpSessionSelectedContextStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -32,7 +33,8 @@ class AuthorizationPersistenceTest {
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             AuthorizationIssuerSecurityConfig config = new AuthorizationIssuerSecurityConfig();
             RegisteredClientRepository clients = new JdbcRegisteredClientRepository(jdbc);
-            OAuth2AuthorizationService authorizations = config.authorizationService(jdbc);
+            HttpSessionSelectedContextStore contextStore = new HttpSessionSelectedContextStore();
+            OAuth2AuthorizationService authorizations = config.authorizationService(jdbc, contextStore);
             RegisteredClient client = RegisteredClient.withId("seller-client")
                     .clientId("seller-bff")
                     .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)

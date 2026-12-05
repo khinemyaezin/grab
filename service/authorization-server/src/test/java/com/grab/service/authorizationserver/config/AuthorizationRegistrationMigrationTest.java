@@ -5,6 +5,7 @@ import com.grab.service.authorizationserver.adapter.outbound.jdbc.JdbcGrantFamil
 import com.grab.service.authorizationserver.config.AuthorizationClientProperties.Client;
 import com.grab.service.authorizationserver.core.grant.AuthorizationTokenSupport;
 import org.flywaydb.core.Flyway;
+import com.grab.service.authorizationserver.adapter.inbound.web.HttpSessionSelectedContextStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -52,7 +53,8 @@ class AuthorizationRegistrationMigrationTest {
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
             JdbcRegisteredClientRepository registrations = new JdbcRegisteredClientRepository(jdbc);
             AuthorizationIssuerSecurityConfig config = new AuthorizationIssuerSecurityConfig();
-            OAuth2AuthorizationService authorizations = config.authorizationService(jdbc);
+            HttpSessionSelectedContextStore contextStore = new HttpSessionSelectedContextStore();
+            OAuth2AuthorizationService authorizations = config.authorizationService(jdbc, contextStore);
             RegisteredClient legacy = RegisteredClient.withId("legacy-registration")
                     .clientId("portal")
                     .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)

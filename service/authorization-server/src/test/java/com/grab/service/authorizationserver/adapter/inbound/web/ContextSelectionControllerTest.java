@@ -12,6 +12,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
 
@@ -27,13 +29,17 @@ import static org.mockito.Mockito.when;
 class ContextSelectionControllerTest {
     private ContextSelectionService contextService;
     private IamUserRepository userRepository;
+    private SelectedContextSessionStore sessionStore;
+    private RequestCache requestCache;
     private ContextSelectionController controller;
 
     @BeforeEach
     void setUp() {
         contextService = mock(ContextSelectionService.class);
         userRepository = mock(IamUserRepository.class);
-        controller = new ContextSelectionController(contextService, userRepository);
+        sessionStore = new HttpSessionSelectedContextStore();
+        requestCache = new HttpSessionRequestCache();
+        controller = new ContextSelectionController(contextService, userRepository, sessionStore, requestCache);
     }
 
     @Test
@@ -61,7 +67,9 @@ class ContextSelectionControllerTest {
                 "MERCHANT_OWNER", "Store 1", Set.of(), Instant.now());
         IamAccessContext c2 = new IamAccessContext("ctx-2", userId, "a2", "merchant.account", "m-2",
                 "STORE_MANAGER", "Store 2", Set.of(), Instant.now());
-        when(contextService.getOrSyncContexts(userId)).thenReturn(List.of(c1, c2));
+        List<IamAccessContext> contexts = List.of(c1, c2);
+        when(contextService.getOrSyncContexts(userId)).thenReturn(contexts);
+        when(contextService.resolveSingleOrOnboarding(user, contexts)).thenReturn(Optional.empty());
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -71,7 +79,7 @@ class ContextSelectionControllerTest {
 
         assertThat(view).isEqualTo("select-context");
         assertThat(model.getAttribute("user")).isEqualTo(user);
-        assertThat(model.getAttribute("contexts")).isEqualTo(List.of(c1, c2));
+        assertThat(model.getAttribute("contexts")).isEqualTo(contexts);
     }
 
     @Test
@@ -91,6 +99,36 @@ class ContextSelectionControllerTest {
         String view = controller.handleSelectContext("a2", auth, request, response);
 
         assertThat(view).isEqualTo("redirect:/");
-        assertThat(session.getAttribute(ContextSelectionFilter.SESSION_ATTR_SELECTED_CONTEXT)).isEqualTo(selected);
+        assertThat(sessionStore.find(request)).contains(selected);
+        assertThat(sessionStore.consumeJustSelected(request)).isTrue();
+    }
+
+    @Test
+    void setsJustSelectedFlagWhenAutoSelectingSingleContext() {
+        String userId = "iam-user-single";
+        Authentication auth = UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of());
+        IamUser user = new IamUser(userId, "solo", "solo@example.com", "hash", "Solo", "Seller",
+                true, "p-single", 1L, Set.of(), Instant.now(), Instant.now());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        IamAccessContext single = new IamAccessContext("ctx-1", userId, "a1", "merchant.account", "m-1",
+                "MERCHANT_OWNER", "Store 1", Set.of("orders:read"), Instant.now());
+        List<IamAccessContext> contexts = List.of(single);
+        SelectedContext autoSelected = new SelectedContext("a1", "p-single", "merchant.account", "m-1",
+                "MERCHANT_OWNER", "Store 1", Set.of("orders:read"), false);
+        when(contextService.getOrSyncContexts(userId)).thenReturn(contexts);
+        when(contextService.resolveSingleOrOnboarding(user, contexts)).thenReturn(Optional.of(autoSelected));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpSession session = new MockHttpSession();
+        request.setSession(session);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        Model model = new ConcurrentModel();
+
+        String view = controller.showSelectContext(auth, request, response, model);
+
+        assertThat(view).isEqualTo("redirect:/");
+        assertThat(sessionStore.find(request)).contains(autoSelected);
+        assertThat(sessionStore.consumeJustSelected(request)).isTrue();
     }
 }

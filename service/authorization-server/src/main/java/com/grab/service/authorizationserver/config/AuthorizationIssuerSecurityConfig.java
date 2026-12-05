@@ -6,6 +6,7 @@ import com.grab.service.authorizationserver.adapter.inbound.web.AuthorizationPro
 import com.grab.service.authorizationserver.adapter.inbound.web.ContextSelectionFilter;
 import com.grab.service.authorizationserver.adapter.inbound.web.LiveIssuerSessionFilter;
 import com.grab.service.authorizationserver.adapter.inbound.web.LoginRateLimitFilter;
+import com.grab.service.authorizationserver.adapter.inbound.web.SelectedContextSessionStore;
 import com.grab.service.authorizationserver.core.grant.AuthorizationCodeRedeemProvider;
 import com.grab.service.authorizationserver.core.grant.AuthorizationIdentity;
 import com.grab.service.authorizationserver.core.grant.AuthorizationRefreshTokenProvider;
@@ -15,6 +16,7 @@ import com.grab.service.authorizationserver.core.revocation.AuthorizationTokenRe
 import com.grab.service.authorizationserver.core.user.ContextAwareOAuth2AuthorizationService;
 import com.grab.service.authorizationserver.core.user.ContextSelectionService;
 import com.grab.service.authorizationserver.core.user.IamUserRepository;
+import com.grab.service.authorizationserver.core.user.SelectedContextProvider;
 import com.grab.service.authorizationserver.core.userinfo.AuthorizationUserInfoService;
 import com.grab.service.authorizationserver.port.outbound.GrantFamilyStorePort;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -58,6 +60,8 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
@@ -77,6 +81,8 @@ public class AuthorizationIssuerSecurityConfig {
                                               AuthorizationUserInfoService userInfoService,
                                               IamUserRepository users,
                                               ContextSelectionService contextService,
+                                              SelectedContextSessionStore sessionStore,
+                                              RequestCache requestCache,
                                               GrantFamilyStorePort store,
                                               OAuth2AuthorizationService authorizations,
                                               AuthorizationIdentity identities,
@@ -147,7 +153,8 @@ public class AuthorizationIssuerSecurityConfig {
                 .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
                         new LoginUrlAuthenticationEntryPoint("/login"), new MediaTypeRequestMatcher(MediaType.TEXT_HTML)))
                 .addFilterAfter(new LiveIssuerSessionFilter(users), SecurityContextHolderFilter.class)
-                .addFilterAfter(new ContextSelectionFilter(contextService, users), LiveIssuerSessionFilter.class);
+                .addFilterAfter(new ContextSelectionFilter(contextService, sessionStore, requestCache),
+                        LiveIssuerSessionFilter.class);
 
         return http.build();
     }
@@ -221,7 +228,13 @@ public class AuthorizationIssuerSecurityConfig {
     }
 
     @Bean
-    public OAuth2AuthorizationService authorizationService(JdbcTemplate jdbc) {
+    public RequestCache authorizationRequestCache() {
+        return new HttpSessionRequestCache();
+    }
+
+    @Bean
+    public OAuth2AuthorizationService authorizationService(JdbcTemplate jdbc,
+                                                           SelectedContextProvider selectedContextProvider) {
         RegisteredClientRepository clients = new JdbcRegisteredClientRepository(jdbc);
         JdbcOAuth2AuthorizationService authorizations = new JdbcOAuth2AuthorizationService(jdbc, clients);
         ObjectMapper json = new ObjectMapper();
@@ -242,7 +255,7 @@ public class AuthorizationIssuerSecurityConfig {
         parameters.setObjectMapper(json);
         authorizations.setAuthorizationParametersMapper(parameters);
 
-        return new ContextAwareOAuth2AuthorizationService(authorizations);
+        return new ContextAwareOAuth2AuthorizationService(authorizations, selectedContextProvider);
     }
 
     private interface AuthorizationLongMixin {}
