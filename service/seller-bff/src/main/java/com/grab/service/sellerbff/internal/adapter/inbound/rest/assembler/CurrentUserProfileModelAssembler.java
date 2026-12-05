@@ -18,6 +18,7 @@ public class CurrentUserProfileModelAssembler
         EntityModel<CurrentUserProfileResponse> model = EntityModel.of(response);
         model.add(SellerSessionApiLinks.getProfile().withSelfRel());
         model.add(SellerSessionApiLinks.listContexts());
+        model.add(SellerSessionApiLinks.switchContext());
         return model;
     }
 }

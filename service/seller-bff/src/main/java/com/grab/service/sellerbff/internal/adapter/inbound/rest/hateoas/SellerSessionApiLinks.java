@@ -12,12 +12,12 @@ public final class SellerSessionApiLinks {
     }
 
     public static Link selectContext(String assignmentId) {
-        return linkTo(methodOn(SellerSessionController.class).selectContext(assignmentId))
+        return linkTo(methodOn(SellerSessionController.class).selectContext(assignmentId, null))
                 .withRel("select-context");
     }
 
     public static Link switchContext() {
-        return linkTo(methodOn(SellerSessionController.class).switchContext())
+        return linkTo(methodOn(SellerSessionController.class).switchContext(null))
                 .withRel("switch-context");
     }
 

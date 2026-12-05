@@ -117,4 +117,63 @@ class ContextSelectionServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid assignment ID: unknown");
     }
+
+    @Test
+    void resolveAutomaticOrRequestedReturnsOnboardingWhenNoContextsExist() {
+        String iamUserId = "iam-user-new";
+        IamUser user = new IamUser(iamUserId, "newbie", "new@example.com", "hash", "New", "User",
+                true, "platform-new", 1L, Set.of(), Instant.now(), Instant.now());
+        when(userRepo.findById(iamUserId)).thenReturn(Optional.of(user));
+        when(scimClient.getUserAccessContexts("platform-new")).thenReturn(new ScimAccessContextExtension(List.of()));
+
+        Optional<SelectedContext> result = service.resolveAutomaticOrRequested(iamUserId, null);
+
+        assertThat(result).isPresent();
+        SelectedContext selected = result.get();
+        assertThat(selected.onboarding()).isTrue();
+        assertThat(selected.platformUserId()).isEqualTo("platform-new");
+    }
+
+    @Test
+    void resolveAutomaticOrRequestedPreselectsValidAssignmentWhenMultipleContextsExist() {
+        String iamUserId = "iam-user-multi";
+        IamUser user = new IamUser(iamUserId, "multi", "multi@example.com", "hash", "Multi", "User",
+                true, "platform-multi", 1L, Set.of(), Instant.now(), Instant.now());
+        when(userRepo.findById(iamUserId)).thenReturn(Optional.of(user));
+
+        ScimAccessContext ctx1 = new ScimAccessContext("assign-1", "merchant.account", "m-1",
+                "MERCHANT_OWNER", "Merchant 1", Set.of("orders:read"));
+        ScimAccessContext ctx2 = new ScimAccessContext("assign-2", "merchant.storefront", "s-2",
+                "STORE_MANAGER", "Store 2", Set.of("inventory:read"));
+        when(scimClient.getUserAccessContexts("platform-multi"))
+                .thenReturn(new ScimAccessContextExtension(List.of(ctx1, ctx2)));
+
+        Optional<SelectedContext> result = service.resolveAutomaticOrRequested(iamUserId, "assign-2");
+
+        assertThat(result).isPresent();
+        SelectedContext selected = result.get();
+        assertThat(selected.assignmentId()).isEqualTo("assign-2");
+        assertThat(selected.scopeKey()).isEqualTo("merchant.storefront");
+        assertThat(selected.scopeId()).isEqualTo("s-2");
+        assertThat(selected.role()).isEqualTo("STORE_MANAGER");
+    }
+
+    @Test
+    void resolveAutomaticOrRequestedReturnsEmptyWhenRequestedAssignmentIsInvalidAndMultipleExist() {
+        String iamUserId = "iam-user-fallback";
+        IamUser user = new IamUser(iamUserId, "multi", "multi@example.com", "hash", "Multi", "User",
+                true, "platform-fallback", 1L, Set.of(), Instant.now(), Instant.now());
+        when(userRepo.findById(iamUserId)).thenReturn(Optional.of(user));
+
+        ScimAccessContext ctx1 = new ScimAccessContext("assign-1", "merchant.account", "m-1",
+                "MERCHANT_OWNER", "Merchant 1", Set.of());
+        ScimAccessContext ctx2 = new ScimAccessContext("assign-2", "merchant.storefront", "s-2",
+                "STORE_MANAGER", "Store 2", Set.of());
+        when(scimClient.getUserAccessContexts("platform-fallback"))
+                .thenReturn(new ScimAccessContextExtension(List.of(ctx1, ctx2)));
+
+        Optional<SelectedContext> result = service.resolveAutomaticOrRequested(iamUserId, "assign-revoked");
+
+        assertThat(result).isEmpty();
+    }
 }

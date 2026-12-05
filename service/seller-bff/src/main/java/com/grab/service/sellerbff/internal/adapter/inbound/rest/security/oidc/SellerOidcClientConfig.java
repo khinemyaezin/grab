@@ -24,7 +24,6 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.AuthenticationMethod;
 import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
-import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector;
 import org.springframework.security.oauth2.server.resource.introspection.SpringOpaqueTokenIntrospector;
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
@@ -51,20 +50,12 @@ import static com.grab.service.sellerbff.internal.adapter.inbound.rest.security.
 class SellerOidcClientConfig {
 
     @Bean
-    DefaultOAuth2AuthorizationRequestResolver sellerAuthorizationRequests(ClientRegistrationRepository registrations) {
+    DefaultOAuth2AuthorizationRequestResolver sellerAuthorizationRequests(
+            ClientRegistrationRepository registrations,
+            SellerAuthorizationRequestCustomizer authorizationRequestCustomizer) {
         DefaultOAuth2AuthorizationRequestResolver requests =
                 new DefaultOAuth2AuthorizationRequestResolver(registrations, AUTHORIZATION_BASE);
-        requests.setAuthorizationRequestCustomizer(builder -> {
-            OAuth2AuthorizationRequestCustomizers.withPkce().accept(builder);
-            org.springframework.web.context.request.RequestAttributes attributes =
-                    org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-            if (attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servletAttrs) {
-                String prompt = servletAttrs.getRequest().getParameter("prompt");
-                if (prompt != null && !prompt.isBlank()) {
-                    builder.additionalParameters(params -> params.put("prompt", prompt));
-                }
-            }
-        });
+        requests.setAuthorizationRequestCustomizer(authorizationRequestCustomizer);
         return requests;
     }
 

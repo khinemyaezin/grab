@@ -1,37 +1,30 @@
 package com.grab.service.authorizationserver.core.user;
 
-import com.grab.service.authorizationserver.adapter.inbound.web.ContextSelectionFilter;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
-import org.springframework.web.context.request.RequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
+
+import java.util.Optional;
 
 public class ContextAwareOAuth2AuthorizationService implements OAuth2AuthorizationService {
     private final OAuth2AuthorizationService delegate;
+    private final SelectedContextProvider selectedContextProvider;
 
-    public ContextAwareOAuth2AuthorizationService(OAuth2AuthorizationService delegate) {
+    public ContextAwareOAuth2AuthorizationService(OAuth2AuthorizationService delegate,
+                                                  SelectedContextProvider selectedContextProvider) {
         this.delegate = delegate;
+        this.selectedContextProvider = selectedContextProvider;
     }
 
     @Override
     public void save(OAuth2Authorization authorization) {
         OAuth2Authorization toSave = authorization;
         if (toSave != null && AuthorizationGrantType.AUTHORIZATION_CODE.equals(toSave.getAuthorizationGrantType())) {
-            RequestAttributes requestAttributes = RequestContextHolder.getRequestAttributes();
-            if (requestAttributes instanceof ServletRequestAttributes servletAttrs) {
-                HttpServletRequest request = servletAttrs.getRequest();
-                HttpSession session = request.getSession(false);
-                if (session != null) {
-                    SelectedContext selected = (SelectedContext) session.getAttribute(ContextSelectionFilter.SESSION_ATTR_SELECTED_CONTEXT);
-                    if (selected != null) {
-                        toSave = selected.storeIn(toSave);
-                    }
-                }
+            Optional<SelectedContext> selectedOptional = selectedContextProvider.current();
+            if (selectedOptional.isPresent()) {
+                SelectedContext selected = selectedOptional.get();
+                toSave = selected.storeIn(toSave);
             }
         }
         delegate.save(toSave);
