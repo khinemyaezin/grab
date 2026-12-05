@@ -31,6 +31,7 @@ import com.grab.service.contract.event.account.merchant.MerchantSecurityManifest
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.catalog.CatalogSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.inventory.InventorySecurityManifestDeclaredIntegrationEvent;
+import com.grab.service.contract.event.merchandising.inventory.LocationDisplayChangedIntegrationEvent;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -118,6 +119,19 @@ class AccountRedpandaWiringTest {
                             AccountRedpandaEventContractsConfig.INVENTORY_SECURITY_MANIFEST_DECLARED,
                             new InventorySecurityManifestDeclaredIntegrationEvent(manifest("inventory"), "evt-inv"),
                             "inventory"
+                    );
+                    verifyManifestContract(
+                            registry,
+                            LocationDisplayChangedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.INVENTORY_LOCATION_DISPLAY_CHANGED,
+                            new LocationDisplayChangedIntegrationEvent(
+                                    "loc-1",
+                                    "Main Warehouse",
+                                    "WH-01",
+                                    Instant.parse("2026-12-03T10:00:00Z"),
+                                    1
+                            ),
+                            "loc-1"
                     );
                     verifyManifestContract(
                             registry,

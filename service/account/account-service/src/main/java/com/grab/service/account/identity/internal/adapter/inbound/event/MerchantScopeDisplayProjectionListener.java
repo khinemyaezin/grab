@@ -17,6 +17,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @Component
 public class MerchantScopeDisplayProjectionListener extends AbstractIntegrationEventListener {
+    private static final String CONSUMER = "identity.project-merchant-scope-display";
+    private static final String MERCHANT_ACCOUNT_SCOPE = "merchant.account";
+    private static final String MERCHANT_STOREFRONT_SCOPE = "merchant.storefront";
+
     private final CommandBus commandBus;
     private final IdGenerator ids;
 
@@ -33,43 +37,67 @@ public class MerchantScopeDisplayProjectionListener extends AbstractIntegrationE
 
     @EventListener
     public void onMerchantApplicationStarted(MerchantApplicationStartedIntegrationEvent event) {
-        processDelivery("identity.project-merchant-scope-display", () -> {
+        processDelivery(CONSUMER, () -> {
             String merchantId = event.merchantId();
             String name = event.merchantName();
-            updateDisplay(merchantId, name);
+            long revision = event.aggregateVersion();
+            updateDisplay(MERCHANT_ACCOUNT_SCOPE, merchantId, name, null, revision);
         });
     }
 
     @EventListener
     public void onMerchantProfileUpdated(MerchantProfileUpdatedIntegrationEvent event) {
-        processDelivery("identity.project-merchant-scope-display", () -> {
+        processDelivery(CONSUMER, () -> {
             String merchantId = event.merchantId();
             String name = event.merchantName();
-            updateDisplay(merchantId, name);
+            long revision = event.aggregateVersion();
+            updateDisplay(MERCHANT_ACCOUNT_SCOPE, merchantId, name, null, revision);
         });
     }
 
     @EventListener
     public void onStorefrontCreated(StorefrontCreatedIntegrationEvent event) {
-        processDelivery("identity.project-merchant-scope-display", () -> {
+        processDelivery(CONSUMER, () -> {
             String storefrontId = event.storefrontId();
             String name = event.name();
-            updateDisplay(storefrontId, name);
+            String slug = event.slug();
+            long revision = event.version();
+            updateDisplay(MERCHANT_STOREFRONT_SCOPE, storefrontId, name, slug, revision);
         });
     }
 
     @EventListener
     public void onStorefrontRenamed(StorefrontRenamedIntegrationEvent event) {
-        processDelivery("identity.project-merchant-scope-display", () -> {
+        processDelivery(CONSUMER, () -> {
             String storefrontId = event.storefrontId();
             String name = event.name();
-            updateDisplay(storefrontId, name);
+            String slug = event.slug();
+            long revision = event.aggregateVersion();
+            updateDisplay(MERCHANT_STOREFRONT_SCOPE, storefrontId, name, slug, revision);
         });
     }
 
-    private void updateDisplay(String scopeIdValue, String name) {
+    private void updateDisplay(
+            String scopeKey,
+            String scopeIdValue,
+            String title,
+            String subtitle,
+            Long sourceRevision
+    ) {
+        if (scopeIdValue == null || scopeIdValue.isBlank()) {
+            return;
+        }
+        if (title == null || title.isBlank()) {
+            return;
+        }
         Id scopeId = ids.convertIdFrom(scopeIdValue);
-        UpdateScopeDisplayCommand command = new UpdateScopeDisplayCommand(scopeId, name);
+        UpdateScopeDisplayCommand command = new UpdateScopeDisplayCommand(
+                scopeKey,
+                scopeId,
+                title,
+                subtitle,
+                sourceRevision
+        );
         commandBus.dispatch(command);
     }
 }

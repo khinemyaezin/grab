@@ -34,11 +34,8 @@ public class SellerAuthorizationRequestCustomizer implements Consumer<OAuth2Auth
                 builder.additionalParameters(params -> params.put(PARAM_PROMPT, prompt));
                 if (prompt.contains(SellerOidcRoutes.PROMPT_SELECT_CONTEXT)) {
                     Optional<String> pendingAssignment = pendingContextSwitchStore.consume(request);
-                    if (pendingAssignment.isPresent()) {
-                        String assignmentId = pendingAssignment.get();
-                        builder.additionalParameters(
-                                params -> params.put(SellerOidcRoutes.PARAM_ASSIGNMENT_ID, assignmentId));
-                    }
+                    pendingAssignment.ifPresent(assignmentId -> builder.additionalParameters(
+                            params -> params.put(SellerOidcRoutes.PARAM_ASSIGNMENT_ID, assignmentId)));
                 }
             }
         }

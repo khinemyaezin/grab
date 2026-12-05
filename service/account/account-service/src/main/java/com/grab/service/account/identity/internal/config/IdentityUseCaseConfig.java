@@ -420,7 +420,7 @@ public class IdentityUseCaseConfig {
     public GetUserAccessContextsUseCase getUserAccessContextsUseCase(
             ScopeCatalogQueryPort scopes,
             AccessAssignmentQueryPort assignments,
-            RoleRepository roles
+            RoleQueryPort roles
     ) {
         return new GetUserAccessContextsService(scopes, assignments, roles);
     }
