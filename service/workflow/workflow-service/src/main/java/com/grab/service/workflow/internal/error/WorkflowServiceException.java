@@ -29,6 +29,8 @@ public final class WorkflowServiceException extends DomainException {
             throw new WorkflowServiceException(new WorkflowServiceError.RecoveryRequired(), exception);
         } catch (WorkflowConcurrencyException | WorkflowReceiptUniquenessException exception) {
             throw new WorkflowServiceException(new WorkflowServiceError.ConcurrentUpdate(), exception);
+        } catch (SecurityException exception) {
+            throw new WorkflowServiceException(new WorkflowServiceError.Forbidden(), exception);
         }
     }
 }

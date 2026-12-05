@@ -59,6 +59,16 @@
       "Username": "admin",
       "PassFile": "/pgpass",
       "SSLMode": "prefer"
+    },
+    "7": {
+      "Name": "Workflow DB",
+      "Group": "Grab E-Commerce",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "workflow",
+      "Username": "admin",
+      "PassFile": "/pgpass",
+      "SSLMode": "prefer"
     }
   }
 }

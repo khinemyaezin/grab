@@ -13,6 +13,8 @@ import com.grab.service.workflow.internal.command.model.CancelWorkflowRuntimeCom
 import com.grab.service.workflow.internal.command.model.RetryWorkflowIncidentCommand;
 import com.grab.service.workflow.internal.command.model.StartWorkflowRuntimeCommand;
 import com.grab.service.workflow.internal.error.WorkflowServiceException;
+import com.grab.service.workflow.internal.model.OperationResult;
+import com.grab.service.workflow.internal.model.StartResult;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,7 +36,8 @@ public class WorkflowRuntimeCommandHttpAdapter {
             @Qualifier("workflowCommandBus") CommandBus commandBus,
             StartWorkflowHttpMapper startMapper,
             CancelWorkflowHttpMapper cancelMapper,
-            RetryWorkflowIncidentHttpMapper retryIncidentMapper) {
+            RetryWorkflowIncidentHttpMapper retryIncidentMapper
+    ) {
         this.commandBus = commandBus;
         this.startMapper = startMapper;
         this.cancelMapper = cancelMapper;
@@ -44,25 +47,30 @@ public class WorkflowRuntimeCommandHttpAdapter {
     @PostMapping("/start")
     public ResponseEntity<WorkflowStartHttpResponse> start(@RequestBody StartWorkflowHttpRequest request) {
         StartWorkflowRuntimeCommand command = startMapper.toCommand(request);
-        var result = WorkflowServiceException.translate(() -> commandBus.dispatch(command));
-        return ResponseEntity.ok(startMapper.toResponse(result));
+        StartResult result = WorkflowServiceException.translate(() -> commandBus.dispatch(command));
+        WorkflowStartHttpResponse response = startMapper.toResponse(result);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/{executionId}/cancel")
     public ResponseEntity<WorkflowOperationHttpResponse> requestCancellation(
             @PathVariable String executionId,
-            @RequestBody CancelWorkflowHttpRequest request) {
+            @RequestBody CancelWorkflowHttpRequest request
+    ) {
         CancelWorkflowRuntimeCommand command = cancelMapper.toCommand(executionId, request);
-        var result = WorkflowServiceException.translate(() -> commandBus.dispatch(command));
-        return ResponseEntity.ok(cancelMapper.toResponse(result));
+        OperationResult result = WorkflowServiceException.translate(() -> commandBus.dispatch(command));
+        WorkflowOperationHttpResponse response = cancelMapper.toResponse(result);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/{executionId}/retry-incident")
     public ResponseEntity<WorkflowOperationHttpResponse> retryIncident(
             @PathVariable String executionId,
-            @RequestBody RetryIncidentHttpRequest request) {
+            @RequestBody RetryIncidentHttpRequest request
+    ) {
         RetryWorkflowIncidentCommand command = retryIncidentMapper.toCommand(executionId, request);
-        var result = WorkflowServiceException.translate(() -> commandBus.dispatch(command));
-        return ResponseEntity.ok(retryIncidentMapper.toResponse(result));
+        OperationResult result = WorkflowServiceException.translate(() -> commandBus.dispatch(command));
+        WorkflowOperationHttpResponse response = retryIncidentMapper.toResponse(result);
+        return ResponseEntity.ok(response);
     }
 }

@@ -2,7 +2,6 @@ package com.grab.service.workflow.internal.command.handler;
 
 import com.grab.framework.cqrs.command.CommandHandler;
 import com.grab.service.workflow.internal.model.OperationResult;
-import com.grab.service.workflow.internal.model.RetryIncidentMessage;
 import com.grab.service.workflow.internal.command.model.RetryWorkflowIncidentCommand;
 import com.grab.service.workflow.internal.config.WorkflowConcurrencyRetryable;
 import com.grab.service.workflow.internal.config.WorkflowTransactional;

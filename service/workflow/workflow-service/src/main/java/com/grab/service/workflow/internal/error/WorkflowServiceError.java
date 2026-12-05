@@ -31,4 +31,9 @@ public sealed interface WorkflowServiceError extends MessageSource {
         @Override public ErrorCategory kind() { return ErrorCategory.CONFLICT; }
         @Override public String code() { return "workflow.service.execution.concurrent_update"; }
     }
+
+    record Forbidden() implements WorkflowServiceError {
+        @Override public ErrorCategory kind() { return ErrorCategory.FORBIDDEN; }
+        @Override public String code() { return "workflow.service.access.forbidden"; }
+    }
 }
