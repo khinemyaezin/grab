@@ -12,8 +12,27 @@ public class UpdateScopeDisplayService implements UpdateScopeDisplayUseCase {
 
     @Override
     public void execute(UpdateScopeDisplayCommand command) {
+        String rawScopeKey = command.scopeKey();
         Id scopeId = command.scopeId();
-        String name = command.name();
-        displays.update(scopeId, name);
+        String rawTitle = command.title();
+        if (rawScopeKey == null || rawScopeKey.isBlank()) {
+            return;
+        }
+        if (scopeId == null) {
+            return;
+        }
+        String scopeIdValue = scopeId.getValue();
+        if (scopeIdValue == null || scopeIdValue.isBlank()) {
+            return;
+        }
+        if (rawTitle == null || rawTitle.isBlank()) {
+            return;
+        }
+        String scopeKey = rawScopeKey.trim();
+        String title = rawTitle.trim();
+        String rawSubtitle = command.subtitle();
+        String subtitle = rawSubtitle == null || rawSubtitle.isBlank() ? null : rawSubtitle.trim();
+        Long sourceRevision = command.sourceRevision();
+        displays.update(scopeKey, scopeId, title, subtitle, sourceRevision);
     }
 }

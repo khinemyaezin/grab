@@ -24,13 +24,28 @@ public class AccessAssignmentQueryAdapter implements AccessAssignmentQueryPort {
 
     @Override
     public List<AccessAssignmentView> findByUser(String userId) {
-        return executor.query("AccessAssignment", () -> enrich(
-                jpaRepository.findByUser_UuidOrderByCreatedAt(userId), Instant.now()));
+        return executor.query("AccessAssignment", () -> {
+            List<AccessAssignmentEntity> entities = jpaRepository.findByUser_UuidOrderByCreatedAt(userId);
+            Instant now = Instant.now();
+            return mapWithoutDisplay(entities, now);
+        });
     }
 
     @Override
     public List<AccessAssignmentView> findEffectiveByUser(String userId, Instant now) {
-        return executor.query("AccessAssignment", () -> enrich(jpaRepository.findEffectiveByUser(userId, now), now));
+        return executor.query("AccessAssignment", () -> {
+            List<AccessAssignmentEntity> entities = jpaRepository.findEffectiveByUser(userId, now);
+            return enrich(entities, now);
+        });
+    }
+
+    private List<AccessAssignmentView> mapWithoutDisplay(List<AccessAssignmentEntity> entities, Instant at) {
+        if (entities.isEmpty()) {
+            return List.of();
+        }
+        return entities.stream()
+                .map(entity -> toView(entity, at, null))
+                .toList();
     }
 
     private List<AccessAssignmentView> enrich(List<AccessAssignmentEntity> entities, Instant at) {
@@ -38,14 +53,16 @@ public class AccessAssignmentQueryAdapter implements AccessAssignmentQueryPort {
             return List.of();
         }
         List<String> scopeIds = entities.stream().map(AccessAssignmentEntity::getScopeId).distinct().toList();
-        Map<String, ScopeDisplayView> scopeDisplays = displays.findDisplays(scopeIds).stream()
+        List<ScopeDisplayView> displayRows = displays.findDisplays(scopeIds);
+        Map<ScopeDisplayKey, ScopeDisplayView> scopeDisplays = displayRows.stream()
                 .collect(Collectors.toMap(
-                        ScopeDisplayView::scopeId,
+                        display -> new ScopeDisplayKey(display.scopeKey(), display.scopeId()),
                         Function.identity(),
                         (first, ignored) -> first
                 ));
         return entities.stream().map(entity -> {
-            ScopeDisplayView display = scopeDisplays.get(entity.getScopeId());
+            ScopeDisplayKey key = new ScopeDisplayKey(entity.getScopeKey(), entity.getScopeId());
+            ScopeDisplayView display = scopeDisplays.get(key);
             return toView(entity, at, display);
         }).toList();
     }
@@ -73,5 +90,8 @@ public class AccessAssignmentQueryAdapter implements AccessAssignmentQueryPort {
                 display == null ? null : display.title(),
                 display == null ? null : display.subtitle()
         );
+    }
+
+    private record ScopeDisplayKey(String scopeKey, String scopeId) {
     }
 }

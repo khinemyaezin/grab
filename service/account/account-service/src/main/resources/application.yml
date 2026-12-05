@@ -208,5 +208,5 @@ redpanda:
     retry-backoff: ${REDPANDA_CONSUMER_RETRY_BACKOFF:2s}
     dead-letter-topic: ${REDPANDA_CONSUMER_DEAD_LETTER_TOPIC:}
     replay-window: ${REDPANDA_CONSUMER_REPLAY_WINDOW:7d}
-    subscribed-events: ${REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:account.identity.security-manifest-declared,account.merchant.security-manifest-declared,merchandising.catalog.security-manifest-declared,merchandising.inventory.security-manifest-declared,channel.saleschannel.security-manifest-declared}
+    subscribed-events: ${REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:account.identity.security-manifest-declared,account.merchant.security-manifest-declared,merchandising.catalog.security-manifest-declared,merchandising.inventory.security-manifest-declared,merchandising.inventory.location-display-changed,channel.saleschannel.security-manifest-declared}
     ignored-events: ${REDPANDA_CONSUMER_IGNORED_EVENTS:}

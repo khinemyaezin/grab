@@ -4,7 +4,10 @@ import com.grab.framework.cqrs.command.Command;
 import com.grab.framework.id.Id;
 
 public record UpdateScopeDisplayCommand(
+        String scopeKey,
         Id scopeId,
-        String name
+        String title,
+        String subtitle,
+        Long sourceRevision
 ) implements Command<Void> {
 }

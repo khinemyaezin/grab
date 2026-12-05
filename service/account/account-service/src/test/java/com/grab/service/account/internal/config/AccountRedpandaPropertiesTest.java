@@ -122,6 +122,7 @@ class AccountRedpandaPropertiesTest {
                             AccountRedpandaEventContractsConfig.MERCHANT_SECURITY_MANIFEST_DECLARED,
                             AccountRedpandaEventContractsConfig.CATALOG_SECURITY_MANIFEST_DECLARED,
                             AccountRedpandaEventContractsConfig.INVENTORY_SECURITY_MANIFEST_DECLARED,
+                            AccountRedpandaEventContractsConfig.INVENTORY_LOCATION_DISPLAY_CHANGED,
                             AccountRedpandaEventContractsConfig.SALES_CHANNEL_SECURITY_MANIFEST_DECLARED
                     );
                     assertThat(subscribedEvents).containsExactlyInAnyOrderElementsOf(expectedWireTypes);

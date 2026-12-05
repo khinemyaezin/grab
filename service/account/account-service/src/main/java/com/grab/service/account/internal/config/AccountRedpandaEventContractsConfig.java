@@ -8,6 +8,7 @@ import com.grab.service.contract.event.account.merchant.MerchantSecurityManifest
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.catalog.CatalogSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.inventory.InventorySecurityManifestDeclaredIntegrationEvent;
+import com.grab.service.contract.event.merchandising.inventory.LocationDisplayChangedIntegrationEvent;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -20,6 +21,7 @@ public class AccountRedpandaEventContractsConfig {
     public static final String MERCHANT_SECURITY_MANIFEST_DECLARED = "account.merchant.security-manifest-declared";
     public static final String CATALOG_SECURITY_MANIFEST_DECLARED = "merchandising.catalog.security-manifest-declared";
     public static final String INVENTORY_SECURITY_MANIFEST_DECLARED = "merchandising.inventory.security-manifest-declared";
+    public static final String INVENTORY_LOCATION_DISPLAY_CHANGED = "merchandising.inventory.location-display-changed";
     public static final String SALES_CHANNEL_SECURITY_MANIFEST_DECLARED = "channel.saleschannel.security-manifest-declared";
     private static final int SCHEMA_VERSION_V1 = 1;
 
@@ -53,6 +55,13 @@ public class AccountRedpandaEventContractsConfig {
                         InventorySecurityManifestDeclaredIntegrationEvent.class,
                         SecurityManifestDeclaredIntegrationEvent::moduleKey
                 );
+        RedpandaEventContract<LocationDisplayChangedIntegrationEvent> inventoryLocationDisplay =
+                RedpandaEventContract.of(
+                        INVENTORY_LOCATION_DISPLAY_CHANGED,
+                        SCHEMA_VERSION_V1,
+                        LocationDisplayChangedIntegrationEvent.class,
+                        LocationDisplayChangedIntegrationEvent::locationId
+                );
         RedpandaEventContract<SalesChannelSecurityManifestDeclaredIntegrationEvent> salesChannelManifest =
                 RedpandaEventContract.of(
                         SALES_CHANNEL_SECURITY_MANIFEST_DECLARED,
@@ -65,6 +74,7 @@ public class AccountRedpandaEventContractsConfig {
                 merchantManifest,
                 catalogManifest,
                 inventoryManifest,
+                inventoryLocationDisplay,
                 salesChannelManifest
         );
         return () -> contracts;

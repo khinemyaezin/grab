@@ -15,28 +15,32 @@ class ScopeDisplayJpaRepositoryTest extends RepositoryTestConfig {
     private ScopeDisplayJpaRepository displays;
 
     @Test
-    void findDisplays_bulkLoadsSnapshotsWithNullableSubtitle() {
-        displays.saveAndFlush(display("merchant-1", "Merchant", null));
-        displays.saveAndFlush(display("storefront-1", "Store", "store-slug"));
+    void findDisplays_bulkLoadsSnapshotsWithCompositeKeysAndNullableSubtitle() {
+        displays.saveAndFlush(display("merchant.account", "shared-1", "Merchant", null));
+        displays.saveAndFlush(display("merchant.storefront", "shared-1", "Store", "store-slug"));
+        displays.saveAndFlush(display("inventory.fulfillment-location", "loc-1", "Warehouse", "WH-01"));
 
         List<ScopeDisplayView> result = displays.findDisplays(
-                List.of("merchant-1", "storefront-1"));
+                List.of("shared-1", "loc-1"));
 
         assertThat(result).containsExactlyInAnyOrder(
-                new ScopeDisplayView("merchant-1", "Merchant", null),
-                new ScopeDisplayView("storefront-1", "Store", "store-slug"));
+                new ScopeDisplayView("merchant.account", "shared-1", "Merchant", null),
+                new ScopeDisplayView("merchant.storefront", "shared-1", "Store", "store-slug"),
+                new ScopeDisplayView("inventory.fulfillment-location", "loc-1", "Warehouse", "WH-01"));
     }
 
     @Test
-    void findByScopeId_returnsMatchingEntity() {
-        displays.saveAndFlush(display("merchant-2", "Another Merchant", null));
+    void findByScopeKeyAndScopeId_returnsMatchingEntity() {
+        displays.saveAndFlush(display("merchant.account", "merchant-2", "Another Merchant", null));
 
-        assertThat(displays.findByScopeId("merchant-2")).isPresent()
+        assertThat(displays.findByScopeKeyAndScopeId("merchant.account", "merchant-2")).isPresent()
                 .hasValueSatisfying(entity -> assertThat(entity.getTitle()).isEqualTo("Another Merchant"));
+        assertThat(displays.findByScopeKeyAndScopeId("merchant.storefront", "merchant-2")).isEmpty();
     }
 
-    private ScopeDisplayEntity display(String scopeId, String title, String subtitle) {
+    private ScopeDisplayEntity display(String scopeKey, String scopeId, String title, String subtitle) {
         ScopeDisplayEntity entity = new ScopeDisplayEntity();
+        entity.setScopeKey(scopeKey);
         entity.setScopeId(scopeId);
         entity.setTitle(title);
         entity.setSubtitle(subtitle);
