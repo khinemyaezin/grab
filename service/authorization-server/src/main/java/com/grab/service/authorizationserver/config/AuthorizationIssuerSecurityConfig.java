@@ -27,6 +27,8 @@ import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AuthenticationServiceException;
@@ -57,18 +59,24 @@ import org.springframework.security.oauth2.server.authorization.settings.Authori
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
 import org.springframework.session.security.SpringSessionBackedSessionRegistry;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Set;
 
 @Configuration(proxyBeanMethods = false)
 public class AuthorizationIssuerSecurityConfig {
@@ -150,8 +158,9 @@ public class AuthorizationIssuerSecurityConfig {
                                         provider -> provider instanceof OidcLogoutAuthenticationProvider
                                                 ? new ActiveClientLogoutProvider(provider, authorizations, clients) : provider)))))
                 .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+                .requestCache(cache -> cache.requestCache(requestCache))
                 .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
-                        new LoginUrlAuthenticationEntryPoint("/login"), new MediaTypeRequestMatcher(MediaType.TEXT_HTML)))
+                        new LoginUrlAuthenticationEntryPoint("/login"), htmlNavigationMatcher()))
                 .addFilterAfter(new LiveIssuerSessionFilter(users), SecurityContextHolderFilter.class)
                 .addFilterAfter(new ContextSelectionFilter(contextService, sessionStore, requestCache),
                         LiveIssuerSessionFilter.class);
@@ -164,8 +173,16 @@ public class AuthorizationIssuerSecurityConfig {
     public SecurityFilterChain issuerLogin(HttpSecurity http,
                                            AccountFormAuthenticationProvider formAuthProvider,
                                            StringRedisTemplate redis,
-                                           AuthorizationIssuerProperties properties) throws Exception {
+                                           AuthorizationIssuerProperties properties,
+                                           RequestCache requestCache) throws Exception {
+        RequestMatcher htmlNavigation = htmlNavigationMatcher();
         http.authenticationProvider(formAuthProvider)
+                .requestCache(cache -> cache.requestCache(requestCache))
+                .exceptionHandling(exceptions -> exceptions
+                        .defaultAuthenticationEntryPointFor(
+                                new LoginUrlAuthenticationEntryPoint("/login"), htmlNavigation)
+                        .defaultAuthenticationEntryPointFor(
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), AnyRequestMatcher.INSTANCE))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(
                                 "/login",
@@ -229,7 +246,23 @@ public class AuthorizationIssuerSecurityConfig {
 
     @Bean
     public RequestCache authorizationRequestCache() {
-        return new HttpSessionRequestCache();
+        HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+        PathPatternRequestMatcher authorizeEndpoint = PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.GET, "/oauth2/authorize");
+        RequestMatcher htmlNavigation = htmlNavigationMatcher();
+        RequestMatcher cacheableRequest = new AndRequestMatcher(authorizeEndpoint, htmlNavigation);
+        requestCache.setRequestMatcher(cacheableRequest);
+        return requestCache;
+    }
+
+    static RequestMatcher htmlNavigationMatcher() {
+        MediaTypeRequestMatcher htmlAccept = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
+        htmlAccept.setIgnoredMediaTypes(Set.of(MediaType.ALL));
+        RequestMatcher navigateFetchMode = request -> {
+            String fetchMode = request.getHeader("Sec-Fetch-Mode");
+            return fetchMode == null || "navigate".equalsIgnoreCase(fetchMode);
+        };
+        return new AndRequestMatcher(htmlAccept, navigateFetchMode);
     }
 
     @Bean

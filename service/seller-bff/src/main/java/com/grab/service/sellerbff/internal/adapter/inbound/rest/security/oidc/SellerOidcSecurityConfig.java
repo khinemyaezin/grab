@@ -1,6 +1,5 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.config.SellerModuleSecurityConfigurer;
@@ -15,19 +14,17 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
+import org.springframework.security.oauth2.client.web.AuthorizationRequestRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
-import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
-import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -35,8 +32,6 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.util.List;
-
-import static com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc.SellerOidcRoutes.REGISTRATION_ID;
 
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
@@ -57,6 +52,8 @@ class SellerOidcSecurityConfig {
                                            MeterRegistry metrics
     ) throws Exception {
         HttpSessionOAuth2AuthorizedClientRepository clients = new HttpSessionOAuth2AuthorizedClientRepository();
+        AuthorizationRequestRepository<OAuth2AuthorizationRequest> authorizationRequests =
+                new StateKeyedHttpSessionAuthorizationRequestRepository();
         UrlBasedCorsConfigurationSource source = sellerCors(corsProperties);
 
         PathPatternRequestMatcher.Builder matchers = PathPatternRequestMatcher.withDefaults();
@@ -80,7 +77,9 @@ class SellerOidcSecurityConfig {
                 })
                 .logout(AbstractHttpConfigurer::disable)
                 .oauth2Login(login -> login.authorizedClientRepository(clients)
-                        .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(requests))
+                        .authorizationEndpoint(endpoint -> endpoint
+                                .authorizationRequestResolver(requests)
+                                .authorizationRequestRepository(authorizationRequests))
                         .tokenEndpoint(endpoint -> endpoint.accessTokenResponseClient(codeClient))
                         .userInfoEndpoint(userInfo -> userInfo.oidcUserService(oidcUserService))
                         .successHandler((request, response, authentication) -> {

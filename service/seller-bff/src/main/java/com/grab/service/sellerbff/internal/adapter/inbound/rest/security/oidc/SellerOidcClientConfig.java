@@ -1,41 +1,39 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc;
 
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.slf4j.MDC;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.http.client.support.BasicAuthenticationInterceptor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.oauth2.client.endpoint.DefaultRefreshTokenTokenResponseClient;
-import org.springframework.security.oauth2.client.endpoint.DefaultAuthorizationCodeTokenResponseClient;
+import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
-import org.springframework.security.oauth2.client.endpoint.OAuth2RefreshTokenGrantRequest;
+import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
+import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.core.AuthenticationMethod;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
-import org.springframework.security.oauth2.core.AuthenticationMethod;
-import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
-import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
-import org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector;
-import org.springframework.security.oauth2.server.resource.introspection.SpringOpaqueTokenIntrospector;
-import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
-import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtValidators;
-import org.springframework.security.oauth2.jwt.JwtClaimValidator;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
-import org.springframework.core.ParameterizedTypeReference;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -57,22 +55,6 @@ class SellerOidcClientConfig {
                 new DefaultOAuth2AuthorizationRequestResolver(registrations, AUTHORIZATION_BASE);
         requests.setAuthorizationRequestCustomizer(authorizationRequestCustomizer);
         return requests;
-    }
-
-    @Bean
-    public org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager authorizedClientManager(
-            ClientRegistrationRepository clientRegistrationRepository,
-            org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository authorizedClientRepository) {
-        org.springframework.security.oauth2.client.OAuth2AuthorizedClientProvider provider =
-                org.springframework.security.oauth2.client.OAuth2AuthorizedClientProviderBuilder.builder()
-                        .authorizationCode()
-                        .refreshToken()
-                        .build();
-        org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizedClientManager manager =
-                new org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizedClientManager(
-                        clientRegistrationRepository, authorizedClientRepository);
-        manager.setAuthorizedClientProvider(provider);
-        return manager;
     }
 
     @Bean
@@ -102,14 +84,14 @@ class SellerOidcClientConfig {
     @Bean
     @ConditionalOnMissingBean(ClientRegistrationRepository.class)
     ClientRegistrationRepository sellerClientRegistrations(SellerOidcProperties properties,
-                                                             ClientHttpRequestFactory sellerIssuerRequests) {
+                                                           ClientHttpRequestFactory sellerIssuerRequests) {
         String discoveryUri = properties.metadataUri() == null || properties.metadataUri().isBlank()
                 ? properties.issuer() + "/.well-known/openid-configuration" : properties.metadataUri();
         Map<String, Object> metadata;
         try {
             RestTemplate rest = newIssuerRestTemplate(sellerIssuerRequests);
             ResponseEntity<Map<String, Object>> responseEntity = rest.exchange(discoveryUri,
-                    org.springframework.http.HttpMethod.GET, null,
+                    HttpMethod.GET, null,
                     new ParameterizedTypeReference<>() {
                     });
             Map<String, Object> response = responseEntity.getBody();
@@ -152,8 +134,9 @@ class SellerOidcClientConfig {
                                                                       ClientHttpRequestFactory sellerIssuerRequests) {
         return registration -> {
             RestTemplate jwks = newIssuerRestTemplate(sellerIssuerRequests);
-            NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(registration.getProviderDetails().getJwkSetUri())
-                    .jwsAlgorithm(org.springframework.security.oauth2.jose.jws.SignatureAlgorithm.RS256)
+            String jwkSetUri = registration.getProviderDetails().getJwkSetUri();
+            NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
+                    .jwsAlgorithm(SignatureAlgorithm.RS256)
                     .restOperations(jwks).build();
             OAuth2TokenValidator<Jwt> issuer = JwtValidators.createDefaultWithIssuer(properties.issuer());
             OAuth2TokenValidator<Jwt> audience = new JwtClaimValidator<>("aud", values ->
@@ -166,77 +149,20 @@ class SellerOidcClientConfig {
     @Bean
     OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> sellerAuthorizationCodeClient(
             ClientHttpRequestFactory sellerIssuerRequests) {
-        RestTemplate rest = newIssuerRestTemplate(sellerIssuerRequests);
-        rest.getMessageConverters().add(0, new OAuth2AccessTokenResponseHttpMessageConverter());
-        rest.setErrorHandler(new OAuth2ErrorResponseErrorHandler());
-        DefaultAuthorizationCodeTokenResponseClient client = new DefaultAuthorizationCodeTokenResponseClient();
-        client.setRestOperations(rest);
+        RestClient restClient = RestClient.builder()
+                .requestFactory(sellerIssuerRequests)
+                .requestInterceptor(traceIdInterceptor())
+                .messageConverters(converters -> {
+                    converters.clear();
+                    converters.add(new FormHttpMessageConverter());
+                    converters.add(new OAuth2AccessTokenResponseHttpMessageConverter());
+                })
+                .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
+                .build();
+        RestClientAuthorizationCodeTokenResponseClient client =
+                new RestClientAuthorizationCodeTokenResponseClient();
+        client.setRestClient(restClient);
         return client;
-    }
-
-    @Bean
-    OAuth2AccessTokenResponseClient<OAuth2RefreshTokenGrantRequest> sellerRefreshTokenClient(
-            ClientHttpRequestFactory sellerIssuerRequests) {
-        RestTemplate rest = newIssuerRestTemplate(sellerIssuerRequests);
-        rest.getMessageConverters().add(0, new OAuth2AccessTokenResponseHttpMessageConverter());
-        rest.setErrorHandler(new OAuth2ErrorResponseErrorHandler());
-        DefaultRefreshTokenTokenResponseClient client = new DefaultRefreshTokenTokenResponseClient();
-        client.setRestOperations(rest);
-        return client;
-    }
-
-    @Bean
-    OpaqueTokenIntrospector sellerOpaqueTokenIntrospector(SellerOidcProperties properties,
-                                                         ClientRegistrationRepository registrations,
-                                                         ClientHttpRequestFactory sellerIssuerRequests) {
-        ClientRegistration registration = requiredRegistration(registrations);
-        String uri = configuredOrDiscovered(properties, properties.introspectionEndpoint(), registration,
-                "introspection_endpoint", "introspection-uri");
-        RestTemplate rest = newIssuerRestTemplate(sellerIssuerRequests);
-        rest.getInterceptors().add(new BasicAuthenticationInterceptor(
-                properties.resourceClientId(), properties.resourceClientSecret()));
-        rest.setErrorHandler(new OAuth2ErrorResponseErrorHandler());
-        return new SpringOpaqueTokenIntrospector(uri, rest);
-    }
-
-    @Bean
-    SellerOAuthClient sellerOAuthClient(SellerOidcProperties properties,
-                                        OAuth2AccessTokenResponseClient<OAuth2RefreshTokenGrantRequest> refreshClient,
-                                        OpaqueTokenIntrospector introspector,
-                                        ClientRegistrationRepository registrations,
-                                        ClientHttpRequestFactory sellerIssuerRequests,
-                                        MeterRegistry metrics) {
-        ClientRegistration registration = requiredRegistration(registrations);
-        String revocation = configuredOrDiscovered(properties, properties.revocationEndpoint(), registration,
-                "revocation_endpoint", "revocation-uri");
-        String logout = configuredOrDiscovered(properties, properties.logoutEndpoint(), registration,
-                "end_session_endpoint", "logout-uri");
-        return new SellerOAuthClient(properties, registration, refreshClient, introspector,
-                revocation, logout, sellerIssuerRequests, metrics);
-    }
-
-    private static ClientRegistration requiredRegistration(ClientRegistrationRepository registrations) {
-        ClientRegistration registration = registrations.findByRegistrationId(REGISTRATION_ID);
-        if (registration == null) {
-            throw new IllegalArgumentException("The seller OAuth client registration is required");
-        }
-        return registration;
-    }
-
-    private static String configuredOrDiscovered(SellerOidcProperties properties, String configured, ClientRegistration registration,
-                                                 String metadataKey, String propertyKey) {
-        String endpoint = configured;
-        if (endpoint == null || endpoint.isBlank()) {
-            ClientRegistration.ProviderDetails providerDetails = registration.getProviderDetails();
-            Map<String, Object> metadata = providerDetails.getConfigurationMetadata();
-            Object discovered = metadata.get(metadataKey);
-            endpoint = discovered == null ? null : discovered.toString();
-        }
-        if (endpoint == null || endpoint.isBlank()) {
-            throw new IllegalArgumentException("grab.seller-oidc." + propertyKey
-                    + " or trusted issuer metadata " + metadataKey + " is required");
-        }
-        return validateEndpoint(properties, endpoint, propertyKey);
     }
 
     private static String endpoint(SellerOidcProperties properties, String configured,
