@@ -3,7 +3,7 @@ package com.grab.service.workflow.internal.adapter.inbound.scheduling;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.workflow.WorkflowTimerClaim;
+import io.workflow.domain.runtime.spi.timer.WorkflowTimerClaim;
 import com.grab.scheduling.infrastructure.CompetingWorkerJob;
 import com.grab.service.workflow.internal.command.model.ClaimDueWorkflowTimerCommand;
 import com.grab.service.workflow.internal.command.model.ProcessWorkflowTimerCommand;

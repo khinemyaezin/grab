@@ -22,11 +22,6 @@ public sealed interface WorkflowServiceError extends MessageSource {
         @Override public String code() { return "workflow.service.signal.invalid_correlation"; }
     }
 
-    record RecoveryRequired() implements WorkflowServiceError {
-        @Override public ErrorCategory kind() { return ErrorCategory.CONFLICT; }
-        @Override public String code() { return "workflow.service.execution.recovery_required"; }
-    }
-
     record ConcurrentUpdate() implements WorkflowServiceError {
         @Override public ErrorCategory kind() { return ErrorCategory.CONFLICT; }
         @Override public String code() { return "workflow.service.execution.concurrent_update"; }

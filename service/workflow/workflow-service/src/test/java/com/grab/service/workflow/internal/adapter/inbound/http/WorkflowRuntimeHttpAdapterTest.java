@@ -8,19 +8,14 @@ import com.grab.framework.exception.ErrorCategory;
 import com.grab.framework.id.impl.CommonId;
 import com.grab.framework.id.impl.UuidGenerator;
 import com.grab.framework.mapper.IdMapper;
-import com.grab.framework.workflow.WorkflowPhase;
 import com.grab.service.contract.http.workflow.AcceptWorkflowSignalHttpRequest;
 import com.grab.service.contract.http.workflow.StartWorkflowHttpRequest;
 import com.grab.service.contract.http.workflow.WorkflowRuntimeHttpResponse;
 import com.grab.service.contract.http.workflow.WorkflowSignalHttpResponse;
 import com.grab.service.contract.http.workflow.WorkflowStartHttpResponse;
 import com.grab.service.workflow.internal.adapter.inbound.http.mapper.AcceptWorkflowSignalHttpMapperImpl;
-import com.grab.service.workflow.internal.adapter.inbound.http.mapper.CancelWorkflowHttpMapperImpl;
 import com.grab.service.workflow.internal.adapter.inbound.http.mapper.GetWorkflowRuntimeExecutionHttpMapperImpl;
-import com.grab.service.workflow.internal.adapter.inbound.http.mapper.ListWorkflowRuntimeHistoryHttpMapperImpl;
-import com.grab.service.workflow.internal.adapter.inbound.http.mapper.ListWorkflowRuntimeIncidentsHttpMapperImpl;
 import com.grab.service.workflow.internal.adapter.inbound.http.mapper.ListWorkflowRuntimeNodesHttpMapperImpl;
-import com.grab.service.workflow.internal.adapter.inbound.http.mapper.RetryWorkflowIncidentHttpMapperImpl;
 import com.grab.service.workflow.internal.adapter.inbound.http.mapper.StartWorkflowHttpMapperImpl;
 import com.grab.service.workflow.internal.command.model.AcceptWorkflowSignalCommand;
 import com.grab.service.workflow.internal.command.model.StartWorkflowRuntimeCommand;
@@ -29,6 +24,7 @@ import com.grab.service.workflow.internal.model.SignalResult;
 import com.grab.service.workflow.internal.model.StartResult;
 import com.grab.service.workflow.internal.model.WorkflowExecutionSummary;
 import com.grab.service.workflow.internal.query.model.GetWorkflowRuntimeExecutionQuery;
+import io.workflow.domain.core.status.WorkflowPhase;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -67,21 +63,17 @@ class WorkflowRuntimeHttpAdapterTest {
             public <R> R dispatch(Query<R> query) {
                 assertThat(query).isInstanceOf(GetWorkflowRuntimeExecutionQuery.class);
                 return (R) Optional.of(new WorkflowExecutionSummary(
-                        new CommonId(execUuid), "order-flow", 1, "RUNNING", false, now, now));
+                        new CommonId(execUuid), "order-flow", 1, "RUNNING", now, now));
             }
         };
 
         WorkflowRuntimeCommandHttpAdapter commandAdapter = new WorkflowRuntimeCommandHttpAdapter(
                 commandBus,
-                injectIdMapper(new StartWorkflowHttpMapperImpl()),
-                injectIdMapper(new CancelWorkflowHttpMapperImpl()),
-                injectIdMapper(new RetryWorkflowIncidentHttpMapperImpl()));
+                injectIdMapper(new StartWorkflowHttpMapperImpl()));
         WorkflowRuntimeQueryHttpAdapter queryAdapter = new WorkflowRuntimeQueryHttpAdapter(
                 queryBus,
                 injectIdMapper(new GetWorkflowRuntimeExecutionHttpMapperImpl()),
-                injectIdMapper(new ListWorkflowRuntimeNodesHttpMapperImpl()),
-                injectIdMapper(new ListWorkflowRuntimeHistoryHttpMapperImpl()),
-                injectIdMapper(new ListWorkflowRuntimeIncidentsHttpMapperImpl()));
+                injectIdMapper(new ListWorkflowRuntimeNodesHttpMapperImpl()));
         WorkflowRuntimeSignalHttpAdapter signalAdapter = new WorkflowRuntimeSignalHttpAdapter(
                 commandBus,
                 injectIdMapper(new AcceptWorkflowSignalHttpMapperImpl()));
@@ -116,9 +108,7 @@ class WorkflowRuntimeHttpAdapterTest {
         };
         WorkflowRuntimeCommandHttpAdapter commandAdapter = new WorkflowRuntimeCommandHttpAdapter(
                 forbiddenCommandBus,
-                injectIdMapper(new StartWorkflowHttpMapperImpl()),
-                injectIdMapper(new CancelWorkflowHttpMapperImpl()),
-                injectIdMapper(new RetryWorkflowIncidentHttpMapperImpl()));
+                injectIdMapper(new StartWorkflowHttpMapperImpl()));
 
         assertThatThrownBy(() -> commandAdapter.start(new StartWorkflowHttpRequest(
                 "order-flow", 1, 1, "wrong-scope", "{}", "idem-1")))

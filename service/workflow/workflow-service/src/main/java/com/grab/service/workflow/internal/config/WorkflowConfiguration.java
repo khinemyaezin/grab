@@ -1,19 +1,21 @@
 package com.grab.service.workflow.internal.config;
 
-import com.grab.framework.workflow.WorkflowDefinition;
-import com.grab.framework.workflow.WorkflowDefinitionProvider;
-import com.grab.framework.workflow.WorkflowDefinitionRegistry;
-import com.grab.framework.workflow.WorkflowDispatchPublisher;
-import com.grab.framework.workflow.WorkflowExecutionStore;
-import com.grab.framework.workflow.WorkflowFingerprint;
-import com.grab.framework.workflow.WorkflowHistoryStore;
-import com.grab.framework.workflow.WorkflowIdentity;
-import com.grab.framework.workflow.WorkflowPayloadCodec;
-import com.grab.framework.workflow.WorkflowRuntime;
-import com.grab.framework.workflow.WorkflowSignalReceiptStore;
-import com.grab.framework.workflow.WorkflowStartReceiptStore;
-import com.grab.framework.workflow.WorkflowTimerScheduler;
-import com.grab.framework.workflow.WorkflowTransitionEngine;
+import io.workflow.domain.engine.api.WorkflowTransitionEngine;
+import io.workflow.domain.engine.api.WorkflowTransitionEngineFactory;
+import io.workflow.domain.runtime.registry.InMemoryWorkflowDefinitionRegistry;
+import io.workflow.domain.runtime.registry.WorkflowDefinitionCatalog;
+import io.workflow.domain.runtime.registry.WorkflowDefinitionProvider;
+import io.workflow.domain.runtime.registry.WorkflowStartValidator;
+import io.workflow.domain.runtime.security.ExactMatchScopeAuthorizer;
+import io.workflow.domain.runtime.service.DefaultWorkflowRuntime;
+import io.workflow.domain.runtime.service.WorkflowExecutionLoader;
+import io.workflow.domain.runtime.service.WorkflowTransitionRecorder;
+import io.workflow.domain.runtime.spi.dispatch.WorkflowDispatchPublisher;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionMetadataReader;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionRepository;
+import io.workflow.domain.runtime.spi.receipt.WorkflowSignalReceiptStore;
+import io.workflow.domain.runtime.spi.receipt.WorkflowStartReceiptStore;
+import io.workflow.domain.runtime.spi.timer.WorkflowTimerScheduler;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,17 +27,12 @@ import java.util.List;
 public class WorkflowConfiguration {
 
     @Bean(name = "workflowDefinitionRegistry")
-    public WorkflowDefinitionRegistry workflowDefinitionRegistry(
-            ObjectProvider<WorkflowDefinitionProvider<?, ?>> providers,
-            WorkflowPayloadCodec payloadCodec
+    public InMemoryWorkflowDefinitionRegistry workflowDefinitionRegistry(
+            ObjectProvider<WorkflowDefinitionProvider<?, ?>> providers
     ) {
-        WorkflowDefinitionRegistry registry = new WorkflowDefinitionRegistry();
+        InMemoryWorkflowDefinitionRegistry registry = new InMemoryWorkflowDefinitionRegistry();
         List<WorkflowDefinitionProvider<?, ?>> discovered = providers.orderedStream().toList();
         for (WorkflowDefinitionProvider<?, ?> provider : discovered) {
-            WorkflowDefinition<?, ?> definition = provider.definition();
-            WorkflowIdentity identity = provider.identity();
-            int payloadVersion = identity.payloadVersion();
-            payloadCodec.require(definition, payloadVersion);
             registry.register(provider);
         }
         return registry;
@@ -47,26 +44,37 @@ public class WorkflowConfiguration {
     }
 
     @Bean
-    public WorkflowRuntime workflowRuntime(
-            WorkflowDefinitionRegistry definitions,
-            WorkflowExecutionStore executionStore,
+    public DefaultWorkflowRuntime workflowRuntime(
+            WorkflowDefinitionCatalog definitionCatalog,
+            WorkflowStartValidator startValidator,
+            WorkflowExecutionRepository executionRepository,
+            WorkflowExecutionMetadataReader metadataReader,
             WorkflowStartReceiptStore startReceiptStore,
             WorkflowSignalReceiptStore signalReceiptStore,
-            WorkflowHistoryStore historyStore,
             WorkflowDispatchPublisher dispatchPublisher,
-            WorkflowTimerScheduler timerScheduler,
-            WorkflowFingerprint fingerprint
+            WorkflowTimerScheduler timerScheduler
     ) {
-        return new WorkflowRuntime(
-                definitions,
-                new WorkflowTransitionEngine(fingerprint),
-                executionStore,
+        WorkflowTransitionEngine engine = WorkflowTransitionEngineFactory.create();
+        WorkflowTransitionRecorder recorder = new WorkflowTransitionRecorder(
+                executionRepository,
+                dispatchPublisher,
+                timerScheduler
+        );
+        WorkflowExecutionLoader loader = new WorkflowExecutionLoader(
+                definitionCatalog,
+                executionRepository,
+                metadataReader,
+                ExactMatchScopeAuthorizer.INSTANCE
+        );
+        return new DefaultWorkflowRuntime(
+                definitionCatalog,
+                startValidator,
+                engine,
+                executionRepository,
                 startReceiptStore,
                 signalReceiptStore,
-                historyStore,
-                dispatchPublisher,
-                timerScheduler,
-                fingerprint
+                loader,
+                recorder
         );
     }
 }

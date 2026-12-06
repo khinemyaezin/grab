@@ -4,7 +4,7 @@ import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.id.impl.CommonId;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.workflow.WorkflowTaskOutcomeEvent;
+import com.grab.workflow.infrastructure.event.WorkflowTaskOutcomeEvent;
 import com.grab.service.workflow.internal.command.model.AcceptWorkflowSignalCommand;
 import com.grab.service.workflow.internal.error.WorkflowServiceException;
 import com.grab.service.workflow.internal.model.SignalMessage;

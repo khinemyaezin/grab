@@ -6,29 +6,6 @@ import com.grab.framework.exception.DomainException;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.UuidGenerator;
-import com.grab.framework.workflow.TimerPurpose;
-import com.grab.framework.workflow.WorkflowCodecUnavailableException;
-import com.grab.framework.workflow.WorkflowDefinition;
-import com.grab.framework.workflow.WorkflowDefinitionProvider;
-import com.grab.framework.workflow.WorkflowDefinitionRegistry;
-import com.grab.framework.workflow.WorkflowDispatchPublisher;
-import com.grab.framework.workflow.WorkflowDsl;
-import com.grab.framework.workflow.WorkflowExecutionStore;
-import com.grab.framework.workflow.WorkflowFingerprint;
-import com.grab.framework.workflow.WorkflowFingerprintValue;
-import com.grab.framework.workflow.WorkflowFlow;
-import com.grab.framework.workflow.WorkflowHistoryStore;
-import com.grab.framework.workflow.WorkflowIdentity;
-import com.grab.framework.workflow.WorkflowPayloadCodec;
-import com.grab.framework.workflow.WorkflowPhase;
-import com.grab.framework.workflow.WorkflowRuntime;
-import com.grab.framework.workflow.WorkflowSignalReceiptStore;
-import com.grab.framework.workflow.WorkflowStartReceiptStore;
-import com.grab.framework.workflow.WorkflowStep;
-import com.grab.framework.workflow.WorkflowTimer;
-import com.grab.framework.workflow.WorkflowTimerClaim;
-import com.grab.framework.workflow.WorkflowTimerScheduler;
-import com.grab.framework.workflow.WorkflowTransitionEngine;
 import com.grab.service.workflow.internal.adapter.inbound.http.exception.InternalHttpExceptionHandler;
 import com.grab.service.workflow.internal.adapter.inbound.scheduling.WorkflowTimerWorker;
 import com.grab.service.workflow.internal.command.model.ClaimDueWorkflowTimerCommand;
@@ -37,9 +14,25 @@ import com.grab.service.workflow.internal.error.WorkflowServiceException;
 import com.grab.service.workflow.internal.model.StartMessage;
 import com.grab.service.workflow.internal.service.StartWorkflowService;
 import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
+import io.workflow.domain.core.exception.WorkflowAuthorizationException;
+import io.workflow.domain.core.identity.Workflow;
+import io.workflow.domain.core.status.TimerPurpose;
+import io.workflow.domain.core.status.WorkflowPhase;
+import io.workflow.domain.definition.dsl.WorkflowBuilder;
+import io.workflow.domain.definition.model.StepContext;
+import io.workflow.domain.definition.model.WorkflowDefinition;
+import io.workflow.domain.engine.message.WorkflowTimer;
+import io.workflow.domain.runtime.registry.InMemoryWorkflowDefinitionRegistry;
+import io.workflow.domain.runtime.registry.WorkflowDefinitionProvider;
+import io.workflow.domain.runtime.service.DefaultWorkflowRuntime;
+import io.workflow.domain.runtime.spi.dispatch.WorkflowDispatchPublisher;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionMetadataReader;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionRepository;
+import io.workflow.domain.runtime.spi.receipt.WorkflowSignalReceiptStore;
+import io.workflow.domain.runtime.spi.receipt.WorkflowStartReceiptStore;
+import io.workflow.domain.runtime.spi.timer.WorkflowTimerClaim;
+import io.workflow.domain.runtime.spi.timer.WorkflowTimerScheduler;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentMatchers;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -60,41 +53,32 @@ import static org.mockito.Mockito.mock;
 class WorkflowConfigurationTest {
 
     @Test
-    void registersDiscoveredDefinitionProvidersAndValidatesPayloadCodec() {
+    void registersDiscoveredDefinitionProviders() {
         WorkflowConfiguration configuration = new WorkflowConfiguration();
-        WorkflowPayloadCodec codec = new JacksonWorkflowPayloadCodec();
-        WorkflowDefinitionProvider<SampleInput, SampleInput> validProvider = new SampleProvider(2);
+        WorkflowDefinitionProvider<SampleInput, SampleInput> validProvider = new SampleProvider(1);
         ObjectProvider<WorkflowDefinitionProvider<?, ?>> objectProvider = providerOf(validProvider);
 
-        WorkflowDefinitionRegistry registry = configuration.workflowDefinitionRegistry(objectProvider, codec);
+        InMemoryWorkflowDefinitionRegistry registry = configuration.workflowDefinitionRegistry(objectProvider);
 
         assertThat(registry.find("sample-flow", 1)).isPresent();
-
-        WorkflowDefinitionProvider<SampleInput, SampleInput> unsupportedProvider = new SampleProvider(99);
-        ObjectProvider<WorkflowDefinitionProvider<?, ?>> invalidObjectProvider = providerOf(unsupportedProvider);
-
-        assertThatThrownBy(() -> configuration.workflowDefinitionRegistry(invalidObjectProvider, codec))
-                .isInstanceOf(WorkflowCodecUnavailableException.class);
     }
 
     @Test
     void startWorkflowServiceInvokesProviderValidateStartPolicy() {
         WorkflowConfiguration configuration = new WorkflowConfiguration();
-        WorkflowPayloadCodec codec = new JacksonWorkflowPayloadCodec();
-        WorkflowDefinitionRegistry registry = configuration.workflowDefinitionRegistry(
-                providerOf(new SampleProvider(2)),
-                codec
+        JacksonWorkflowPayloadCodec codec = new JacksonWorkflowPayloadCodec();
+        InMemoryWorkflowDefinitionRegistry registry = configuration.workflowDefinitionRegistry(
+                providerOf(new SampleProvider(1))
         );
-        WorkflowRuntime runtime = new WorkflowRuntime(
+        DefaultWorkflowRuntime runtime = configuration.workflowRuntime(
                 registry,
-                new WorkflowTransitionEngine(mockFingerprint()),
-                mock(WorkflowExecutionStore.class),
+                registry,
+                mock(WorkflowExecutionRepository.class),
+                mock(WorkflowExecutionMetadataReader.class),
                 mock(WorkflowStartReceiptStore.class),
                 mock(WorkflowSignalReceiptStore.class),
-                mock(WorkflowHistoryStore.class),
                 mock(WorkflowDispatchPublisher.class),
-                mock(WorkflowTimerScheduler.class),
-                mockFingerprint()
+                mock(WorkflowTimerScheduler.class)
         );
         IdGenerator idGenerator = new UuidGenerator();
         Clock clock = Clock.fixed(Instant.parse("2026-12-05T00:00:00Z"), ZoneOffset.UTC);
@@ -110,27 +94,27 @@ class WorkflowConfigurationTest {
         StartMessage mismatchedScope = new StartMessage(
                 "sample-flow",
                 1,
-                2,
+                1,
                 "other-merchant",
                 "{\"merchantId\":\"merchant-1\"}",
                 "idem-1"
         );
 
         assertThatThrownBy(() -> service.execute(mismatchedScope))
-                .isInstanceOf(SecurityException.class)
+                .isInstanceOf(WorkflowAuthorizationException.class)
                 .hasMessageContaining("callerScope");
     }
 
     @Test
-    void mapsSecurityExceptionToForbiddenProblemDetail() {
+    void mapsAuthorizationAndSecurityExceptionsToForbiddenProblemDetail() {
         InternalHttpExceptionHandler handler = new InternalHttpExceptionHandler();
         assertThatThrownBy(() -> WorkflowServiceException.translate(() -> {
-            throw new SecurityException("Scope denied");
+            throw new WorkflowAuthorizationException("Scope denied");
         })).isInstanceOf(WorkflowServiceException.class);
 
         try {
             WorkflowServiceException.translate(() -> {
-                throw new SecurityException("Scope denied");
+                throw new WorkflowAuthorizationException("Scope denied");
             });
         } catch (DomainException exception) {
             ResponseEntity<ProblemDetail> response = handler.handleDomainException(exception);
@@ -152,7 +136,7 @@ class WorkflowConfigurationTest {
                 WorkflowPhase.FORWARD
         );
         WorkflowTimerClaim timerClaim = new WorkflowTimerClaim(
-                1L,
+                "1",
                 "exec-1",
                 timer,
                 "claim-1",
@@ -186,17 +170,6 @@ class WorkflowConfigurationTest {
         assertThat(dispatched.get(0)).isInstanceOf(ClaimDueWorkflowTimerCommand.class);
         assertThat(dispatched.get(1)).isInstanceOf(ProcessWorkflowTimerCommand.class);
         assertThat(dispatched.get(2)).isInstanceOf(ClaimDueWorkflowTimerCommand.class);
-    }
-
-    private static WorkflowFingerprint mockFingerprint() {
-        WorkflowFingerprint fingerprint = mock(WorkflowFingerprint.class);
-        Mockito.when(fingerprint.start(
-                ArgumentMatchers.anyString(),
-                ArgumentMatchers.anyInt(),
-                ArgumentMatchers.anyInt(),
-                ArgumentMatchers.any()
-        )).thenReturn(new WorkflowFingerprintValue(2, "digest"));
-        return fingerprint;
     }
 
     private static ObjectProvider<WorkflowDefinitionProvider<?, ?>> providerOf(
@@ -235,23 +208,17 @@ class WorkflowConfigurationTest {
 
     private static final class SampleProvider implements WorkflowDefinitionProvider<SampleInput, SampleInput> {
 
-        private final WorkflowIdentity identity;
+        private final Workflow identity;
         private final WorkflowDefinition<SampleInput, SampleInput> definition;
 
         private SampleProvider(int payloadVersion) {
-            this.identity = new WorkflowIdentity("sample-flow", 1, payloadVersion);
-            WorkflowStep<SampleInput, SampleInput> step = WorkflowDsl.map(
-                    "identity",
-                    SampleInput.class,
-                    SampleInput.class,
-                    input -> input
-            );
-            WorkflowFlow<SampleInput, SampleInput> flow = WorkflowDsl.flow(SampleInput.class).then(step);
-            this.definition = flow.build(identity, "sample-root");
+            this.identity = new Workflow("sample-flow", 1, payloadVersion);
+            WorkflowBuilder<SampleInput> builder = WorkflowBuilder.create(identity, SampleInput.class);
+            this.definition = builder.returns(SampleInput.class, StepContext::input);
         }
 
         @Override
-        public WorkflowIdentity identity() {
+        public Workflow identity() {
             return identity;
         }
 
@@ -263,7 +230,7 @@ class WorkflowConfigurationTest {
         @Override
         public void validateStart(String callerScope, SampleInput input) {
             if (input == null || input.merchantId() == null || !input.merchantId().getValue().equals(callerScope)) {
-                throw new SecurityException("Workflow callerScope does not match merchantId");
+                throw new WorkflowAuthorizationException("Workflow callerScope does not match merchantId");
             }
         }
     }

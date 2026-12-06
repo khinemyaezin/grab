@@ -1,7 +1,7 @@
 package com.grab.service.workflow.internal.command.handler;
 
 import com.grab.framework.cqrs.command.CommandHandler;
-import com.grab.framework.workflow.WorkflowTimerClaim;
+import io.workflow.domain.runtime.spi.timer.WorkflowTimerClaim;
 import com.grab.service.workflow.internal.command.model.ClaimDueWorkflowTimerCommand;
 import com.grab.service.workflow.internal.config.WorkflowTransactional;
 import com.grab.service.workflow.internal.port.inbound.WorkflowTimerProcessingPort;
