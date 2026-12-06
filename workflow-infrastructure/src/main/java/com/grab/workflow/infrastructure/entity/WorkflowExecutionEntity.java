@@ -29,6 +29,9 @@ public class WorkflowExecutionEntity {
     @Column(name = "definition_version", nullable = false)
     private int definitionVersion;
 
+    @Column(name = "definition_fingerprint", nullable = false, length = 128)
+    private String definitionFingerprint;
+
     @Column(name = "payload_version", nullable = false)
     private int payloadVersion;
 
@@ -72,9 +75,6 @@ public class WorkflowExecutionEntity {
     @Column(name = "transition_revision", nullable = false)
     private long transitionRevision;
 
-    @Column(name = "fingerprint_recovery_required", nullable = false)
-    private boolean fingerprintRecoveryRequired;
-
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
@@ -85,5 +85,4 @@ public class WorkflowExecutionEntity {
     public static WorkflowExecutionEntity empty() {
         return new WorkflowExecutionEntity();
     }
-
 }

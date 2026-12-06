@@ -1,26 +1,24 @@
 package com.grab.workflow.infrastructure.adapter;
 
-import com.grab.workflow.infrastructure.repository.jpa.WorkflowExecutionJpaRepository;
-import com.grab.workflow.infrastructure.repository.jpa.WorkflowNodeExecutionJpaRepository;
-import com.grab.workflow.infrastructure.repository.jpa.WorkflowStartReceiptJpaRepository;
 import com.grab.framework.workflow.ExecutionStatus;
 import com.grab.framework.workflow.NodeExecution;
+import com.grab.framework.workflow.WorkflowConcurrencyException;
 import com.grab.framework.workflow.WorkflowDefinition;
 import com.grab.framework.workflow.WorkflowExecutionMetadata;
 import com.grab.framework.workflow.WorkflowExecutionState;
 import com.grab.framework.workflow.WorkflowExecutionStore;
-import com.grab.framework.workflow.WorkflowConcurrencyException;
 import com.grab.framework.workflow.WorkflowPayloadCodec;
 import com.grab.framework.workflow.WorkflowStoredExecution;
-import com.grab.workflow.infrastructure.serialization.WorkflowSnapshotCodec;
 import com.grab.workflow.infrastructure.entity.WorkflowExecutionEntity;
 import com.grab.workflow.infrastructure.entity.WorkflowNodeExecutionEntity;
+import com.grab.workflow.infrastructure.repository.jpa.WorkflowExecutionJpaRepository;
+import com.grab.workflow.infrastructure.repository.jpa.WorkflowNodeExecutionJpaRepository;
+import com.grab.workflow.infrastructure.repository.jpa.WorkflowStartReceiptJpaRepository;
+import com.grab.workflow.infrastructure.serialization.WorkflowSnapshotCodec;
 import org.springframework.dao.OptimisticLockingFailureException;
 
-import java.util.List;
 import java.time.Instant;
-import com.grab.framework.workflow.ExecutionStatus;
-import com.grab.framework.workflow.WorkflowFingerprintUnavailableException;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -71,6 +69,7 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
         try {
             WorkflowExecutionEntity saved = executionRepository.saveAndFlush(entity);
             saveNodes(state, saved.getId());
+            long nextVersion = saved.getVersion() == null ? 0L : saved.getVersion();
             return new WorkflowStoredExecution(
                     storedExecution.callerScope(),
                     storedExecution.payloadVersion(),
@@ -78,7 +77,7 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
                     state,
                     saved.getCreatedAt(),
                     saved.getUpdatedAt(),
-                    saved.getVersion() == null ? 0L : saved.getVersion()
+                    nextVersion
             );
         } catch (OptimisticLockingFailureException exception) {
             throw new WorkflowConcurrencyException(state.executionId(), exception);
@@ -121,6 +120,7 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
         entity.setId(state.executionId());
         entity.setDefinitionName(state.workflowName());
         entity.setDefinitionVersion(state.definitionVersion());
+        entity.setDefinitionFingerprint(state.definitionFingerprint());
         entity.setPayloadVersion(storedExecution.payloadVersion());
         entity.setCallerScope(storedExecution.callerScope());
         entity.setStatus(state.status());
@@ -139,14 +139,18 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
     }
 
     private void saveNodes(WorkflowExecutionState state, String executionId) {
-        state.nodes().values().forEach(node -> saveNode(executionId, node));
-        state.compensationNodes().values().forEach(node -> saveNode(executionId, node));
+        for (NodeExecution node : state.nodes().values()) {
+            saveNode(executionId, node);
+        }
+        for (NodeExecution node : state.compensationNodes().values()) {
+            saveNode(executionId, node);
+        }
         nodeRepository.flush();
     }
 
     private void saveNode(String executionId, NodeExecution node) {
-        WorkflowNodeExecutionEntity entity = nodeRepository.findById(
-                        new WorkflowNodeExecutionEntity.Pk(executionId, node.nodeId()))
+        WorkflowNodeExecutionEntity.Pk pk = new WorkflowNodeExecutionEntity.Pk(executionId, node.nodeId());
+        WorkflowNodeExecutionEntity entity = nodeRepository.findById(pk)
                 .orElseGet(WorkflowNodeExecutionEntity::empty);
         entity.setExecutionId(executionId);
         entity.setNodeId(node.nodeId());
@@ -156,6 +160,7 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
         entity.setAttemptId(node.attemptId());
         entity.setStatus(node.status());
         entity.setAttempts(node.attempts());
+        entity.setReconcileAttempts(node.reconcileAttempts());
         entity.setInputJson(writeJson(node.input()));
         entity.setOutputJson(writeJson(node.output()));
         entity.setAcceptedOutcomeJson(node.acceptedFingerprint());
@@ -167,14 +172,12 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
     }
 
     private WorkflowStoredExecution toStored(WorkflowExecutionEntity entity, WorkflowDefinition<?, ?> definition) {
-        if (entity.isFingerprintRecoveryRequired()) {
-            throw new WorkflowFingerprintUnavailableException("Workflow fingerprint recovery required before execution can resume");
-        }
         List<WorkflowNodeExecutionEntity> nodeEntities = nodeRepository.findByExecutionIdOrderByNodeIdAsc(entity.getId());
         WorkflowExecutionState state = snapshotCodec.restore(entity, nodeEntities, definition);
         String idempotencyKey = startReceiptRepository.findByExecutionId(entity.getId())
                 .map(receipt -> receipt.getIdempotencyKey())
                 .orElseThrow(() -> new IllegalStateException("Execution is missing its start receipt: " + entity.getId()));
+        long version = entity.getVersion() == null ? 0L : entity.getVersion();
         return new WorkflowStoredExecution(
                 entity.getCallerScope(),
                 entity.getPayloadVersion(),
@@ -182,7 +185,7 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
                 state,
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
-                entity.getVersion() == null ? 0L : entity.getVersion()
+                version
         );
     }
 
@@ -192,5 +195,4 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
         }
         return payloadCodec.writeTyped(value);
     }
-
 }

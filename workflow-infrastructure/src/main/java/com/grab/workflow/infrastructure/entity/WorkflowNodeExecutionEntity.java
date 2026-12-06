@@ -47,6 +47,9 @@ public class WorkflowNodeExecutionEntity {
     @Column(name = "attempts", nullable = false)
     private int attempts;
 
+    @Column(name = "reconcile_attempts", nullable = false)
+    private int reconcileAttempts;
+
     @Column(name = "output_json", columnDefinition = "TEXT")
     private String outputJson;
 
@@ -75,42 +78,142 @@ public class WorkflowNodeExecutionEntity {
         return new WorkflowNodeExecutionEntity();
     }
 
-    public String getExecutionId() { return executionId; }
-    public void setExecutionId(String executionId) { this.executionId = executionId; }
-    public String getNodeId() { return nodeId; }
-    public void setNodeId(String nodeId) { this.nodeId = nodeId; }
-    public String getBranchId() { return branchId; }
-    public void setBranchId(String branchId) { this.branchId = branchId; }
-    public String getLogicalOperationId() { return logicalOperationId; }
-    public void setLogicalOperationId(String logicalOperationId) { this.logicalOperationId = logicalOperationId; }
-    public String getAttemptId() { return attemptId; }
-    public void setAttemptId(String attemptId) { this.attemptId = attemptId; }
-    public WorkflowPhase getPhase() { return phase; }
-    public void setPhase(WorkflowPhase phase) { this.phase = phase; }
-    public NodeExecutionStatus getStatus() { return status; }
-    public void setStatus(NodeExecutionStatus status) { this.status = status; }
-    public int getAttempts() { return attempts; }
-    public void setAttempts(int attempts) { this.attempts = attempts; }
-    public String getOutputJson() { return outputJson; }
-    public void setOutputJson(String outputJson) { this.outputJson = outputJson; }
-    public String getInputJson() { return inputJson; }
-    public void setInputJson(String inputJson) { this.inputJson = inputJson; }
-    public String getAcceptedOutcomeJson() { return acceptedOutcomeJson; }
-    public void setAcceptedOutcomeJson(String acceptedOutcomeJson) { this.acceptedOutcomeJson = acceptedOutcomeJson; }
-    public long getNodeGeneration() { return nodeGeneration; }
-    public void setNodeGeneration(long nodeGeneration) { this.nodeGeneration = nodeGeneration; }
-    public String getErrorMessage() { return errorMessage; }
-    public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
-    public Instant getDeadlineAt() { return deadlineAt; }
-    public void setDeadlineAt(Instant deadlineAt) { this.deadlineAt = deadlineAt; }
-    public Instant getRetryAt() { return retryAt; }
-    public void setRetryAt(Instant retryAt) { this.retryAt = retryAt; }
+    public String getExecutionId() {
+        return executionId;
+    }
+
+    public void setExecutionId(String executionId) {
+        this.executionId = executionId;
+    }
+
+    public String getNodeId() {
+        return nodeId;
+    }
+
+    public void setNodeId(String nodeId) {
+        this.nodeId = nodeId;
+    }
+
+    public String getBranchId() {
+        return branchId;
+    }
+
+    public void setBranchId(String branchId) {
+        this.branchId = branchId;
+    }
+
+    public String getLogicalOperationId() {
+        return logicalOperationId;
+    }
+
+    public void setLogicalOperationId(String logicalOperationId) {
+        this.logicalOperationId = logicalOperationId;
+    }
+
+    public String getAttemptId() {
+        return attemptId;
+    }
+
+    public void setAttemptId(String attemptId) {
+        this.attemptId = attemptId;
+    }
+
+    public WorkflowPhase getPhase() {
+        return phase;
+    }
+
+    public void setPhase(WorkflowPhase phase) {
+        this.phase = phase;
+    }
+
+    public NodeExecutionStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(NodeExecutionStatus status) {
+        this.status = status;
+    }
+
+    public int getAttempts() {
+        return attempts;
+    }
+
+    public void setAttempts(int attempts) {
+        this.attempts = attempts;
+    }
+
+    public int getReconcileAttempts() {
+        return reconcileAttempts;
+    }
+
+    public void setReconcileAttempts(int reconcileAttempts) {
+        this.reconcileAttempts = reconcileAttempts;
+    }
+
+    public String getOutputJson() {
+        return outputJson;
+    }
+
+    public void setOutputJson(String outputJson) {
+        this.outputJson = outputJson;
+    }
+
+    public String getInputJson() {
+        return inputJson;
+    }
+
+    public void setInputJson(String inputJson) {
+        this.inputJson = inputJson;
+    }
+
+    public String getAcceptedOutcomeJson() {
+        return acceptedOutcomeJson;
+    }
+
+    public void setAcceptedOutcomeJson(String acceptedOutcomeJson) {
+        this.acceptedOutcomeJson = acceptedOutcomeJson;
+    }
+
+    public long getNodeGeneration() {
+        return nodeGeneration;
+    }
+
+    public void setNodeGeneration(long nodeGeneration) {
+        this.nodeGeneration = nodeGeneration;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
+    }
+
+    public Instant getDeadlineAt() {
+        return deadlineAt;
+    }
+
+    public void setDeadlineAt(Instant deadlineAt) {
+        this.deadlineAt = deadlineAt;
+    }
+
+    public Instant getRetryAt() {
+        return retryAt;
+    }
+
+    public void setRetryAt(Instant retryAt) {
+        this.retryAt = retryAt;
+    }
 
     public static final class Pk implements Serializable {
+
         private String executionId;
         private String nodeId;
 
-        public Pk() { }
+        public Pk() {
+        }
+
         public Pk(String executionId, String nodeId) {
             this.executionId = executionId;
             this.nodeId = nodeId;
@@ -118,8 +221,12 @@ public class WorkflowNodeExecutionEntity {
 
         @Override
         public boolean equals(Object other) {
-            if (this == other) return true;
-            if (!(other instanceof Pk pk)) return false;
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof Pk pk)) {
+                return false;
+            }
             return Objects.equals(executionId, pk.executionId) && Objects.equals(nodeId, pk.nodeId);
         }
 

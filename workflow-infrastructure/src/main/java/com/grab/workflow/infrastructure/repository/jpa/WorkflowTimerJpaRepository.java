@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import jakarta.persistence.LockModeType;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 public interface WorkflowTimerJpaRepository extends JpaRepository<WorkflowTimerEntity, Long> {
@@ -41,4 +42,6 @@ public interface WorkflowTimerJpaRepository extends JpaRepository<WorkflowTimerE
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select timer from WorkflowTimerEntity timer where timer.id = :id")
     java.util.Optional<WorkflowTimerEntity> findByIdForUpdate(@Param("id") Long id);
+
+    void deleteByExecutionIdIn(Collection<String> executionIds);
 }
