@@ -4,42 +4,44 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.grab.framework.workflow.CompensationDefinition;
-import com.grab.framework.workflow.DelayNode;
-import com.grab.framework.workflow.ExecutionStatus;
-import com.grab.framework.workflow.MapNode;
-import com.grab.framework.workflow.NodeAttempt;
-import com.grab.framework.workflow.NodeExecution;
-import com.grab.framework.workflow.NodeExecutionStatus;
-import com.grab.framework.workflow.ParallelNode;
-import com.grab.framework.workflow.SequenceNode;
-import com.grab.framework.workflow.TaskFailurePolicy;
-import com.grab.framework.workflow.TaskNode;
-import com.grab.framework.workflow.WaitForSignalNode;
-import com.grab.framework.workflow.WorkflowCorrelationException;
-import com.grab.framework.workflow.WorkflowDefinition;
-import com.grab.framework.workflow.WorkflowExecutionState;
-import com.grab.framework.workflow.WorkflowNode;
-import com.grab.framework.workflow.WorkflowPayloadCodec;
-import com.grab.framework.workflow.WorkflowPhase;
-import com.grab.framework.workflow.WorkflowUnit;
 import com.grab.workflow.infrastructure.entity.WorkflowExecutionEntity;
 import com.grab.workflow.infrastructure.entity.WorkflowNodeExecutionEntity;
+import io.workflow.domain.core.exception.WorkflowCorrelationException;
+import io.workflow.domain.core.identity.WorkflowUnit;
+import io.workflow.domain.core.status.ExecutionStatus;
+import io.workflow.domain.core.status.NodeExecutionStatus;
+import io.workflow.domain.core.status.WorkflowPhase;
+import io.workflow.domain.definition.model.CompensationDefinition;
+import io.workflow.domain.definition.model.WorkflowDefinition;
+import io.workflow.domain.definition.node.DelayNode;
+import io.workflow.domain.definition.node.MapNode;
+import io.workflow.domain.definition.node.ParallelNode;
+import io.workflow.domain.definition.node.SequenceNode;
+import io.workflow.domain.definition.node.TaskNode;
+import io.workflow.domain.definition.node.WaitForSignalNode;
+import io.workflow.domain.definition.node.WorkflowNode;
+import io.workflow.domain.definition.validation.WorkflowDefinitionValidator;
+import io.workflow.domain.engine.state.NodeAttempt;
+import io.workflow.domain.engine.state.NodeExecution;
+import io.workflow.domain.engine.state.WorkflowExecutionState;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public final class WorkflowSnapshotCodec {
 
     private static final JsonMapper JSON = new JsonMapper();
-    private static final TypeReference<Map<String, String>> STRING_MAP = new TypeReference<>() {
+    private static final TypeReference<Map<String, Boolean>> BOOLEAN_MAP = new TypeReference<>() {
     };
-    private final WorkflowPayloadCodec codecs;
+    private static final TypeReference<Set<String>> STRING_SET = new TypeReference<>() {
+    };
+    private final JacksonWorkflowPayloadCodec payloadCodec;
 
-    public WorkflowSnapshotCodec(WorkflowPayloadCodec codecs) {
-        this.codecs = Objects.requireNonNull(codecs, "codecs");
+    public WorkflowSnapshotCodec(JacksonWorkflowPayloadCodec payloadCodec) {
+        this.payloadCodec = Objects.requireNonNull(payloadCodec, "payloadCodec");
     }
 
     public WorkflowExecutionState restore(
@@ -49,14 +51,13 @@ public final class WorkflowSnapshotCodec {
     ) {
         boolean metadataMismatch = !definition.name().equals(execution.getDefinitionName())
                 || definition.version() != execution.getDefinitionVersion()
-                || !definition.fingerprint().equals(execution.getDefinitionFingerprint());
+                || definition.identity().payloadVersion() != execution.getPayloadVersion();
         if (metadataMismatch) {
             throw new WorkflowCorrelationException("Snapshot does not match the pinned definition");
         }
-        WorkflowPayloadCodec codec = codecs.require(definition, execution.getPayloadVersion());
-        Object input = codec.readTyped(execution.getInputJson(), definition.inputType());
-        Map<String, String> choices = readMap(execution.getChoicesJson());
-        Map<String, String> acceptedSignals = readMap(execution.getAcceptedSignalsJson());
+        Object input = payloadCodec.readTyped(execution.getInputJson(), definition.inputType());
+        Map<String, Boolean> choices = readBooleanMap(execution.getChoicesJson());
+        Set<String> acceptedSignals = readStringSet(execution.getAcceptedSignalsJson());
         Map<String, WorkflowNodeExecutionEntity> forward = new LinkedHashMap<>();
         Map<String, WorkflowNodeExecutionEntity> compensation = new LinkedHashMap<>();
         for (WorkflowNodeExecutionEntity row : rows) {
@@ -69,14 +70,14 @@ public final class WorkflowSnapshotCodec {
             throw new IllegalStateException("Snapshot nodes do not match the pinned definition");
         }
         Map<String, NodeExecution> nodes = new LinkedHashMap<>();
-        restoreNode(definition.root(), forward, nodes, codec);
+        restoreNode(definition.root(), forward, nodes);
         Map<String, NodeExecution> compensated = new LinkedHashMap<>();
         for (WorkflowNodeExecutionEntity row : compensation.values()) {
             String id = row.getNodeId();
-            if (!id.startsWith("comp:")) {
+            if (!id.startsWith(WorkflowDefinitionValidator.COMPENSATION_PREFIX)) {
                 throw new IllegalStateException("Invalid compensation snapshot node: " + id);
             }
-            String sourceId = id.substring("comp:".length());
+            String sourceId = id.substring(WorkflowDefinitionValidator.COMPENSATION_PREFIX.length());
             NodeExecution source = nodes.get(sourceId);
             WorkflowNode sourceDefinition = definition.nodes().get(sourceId);
             boolean invalidSource = !(sourceDefinition instanceof TaskNode<?, ?, ?, ?> task)
@@ -89,8 +90,8 @@ public final class WorkflowSnapshotCodec {
             TaskNode<?, ?, ?, ?> task = (TaskNode<?, ?, ?, ?>) sourceDefinition;
             CompensationDefinition<?, ?, ?> compDef = task.compensation().orElseThrow();
             Object resolvedInput = compDef.buildInput(source.input(), source.output());
-            verifyValue(row.getInputJson(), resolvedInput, codec);
-            WorkflowUnit output = codec.readTyped(row.getOutputJson(), WorkflowUnit.class);
+            verifyValue(row.getInputJson(), resolvedInput);
+            WorkflowUnit output = payloadCodec.readTyped(row.getOutputJson(), WorkflowUnit.class);
             compensated.put(id, toNode(row, resolvedInput, output));
         }
         Map<String, Object> outputs = new LinkedHashMap<>();
@@ -102,12 +103,11 @@ public final class WorkflowSnapshotCodec {
         Object result = execution.getStatus() == ExecutionStatus.COMPLETED
                 ? outputs.get(definition.outputNodeId())
                 : null;
-        verifyValue(execution.getResultJson(), result, codec);
+        verifyValue(execution.getResultJson(), result);
         return new WorkflowExecutionState(
                 execution.getId(),
                 execution.getDefinitionName(),
                 execution.getDefinitionVersion(),
-                execution.getDefinitionFingerprint(),
                 execution.getCallerScope(),
                 execution.getPayloadVersion(),
                 execution.getStatus(),
@@ -117,7 +117,6 @@ public final class WorkflowSnapshotCodec {
                 outputs,
                 choices,
                 acceptedSignals,
-                execution.isCancellationRequested(),
                 execution.getFailureReason(),
                 result
         );
@@ -126,8 +125,7 @@ public final class WorkflowSnapshotCodec {
     private void restoreNode(
             WorkflowNode node,
             Map<String, WorkflowNodeExecutionEntity> rows,
-            Map<String, NodeExecution> restored,
-            WorkflowPayloadCodec codec
+            Map<String, NodeExecution> restored
     ) {
         WorkflowNodeExecutionEntity row = rows.get(node.id());
         Object input = null;
@@ -135,42 +133,42 @@ public final class WorkflowSnapshotCodec {
         switch (node) {
             case SequenceNode<?> sequence -> {
                 for (WorkflowNode child : sequence.children()) {
-                    restoreNode(child, rows, restored, codec);
+                    restoreNode(child, rows, restored);
                 }
                 validateSettledChildren(sequence, row, restored);
             }
             case ParallelNode<?> parallel -> {
                 for (WorkflowNode branch : parallel.branches()) {
-                    restoreNode(branch, rows, restored, codec);
+                    restoreNode(branch, rows, restored);
                 }
                 validateSettledChildren(parallel, row, restored);
             }
             case MapNode<?, ?> map -> {
                 if (row.getStatus() == NodeExecutionStatus.SUCCEEDED) {
-                    output = codec.readTyped(row.getOutputJson(), map.outputType());
+                    output = payloadCodec.readTyped(row.getOutputJson(), map.outputType());
                 }
             }
             case TaskNode<?, ?, ?, ?> task -> {
                 if (row.getInputJson() != null) {
-                    input = codec.readTyped(row.getInputJson(), task.inputType());
+                    input = payloadCodec.readTyped(row.getInputJson(), task.inputType());
                 }
                 if (row.getStatus() == NodeExecutionStatus.SUCCEEDED) {
-                    output = codec.readTyped(row.getOutputJson(), task.outputType());
+                    output = payloadCodec.readTyped(row.getOutputJson(), task.outputType());
                 }
             }
             case WaitForSignalNode<?, ?> wait -> {
                 if (row.getStatus() == NodeExecutionStatus.SUCCEEDED) {
-                    output = codec.readTyped(row.getOutputJson(), wait.payloadType());
+                    output = payloadCodec.readTyped(row.getOutputJson(), wait.payloadType());
                 }
             }
             case DelayNode<?> delay -> {
                 if (row.getStatus() == NodeExecutionStatus.SUCCEEDED) {
-                    output = codec.readTyped(row.getOutputJson(), WorkflowUnit.class);
+                    output = payloadCodec.readTyped(row.getOutputJson(), WorkflowUnit.class);
                 }
             }
         }
-        verifyValue(row.getInputJson(), input, codec);
-        verifyValue(row.getOutputJson(), output, codec);
+        verifyValue(row.getInputJson(), input);
+        verifyValue(row.getOutputJson(), output);
         restored.put(node.id(), toNode(row, input, output));
     }
 
@@ -186,10 +184,7 @@ public final class WorkflowSnapshotCodec {
             NodeExecution execution = restored.get(child.id());
             NodeExecutionStatus childStatus = execution.status();
             boolean ok = childStatus == NodeExecutionStatus.SUCCEEDED
-                    || childStatus == NodeExecutionStatus.SKIPPED
-                    || (childStatus == NodeExecutionStatus.FAILED
-                    && child instanceof TaskNode<?, ?, ?, ?> task
-                    && task.failurePolicy() == TaskFailurePolicy.CONTINUE);
+                    || childStatus == NodeExecutionStatus.SKIPPED;
             if (!ok) {
                 throw new IllegalStateException("Completed workflow node has an incomplete child: " + child.id());
             }
@@ -204,8 +199,7 @@ public final class WorkflowSnapshotCodec {
                 row.getAttempts(),
                 row.getDeadlineAt(),
                 row.getRetryAt(),
-                generation,
-                row.getReconcileAttempts()
+                generation
         );
         return new NodeExecution(
                 row.getNodeId(),
@@ -214,28 +208,38 @@ public final class WorkflowSnapshotCodec {
                 attempt,
                 input,
                 output,
-                row.getErrorMessage(),
-                row.getAcceptedOutcomeJson()
+                row.getErrorMessage()
         );
     }
 
-    private void verifyValue(String json, Object value, WorkflowPayloadCodec codec) {
-        String restored = value == null ? null : codec.writeTyped(value);
-        JsonNode expected = codec.readTyped(json, JsonNode.class);
-        JsonNode actual = codec.readTyped(restored, JsonNode.class);
+    private void verifyValue(String json, Object value) {
+        String restored = value == null ? null : payloadCodec.writeTyped(value);
+        JsonNode expected = payloadCodec.readTyped(json, JsonNode.class);
+        JsonNode actual = payloadCodec.readTyped(restored, JsonNode.class);
         if (!Objects.equals(expected, actual)) {
             throw new IllegalStateException("Stored workflow value does not match its definition and upstream values");
         }
     }
 
-    private Map<String, String> readMap(String value) {
+    private Map<String, Boolean> readBooleanMap(String value) {
         if (value == null) {
             return Map.of();
         }
         try {
-            return JSON.readValue(value, STRING_MAP);
+            return JSON.readValue(value, BOOLEAN_MAP);
         } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Invalid workflow snapshot map", exception);
+            throw new IllegalStateException("Invalid workflow choices snapshot", exception);
+        }
+    }
+
+    private Set<String> readStringSet(String value) {
+        if (value == null) {
+            return Set.of();
+        }
+        try {
+            return JSON.readValue(value, STRING_SET);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Invalid workflow accepted signals snapshot", exception);
         }
     }
 }

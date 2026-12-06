@@ -1,6 +1,6 @@
 package com.grab.workflow.infrastructure.participant;
 
-import com.grab.framework.workflow.WorkflowTaskDispatchEvent;
+import com.grab.workflow.infrastructure.event.WorkflowTaskDispatchEvent;
 import org.springframework.context.event.EventListener;
 
 import java.util.List;

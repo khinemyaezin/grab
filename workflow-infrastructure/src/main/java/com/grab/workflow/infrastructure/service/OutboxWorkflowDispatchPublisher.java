@@ -2,10 +2,11 @@ package com.grab.workflow.infrastructure.service;
 
 import com.grab.framework.domain.Event;
 import com.grab.framework.event.DomainEventProducer;
-import com.grab.framework.workflow.WorkflowDispatch;
-import com.grab.framework.workflow.WorkflowDispatchPublisher;
-import com.grab.framework.workflow.WorkflowPayloadCodec;
-import com.grab.framework.workflow.WorkflowTaskDispatchEvent;
+import com.grab.workflow.infrastructure.event.WorkflowTaskDispatchEvent;
+import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
+import io.workflow.domain.engine.message.WorkflowDispatch;
+import io.workflow.domain.participant.contract.WorkflowTaskDispatchMessage;
+import io.workflow.domain.runtime.spi.dispatch.WorkflowDispatchPublisher;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,11 +15,11 @@ import java.util.Objects;
 public final class OutboxWorkflowDispatchPublisher implements WorkflowDispatchPublisher {
 
     private final DomainEventProducer domainEventProducer;
-    private final WorkflowPayloadCodec payloadCodec;
+    private final JacksonWorkflowPayloadCodec payloadCodec;
 
     public OutboxWorkflowDispatchPublisher(
             DomainEventProducer domainEventProducer,
-            WorkflowPayloadCodec payloadCodec
+            JacksonWorkflowPayloadCodec payloadCodec
     ) {
         this.domainEventProducer = Objects.requireNonNull(domainEventProducer, "domainEventProducer");
         this.payloadCodec = Objects.requireNonNull(payloadCodec, "payloadCodec");
@@ -41,7 +42,7 @@ public final class OutboxWorkflowDispatchPublisher implements WorkflowDispatchPu
 
     private Event toEvent(String executionId, WorkflowDispatch dispatch) {
         String payloadJson = payloadCodec.writeTyped(dispatch.input());
-        return new WorkflowTaskDispatchEvent(
+        WorkflowTaskDispatchMessage message = new WorkflowTaskDispatchMessage(
                 dispatch.callerScope(),
                 dispatch.definitionName(),
                 dispatch.definitionVersion(),
@@ -55,5 +56,6 @@ public final class OutboxWorkflowDispatchPublisher implements WorkflowDispatchPu
                 dispatch.phase(),
                 payloadJson
         );
+        return WorkflowTaskDispatchEvent.fromMessage(message);
     }
 }

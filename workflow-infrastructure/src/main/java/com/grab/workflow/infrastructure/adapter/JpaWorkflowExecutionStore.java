@@ -1,40 +1,41 @@
 package com.grab.workflow.infrastructure.adapter;
 
-import com.grab.framework.workflow.ExecutionStatus;
-import com.grab.framework.workflow.NodeExecution;
-import com.grab.framework.workflow.WorkflowConcurrencyException;
-import com.grab.framework.workflow.WorkflowDefinition;
-import com.grab.framework.workflow.WorkflowExecutionMetadata;
-import com.grab.framework.workflow.WorkflowExecutionState;
-import com.grab.framework.workflow.WorkflowExecutionStore;
-import com.grab.framework.workflow.WorkflowPayloadCodec;
-import com.grab.framework.workflow.WorkflowStoredExecution;
 import com.grab.workflow.infrastructure.entity.WorkflowExecutionEntity;
 import com.grab.workflow.infrastructure.entity.WorkflowNodeExecutionEntity;
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowExecutionJpaRepository;
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowNodeExecutionJpaRepository;
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowStartReceiptJpaRepository;
+import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
 import com.grab.workflow.infrastructure.serialization.WorkflowSnapshotCodec;
+import io.workflow.domain.core.exception.WorkflowConcurrencyException;
+import io.workflow.domain.definition.model.WorkflowDefinition;
+import io.workflow.domain.engine.state.NodeExecution;
+import io.workflow.domain.engine.state.WorkflowExecutionState;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionMetadata;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionMetadataReader;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionRepository;
+import io.workflow.domain.runtime.spi.persistence.WorkflowStoredExecution;
 import org.springframework.dao.OptimisticLockingFailureException;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
+public final class JpaWorkflowExecutionStore implements
+        WorkflowExecutionRepository,
+        WorkflowExecutionMetadataReader {
 
     private final WorkflowExecutionJpaRepository executionRepository;
     private final WorkflowNodeExecutionJpaRepository nodeRepository;
     private final WorkflowStartReceiptJpaRepository startReceiptRepository;
-    private final WorkflowPayloadCodec payloadCodec;
+    private final JacksonWorkflowPayloadCodec payloadCodec;
     private final WorkflowSnapshotCodec snapshotCodec;
 
     public JpaWorkflowExecutionStore(
             WorkflowExecutionJpaRepository executionRepository,
             WorkflowNodeExecutionJpaRepository nodeRepository,
             WorkflowStartReceiptJpaRepository startReceiptRepository,
-            WorkflowPayloadCodec payloadCodec
+            JacksonWorkflowPayloadCodec payloadCodec
     ) {
         this.executionRepository = Objects.requireNonNull(executionRepository, "executionRepository");
         this.nodeRepository = Objects.requireNonNull(nodeRepository, "nodeRepository");
@@ -93,23 +94,6 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
     }
 
     @Override
-    public boolean recordUnavailable(String executionId, String explanation, Instant now) {
-        WorkflowExecutionEntity entity = executionRepository.findById(executionId).orElseThrow();
-        if (entity.getStatus() == ExecutionStatus.NEEDS_ATTENTION && explanation.equals(entity.getFailureReason())) {
-            return false;
-        }
-        entity.setStatus(ExecutionStatus.NEEDS_ATTENTION);
-        entity.setFailureReason(explanation);
-        entity.setUpdatedAt(now);
-        try {
-            executionRepository.saveAndFlush(entity);
-            return true;
-        } catch (OptimisticLockingFailureException exception) {
-            throw new WorkflowConcurrencyException(executionId, exception);
-        }
-    }
-
-    @Override
     public Optional<WorkflowExecutionMetadata> findMetadata(String executionId) {
         Objects.requireNonNull(executionId, "executionId");
         return executionRepository.findMetadata(executionId);
@@ -120,7 +104,6 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
         entity.setId(state.executionId());
         entity.setDefinitionName(state.workflowName());
         entity.setDefinitionVersion(state.definitionVersion());
-        entity.setDefinitionFingerprint(state.definitionFingerprint());
         entity.setPayloadVersion(storedExecution.payloadVersion());
         entity.setCallerScope(storedExecution.callerScope());
         entity.setStatus(state.status());
@@ -131,7 +114,6 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
         entity.setAcceptedSignalsJson(writeJson(state.acceptedSignals()));
         entity.setErrorMessage(state.failureReason());
         entity.setFailureReason(state.failureReason());
-        entity.setCancellationRequested(state.cancellationRequested());
         if (entity.getCreatedAt() == null) {
             entity.setCreatedAt(storedExecution.createdAt());
         }
@@ -160,10 +142,8 @@ public final class JpaWorkflowExecutionStore implements WorkflowExecutionStore {
         entity.setAttemptId(node.attemptId());
         entity.setStatus(node.status());
         entity.setAttempts(node.attempts());
-        entity.setReconcileAttempts(node.reconcileAttempts());
         entity.setInputJson(writeJson(node.input()));
         entity.setOutputJson(writeJson(node.output()));
-        entity.setAcceptedOutcomeJson(node.acceptedFingerprint());
         entity.setNodeGeneration(node.generation());
         entity.setErrorMessage(node.error());
         entity.setDeadlineAt(node.deadline());

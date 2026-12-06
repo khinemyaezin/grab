@@ -1,32 +1,31 @@
 package com.grab.workflow.infrastructure.repository.jpa;
 
-import com.grab.framework.workflow.ExecutionStatus;
-import com.grab.framework.workflow.NodeExecution;
-import com.grab.framework.workflow.StepContext;
-import com.grab.framework.workflow.StepRef;
-import com.grab.framework.workflow.TimerPurpose;
-import com.grab.framework.workflow.WorkflowBuilder;
-import com.grab.framework.workflow.WorkflowConcurrencyException;
-import com.grab.framework.workflow.WorkflowDefinition;
-import com.grab.framework.workflow.WorkflowDispatch;
-import com.grab.framework.workflow.WorkflowExecutionState;
-import com.grab.framework.workflow.WorkflowFailureClassification;
-import com.grab.framework.workflow.WorkflowIdentity;
-import com.grab.framework.workflow.WorkflowPhase;
-import com.grab.framework.workflow.WorkflowSignal;
-import com.grab.framework.workflow.WorkflowSignalOutcome;
-import com.grab.framework.workflow.WorkflowStartReceipt;
-import com.grab.framework.workflow.WorkflowStepDescriptor;
-import com.grab.framework.workflow.WorkflowStoredExecution;
-import com.grab.framework.workflow.WorkflowTimer;
-import com.grab.framework.workflow.WorkflowTimerIntent;
-import com.grab.framework.workflow.WorkflowTransition;
-import com.grab.framework.workflow.WorkflowTransitionEngine;
 import com.grab.workflow.infrastructure.adapter.JpaWorkflowExecutionStore;
 import com.grab.workflow.infrastructure.adapter.JpaWorkflowStartReceiptStore;
 import com.grab.workflow.infrastructure.entity.WorkflowExecutionEntity;
-import com.grab.workflow.infrastructure.serialization.JacksonWorkflowFingerprint;
 import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
+import io.workflow.domain.core.exception.WorkflowConcurrencyException;
+import io.workflow.domain.core.identity.Workflow;
+import io.workflow.domain.core.status.TimerPurpose;
+import io.workflow.domain.core.status.WorkflowFailureClassification;
+import io.workflow.domain.core.status.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowSignalOutcome;
+import io.workflow.domain.definition.dsl.ParallelScope;
+import io.workflow.domain.definition.dsl.WorkflowBuilder;
+import io.workflow.domain.definition.model.StepContext;
+import io.workflow.domain.definition.model.StepRef;
+import io.workflow.domain.definition.model.WorkflowDefinition;
+import io.workflow.domain.definition.model.WorkflowStepDescriptor;
+import io.workflow.domain.engine.api.WorkflowTransitionEngine;
+import io.workflow.domain.engine.api.WorkflowTransitionEngineFactory;
+import io.workflow.domain.engine.message.WorkflowDispatch;
+import io.workflow.domain.engine.message.WorkflowSignal;
+import io.workflow.domain.engine.message.WorkflowTimer;
+import io.workflow.domain.engine.message.WorkflowTimerIntent;
+import io.workflow.domain.engine.state.NodeExecution;
+import io.workflow.domain.engine.state.WorkflowTransition;
+import io.workflow.domain.runtime.spi.persistence.WorkflowStoredExecution;
+import io.workflow.domain.runtime.spi.receipt.WorkflowStartReceipt;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -133,7 +132,7 @@ class JpaWorkflowExecutionStoreTest {
     void restoresRetryAndOptimisticLockWithoutReevaluatingCompletedCallbacks() {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
         AtomicInteger requests = new AtomicInteger();
-        WorkflowIdentity identity = new WorkflowIdentity("typed-workflow", 1, 1);
+        Workflow identity = new Workflow("typed-workflow", 1, 1);
         WorkflowBuilder<String> wf = WorkflowBuilder.create(identity, String.class);
         StepRef<Reservation> mapped = wf.map("prepare", Reservation.class, ctx -> new Reservation(ctx.input()));
         StepRef<Reservation> writtenRef = wf.step("write", WRITE).input(ctx -> {
@@ -144,7 +143,7 @@ class JpaWorkflowExecutionStoreTest {
                 Joined.class,
                 ctx -> new Joined(List.of(ctx.get(writtenRef)), ctx.input().length())
         );
-        WorkflowTransitionEngine engine = new WorkflowTransitionEngine(new JacksonWorkflowFingerprint());
+        WorkflowTransitionEngine engine = WorkflowTransitionEngineFactory.create();
 
         WorkflowTransition issued = engine.start(definition, "typed-execution", "scope", 1, "sku", now);
         WorkflowDispatch original = issued.dispatches().getFirst();
@@ -166,7 +165,7 @@ class JpaWorkflowExecutionStoreTest {
         );
         JpaWorkflowStartReceiptStore receipts = new JpaWorkflowStartReceiptStore(startReceiptRepository, entityManager);
         receipts.insert(new WorkflowStartReceipt(
-                "scope", "typed-key", "typed-workflow", 1, 2, "hash", "typed-execution", now
+                "scope", "typed-key", "typed-workflow", 1, "typed-execution", now
         ));
         entityManager.flush();
         entityManager.clear();
@@ -201,12 +200,12 @@ class JpaWorkflowExecutionStoreTest {
     }
 
     @Test
-    void persistsAndRestoresCompactCompensationPayloadAfterCancellation() {
+    void persistsAndRestoresCompactCompensationPayloadAfterFailure() {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
-        WorkflowTransitionEngine engine = new WorkflowTransitionEngine(new JacksonWorkflowFingerprint());
-        WorkflowIdentity identity = new WorkflowIdentity("nested", 1, 1);
+        WorkflowTransitionEngine engine = WorkflowTransitionEngineFactory.create();
+        Workflow identity = new Workflow("nested", 1, 1);
         WorkflowBuilder<String> wf = WorkflowBuilder.create(identity, String.class);
-        WorkflowBuilder.Wave<String> wave = wf.parallel("wave-1");
+        ParallelScope<String> wave = wf.parallel("wave-1");
         StepRef<Reservation> first = wave.step("first", RESERVE).input(StepContext::input);
         StepRef<Reservation> second = wave.step("second", PRICE).input(StepContext::input);
         StepRef<String> published = wf.step("next", PUBLISH).input(ctx -> List.of(ctx.get(first), ctx.get(second)));
@@ -223,24 +222,18 @@ class JpaWorkflowExecutionStoreTest {
         WorkflowSignal failure = new WorkflowSignal(
                 "failure", "nested-execution", "next", nextDispatch.logicalOperationId(),
                 nextDispatch.attemptId(), 1, WorkflowPhase.FORWARD, WorkflowSignalOutcome.FAILED,
-                null, WorkflowFailureClassification.RETRYABLE, null, "temporary", 1, now
+                null, WorkflowFailureClassification.NON_RETRYABLE, "ERR", "fatal", 1, now
         );
-        WorkflowTransition waiting = engine.accept(definition, two.state(), failure, now);
+        WorkflowTransition compensating = engine.accept(definition, two.state(), failure, now);
 
         JpaWorkflowExecutionStore store = new JpaWorkflowExecutionStore(
                 executionRepository, nodeRepository, startReceiptRepository, new JacksonWorkflowPayloadCodec()
         );
-        store.create(new WorkflowStoredExecution("scope", 1, "nested-key", waiting.state(), now, now, 0));
+        store.create(new WorkflowStoredExecution("scope", 1, "nested-key", compensating.state(), now, now, 0));
         JpaWorkflowStartReceiptStore receipts = new JpaWorkflowStartReceiptStore(startReceiptRepository, entityManager);
         receipts.insert(new WorkflowStartReceipt(
-                "scope", "nested-key", "nested", 1, 2, "hash", "nested-execution", now
+                "scope", "nested-key", "nested", 1, "nested-execution", now
         ));
-        entityManager.flush();
-        entityManager.clear();
-
-        WorkflowStoredExecution restored = store.find("nested-execution", definition).orElseThrow();
-        WorkflowTransition cancelling = engine.cancel(definition, restored.state(), now);
-        store.save(new WorkflowStoredExecution("scope", 1, "nested-key", cancelling.state(), now, now, restored.version()));
         entityManager.flush();
         entityManager.clear();
 

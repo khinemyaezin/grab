@@ -2,26 +2,27 @@ package com.grab.workflow.infrastructure.serialization;
 
 import com.grab.framework.id.Id;
 import com.grab.framework.id.impl.CommonId;
-import com.grab.framework.workflow.ExecutionStatus;
-import com.grab.framework.workflow.NodeExecution;
-import com.grab.framework.workflow.NodeExecutionStatus;
-import com.grab.framework.workflow.StepRef;
-import com.grab.framework.workflow.WorkflowBuilder;
-import com.grab.framework.workflow.WorkflowDefinition;
-import com.grab.framework.workflow.WorkflowDispatch;
-import com.grab.framework.workflow.WorkflowExecutionState;
-import com.grab.framework.workflow.WorkflowFailureClassification;
-import com.grab.framework.workflow.WorkflowIdentity;
-import com.grab.framework.workflow.WorkflowPayloadCodec;
-import com.grab.framework.workflow.WorkflowPhase;
-import com.grab.framework.workflow.WorkflowSignal;
-import com.grab.framework.workflow.WorkflowSignalOutcome;
-import com.grab.framework.workflow.WorkflowStepDescriptor;
-import com.grab.framework.workflow.WorkflowTransition;
-import com.grab.framework.workflow.WorkflowTransitionEngine;
-import com.grab.framework.workflow.WorkflowUnit;
 import com.grab.workflow.infrastructure.entity.WorkflowExecutionEntity;
 import com.grab.workflow.infrastructure.entity.WorkflowNodeExecutionEntity;
+import io.workflow.domain.core.identity.Workflow;
+import io.workflow.domain.core.identity.WorkflowUnit;
+import io.workflow.domain.core.status.ExecutionStatus;
+import io.workflow.domain.core.status.NodeExecutionStatus;
+import io.workflow.domain.core.status.WorkflowFailureClassification;
+import io.workflow.domain.core.status.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowSignalOutcome;
+import io.workflow.domain.definition.dsl.ParallelScope;
+import io.workflow.domain.definition.dsl.WorkflowBuilder;
+import io.workflow.domain.definition.model.StepRef;
+import io.workflow.domain.definition.model.WorkflowDefinition;
+import io.workflow.domain.definition.model.WorkflowStepDescriptor;
+import io.workflow.domain.engine.api.WorkflowTransitionEngine;
+import io.workflow.domain.engine.api.WorkflowTransitionEngineFactory;
+import io.workflow.domain.engine.message.WorkflowDispatch;
+import io.workflow.domain.engine.message.WorkflowSignal;
+import io.workflow.domain.engine.state.NodeExecution;
+import io.workflow.domain.engine.state.WorkflowExecutionState;
+import io.workflow.domain.engine.state.WorkflowTransition;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -34,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class WorkflowSnapshotCodecTest {
 
     private static final Instant NOW = Instant.parse("2026-12-06T00:00:00Z");
-    private static final WorkflowIdentity IDENTITY = new WorkflowIdentity("snapshot-builder", 1, 1);
+    private static final Workflow IDENTITY = new Workflow("snapshot-builder", 1, 1);
 
     private static final WorkflowStepDescriptor<Id, CreatedItem, DeleteItemUndo> CREATE =
             WorkflowStepDescriptor.compensable(
@@ -59,12 +60,12 @@ class WorkflowSnapshotCodecTest {
     private static final WorkflowStepDescriptor<Id, WorkflowUnit, Void> NOTIFY =
             WorkflowStepDescriptor.assertion("item.notify", Id.class, WorkflowUnit.class);
 
-    private final WorkflowPayloadCodec payloadCodec = new JacksonWorkflowPayloadCodec();
+    private final JacksonWorkflowPayloadCodec payloadCodec = new JacksonWorkflowPayloadCodec();
     private final WorkflowSnapshotCodec snapshotCodec = new WorkflowSnapshotCodec(payloadCodec);
-    private final WorkflowTransitionEngine engine = new WorkflowTransitionEngine(new JacksonWorkflowFingerprint());
+    private final WorkflowTransitionEngine engine = WorkflowTransitionEngineFactory.create();
 
     @Test
-    void restoresInFlightCompletedAndOptionalFailureSnapshotsWithCleanNodeIds() {
+    void restoresInFlightAndCompletedSnapshotsWithCleanNodeIds() {
         WorkflowBuilder<FlowInput> wf = WorkflowBuilder.create(IDENTITY, FlowInput.class);
         StepRef<CreatedItem> created = wf.step("create", CREATE)
                 .input(ctx -> ctx.input().merchantId());
@@ -72,11 +73,10 @@ class WorkflowSnapshotCodecTest {
                 .when(ctx -> ctx.input().attach())
                 .undoneBy(created)
                 .input(ctx -> ctx.get(created).itemId());
-        WorkflowBuilder.Wave<FlowInput> post = wf.parallel("post-create");
+        ParallelScope<FlowInput> post = wf.parallel("post-create");
         StepRef<Id> priceRef = post.step("price", PRICE)
                 .input(ctx -> ctx.get(created).itemId());
         post.step("notify", NOTIFY)
-                .optional()
                 .input(ctx -> ctx.get(created).itemId());
         WorkflowDefinition<FlowInput, FlowResult> definition = wf.returns(
                 FlowResult.class,
@@ -126,7 +126,7 @@ class WorkflowSnapshotCodecTest {
         WorkflowTransition completed = engine.accept(
                 definition,
                 afterPrice.state(),
-                failure("m3", notifyDispatch),
+                success("m3", notifyDispatch, WorkflowUnit.INSTANCE),
                 NOW.plusSeconds(3)
         );
 
@@ -135,7 +135,7 @@ class WorkflowSnapshotCodecTest {
         WorkflowExecutionState restoredDone = snapshotCodec.restore(doneEntity, doneRows, definition);
 
         assertEquals(ExecutionStatus.COMPLETED, restoredDone.status());
-        assertEquals(NodeExecutionStatus.FAILED, restoredDone.node("notify").status());
+        assertEquals(NodeExecutionStatus.SUCCEEDED, restoredDone.node("notify").status());
         assertEquals(new FlowResult(itemId, priceId), restoredDone.result());
     }
 
@@ -144,7 +144,6 @@ class WorkflowSnapshotCodecTest {
         entity.setId(state.executionId());
         entity.setDefinitionName(state.workflowName());
         entity.setDefinitionVersion(state.definitionVersion());
-        entity.setDefinitionFingerprint(state.definitionFingerprint());
         entity.setPayloadVersion(state.payloadVersion());
         entity.setCallerScope(state.callerScope());
         entity.setStatus(state.status());
@@ -153,7 +152,6 @@ class WorkflowSnapshotCodecTest {
         entity.setOutputsJson(writeJson(state.outputs()));
         entity.setChoicesJson(writeJson(state.choices()));
         entity.setAcceptedSignalsJson(writeJson(state.acceptedSignals()));
-        entity.setCancellationRequested(state.cancellationRequested());
         entity.setFailureReason(state.failureReason());
         entity.setCreatedAt(NOW);
         entity.setUpdatedAt(NOW);
@@ -181,10 +179,8 @@ class WorkflowSnapshotCodecTest {
         entity.setAttemptId(node.attemptId());
         entity.setStatus(node.status());
         entity.setAttempts(node.attempts());
-        entity.setReconcileAttempts(node.reconcileAttempts());
         entity.setInputJson(writeJson(node.input()));
         entity.setOutputJson(writeJson(node.output()));
-        entity.setAcceptedOutcomeJson(node.acceptedFingerprint());
         entity.setNodeGeneration(node.generation());
         entity.setErrorMessage(node.error());
         entity.setDeadlineAt(node.deadline());
@@ -214,25 +210,6 @@ class WorkflowSnapshotCodecTest {
                 WorkflowFailureClassification.UNCLASSIFIED,
                 null,
                 null,
-                dispatch.payloadVersion(),
-                NOW
-        );
-    }
-
-    private static WorkflowSignal failure(String messageId, WorkflowDispatch dispatch) {
-        return new WorkflowSignal(
-                messageId,
-                dispatch.logicalOperationId().split(":")[0],
-                dispatch.nodeId(),
-                dispatch.logicalOperationId(),
-                dispatch.attemptId(),
-                dispatch.attempt(),
-                dispatch.phase(),
-                WorkflowSignalOutcome.FAILED,
-                null,
-                WorkflowFailureClassification.NON_RETRYABLE,
-                "notify.failed",
-                "notify down",
                 dispatch.payloadVersion(),
                 NOW
         );

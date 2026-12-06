@@ -1,6 +1,6 @@
 package com.grab.workflow.infrastructure.entity;
 
-import com.grab.framework.workflow.ExecutionStatus;
+import io.workflow.domain.core.status.ExecutionStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -28,9 +28,6 @@ public class WorkflowExecutionEntity {
 
     @Column(name = "definition_version", nullable = false)
     private int definitionVersion;
-
-    @Column(name = "definition_fingerprint", nullable = false, length = 128)
-    private String definitionFingerprint;
 
     @Column(name = "payload_version", nullable = false)
     private int payloadVersion;
@@ -62,9 +59,6 @@ public class WorkflowExecutionEntity {
 
     @Column(name = "failure_reason", columnDefinition = "TEXT")
     private String failureReason;
-
-    @Column(name = "cancellation_requested", nullable = false)
-    private boolean cancellationRequested;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;

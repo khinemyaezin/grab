@@ -1,9 +1,9 @@
 package com.grab.workflow.infrastructure.participant;
 
-import com.grab.framework.workflow.WorkflowFailureClassification;
-import com.grab.framework.workflow.WorkflowPhase;
-import com.grab.framework.workflow.WorkflowSignalOutcome;
-import com.grab.framework.workflow.participant.WorkflowStepReceipt;
+import io.workflow.domain.core.status.WorkflowFailureClassification;
+import io.workflow.domain.core.status.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowSignalOutcome;
+import io.workflow.domain.participant.receipt.WorkflowStepReceipt;
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -27,9 +27,6 @@ public abstract class JpaWorkflowStepReceiptEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "phase", nullable = false, length = 32)
     private WorkflowPhase phase;
-
-    @Column(name = "request_fingerprint", nullable = false, length = 128)
-    private String requestFingerprint;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "outcome", nullable = false, length = 32)
@@ -58,7 +55,6 @@ public abstract class JpaWorkflowStepReceiptEntity {
         this.logicalOperationId = receipt.logicalOperationId();
         this.operation = receipt.operation();
         this.phase = receipt.phase();
-        this.requestFingerprint = receipt.requestFingerprint();
         this.outcome = receipt.outcome();
         this.payloadJson = receipt.payloadJson();
         this.failureClassification = receipt.failureClassification();
@@ -72,7 +68,6 @@ public abstract class JpaWorkflowStepReceiptEntity {
                 logicalOperationId,
                 operation,
                 phase,
-                requestFingerprint,
                 outcome,
                 payloadJson,
                 failureClassification,

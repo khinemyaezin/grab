@@ -1,6 +1,6 @@
 package com.grab.workflow.infrastructure.entity;
 
-import com.grab.framework.workflow.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowPhase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

@@ -2,7 +2,7 @@ package com.grab.workflow.infrastructure.repository.jpa;
 
 import com.grab.workflow.infrastructure.entity.WorkflowTimerStatus;
 import com.grab.workflow.infrastructure.entity.WorkflowTimerEntity;
-import com.grab.framework.workflow.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowPhase;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;

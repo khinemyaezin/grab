@@ -1,7 +1,7 @@
 package com.grab.workflow.infrastructure.entity;
 
-import com.grab.framework.workflow.NodeExecutionStatus;
-import com.grab.framework.workflow.WorkflowPhase;
+import io.workflow.domain.core.status.NodeExecutionStatus;
+import io.workflow.domain.core.status.WorkflowPhase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -47,17 +47,11 @@ public class WorkflowNodeExecutionEntity {
     @Column(name = "attempts", nullable = false)
     private int attempts;
 
-    @Column(name = "reconcile_attempts", nullable = false)
-    private int reconcileAttempts;
-
     @Column(name = "output_json", columnDefinition = "TEXT")
     private String outputJson;
 
     @Column(name = "input_json", columnDefinition = "TEXT")
     private String inputJson;
-
-    @Column(name = "accepted_outcome_json", columnDefinition = "TEXT")
-    private String acceptedOutcomeJson;
 
     @Column(name = "node_generation", nullable = false)
     private long nodeGeneration;
@@ -142,14 +136,6 @@ public class WorkflowNodeExecutionEntity {
         this.attempts = attempts;
     }
 
-    public int getReconcileAttempts() {
-        return reconcileAttempts;
-    }
-
-    public void setReconcileAttempts(int reconcileAttempts) {
-        this.reconcileAttempts = reconcileAttempts;
-    }
-
     public String getOutputJson() {
         return outputJson;
     }
@@ -164,14 +150,6 @@ public class WorkflowNodeExecutionEntity {
 
     public void setInputJson(String inputJson) {
         this.inputJson = inputJson;
-    }
-
-    public String getAcceptedOutcomeJson() {
-        return acceptedOutcomeJson;
-    }
-
-    public void setAcceptedOutcomeJson(String acceptedOutcomeJson) {
-        this.acceptedOutcomeJson = acceptedOutcomeJson;
     }
 
     public long getNodeGeneration() {

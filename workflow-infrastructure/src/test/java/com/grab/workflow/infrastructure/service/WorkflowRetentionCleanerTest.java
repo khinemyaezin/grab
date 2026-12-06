@@ -1,13 +1,12 @@
 package com.grab.workflow.infrastructure.service;
 
-import com.grab.framework.workflow.ExecutionStatus;
 import com.grab.workflow.infrastructure.entity.WorkflowExecutionEntity;
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowExecutionJpaRepository;
-import com.grab.workflow.infrastructure.repository.jpa.WorkflowHistoryJpaRepository;
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowNodeExecutionJpaRepository;
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowSignalReceiptJpaRepository;
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowStartReceiptJpaRepository;
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowTimerJpaRepository;
+import io.workflow.domain.core.status.ExecutionStatus;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.data.domain.PageRequest;
@@ -38,7 +37,6 @@ class WorkflowRetentionCleanerTest {
 
         WorkflowExecutionJpaRepository execRepo = mock(WorkflowExecutionJpaRepository.class);
         WorkflowNodeExecutionJpaRepository nodeRepo = mock(WorkflowNodeExecutionJpaRepository.class);
-        WorkflowHistoryJpaRepository historyRepo = mock(WorkflowHistoryJpaRepository.class);
         WorkflowTimerJpaRepository timerRepo = mock(WorkflowTimerJpaRepository.class);
         WorkflowSignalReceiptJpaRepository signalRepo = mock(WorkflowSignalReceiptJpaRepository.class);
         WorkflowStartReceiptJpaRepository startRepo = mock(WorkflowStartReceiptJpaRepository.class);
@@ -59,7 +57,6 @@ class WorkflowRetentionCleanerTest {
         WorkflowRetentionCleaner cleaner = new WorkflowRetentionCleaner(
                 execRepo,
                 nodeRepo,
-                historyRepo,
                 timerRepo,
                 signalRepo,
                 startRepo,
@@ -73,9 +70,8 @@ class WorkflowRetentionCleanerTest {
         assertEquals(1, purged);
 
         List<String> expectedIds = List.of("exec-old-1");
-        InOrder order = inOrder(timerRepo, historyRepo, signalRepo, startRepo, nodeRepo, execRepo);
+        InOrder order = inOrder(timerRepo, signalRepo, startRepo, nodeRepo, execRepo);
         order.verify(timerRepo).deleteByExecutionIdIn(expectedIds);
-        order.verify(historyRepo).deleteByExecutionIdIn(expectedIds);
         order.verify(signalRepo).deleteByExecutionIdIn(expectedIds);
         order.verify(startRepo).deleteByExecutionIdIn(expectedIds);
         order.verify(nodeRepo).deleteByExecutionIdIn(expectedIds);

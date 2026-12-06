@@ -1,7 +1,8 @@
 package com.grab.workflow.infrastructure.participant;
 
-import com.grab.framework.workflow.participant.WorkflowStepReceipt;
-import com.grab.framework.workflow.participant.WorkflowStepReceiptStore;
+import io.workflow.domain.participant.receipt.WorkflowStepReceipt;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptRepository;
 import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
@@ -15,7 +16,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 public final class JpaWorkflowStepReceiptStore<E extends JpaWorkflowStepReceiptEntity>
-        implements WorkflowStepReceiptStore {
+        implements WorkflowStepReceiptRepository, WorkflowStepReceiptCleaner {
 
     private final EntityManager entityManager;
     private final Class<E> entityClass;

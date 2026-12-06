@@ -1,13 +1,13 @@
 package com.grab.workflow.infrastructure.adapter;
 
-import com.grab.workflow.infrastructure.repository.jpa.WorkflowSignalReceiptJpaRepository;
-import com.grab.framework.workflow.WorkflowPhase;
-import com.grab.framework.workflow.WorkflowSignalOutcome;
-import com.grab.framework.workflow.WorkflowSignalReceipt;
-import com.grab.framework.workflow.WorkflowSignalReceiptStatus;
-import com.grab.framework.workflow.WorkflowSignalReceiptStore;
 import com.grab.workflow.infrastructure.entity.WorkflowSignalDisposition;
 import com.grab.workflow.infrastructure.entity.WorkflowSignalReceiptEntity;
+import com.grab.workflow.infrastructure.repository.jpa.WorkflowSignalReceiptJpaRepository;
+import io.workflow.domain.core.status.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowSignalOutcome;
+import io.workflow.domain.runtime.spi.receipt.WorkflowSignalReceipt;
+import io.workflow.domain.runtime.spi.receipt.WorkflowSignalReceiptStatus;
+import io.workflow.domain.runtime.spi.receipt.WorkflowSignalReceiptStore;
 import jakarta.persistence.EntityManager;
 
 import java.util.Objects;
@@ -16,7 +16,6 @@ import java.util.Optional;
 public final class JpaWorkflowSignalReceiptStore implements WorkflowSignalReceiptStore {
 
     private final WorkflowSignalReceiptJpaRepository repository;
-
     private final EntityManager entityManager;
 
     public JpaWorkflowSignalReceiptStore(WorkflowSignalReceiptJpaRepository repository, EntityManager entityManager) {
@@ -30,21 +29,6 @@ public final class JpaWorkflowSignalReceiptStore implements WorkflowSignalReceip
     }
 
     @Override
-    public Optional<WorkflowSignalReceipt> findByFingerprint(
-            String executionId,
-            String logicalOperationId,
-            String outcomeFingerprint,
-            int fingerprintVersion
-    ) {
-        return repository.findFirstByExecutionIdAndLogicalOperationIdAndOutcomeFingerprintAndFingerprintVersionOrderByTransportMessageIdAsc(
-                executionId,
-                logicalOperationId,
-                outcomeFingerprint,
-                fingerprintVersion
-        ).map(this::toReceipt);
-    }
-
-    @Override
     public void insert(WorkflowSignalReceipt receipt) {
         WorkflowSignalReceiptEntity entity = WorkflowSignalReceiptEntity.empty();
         entity.setTransportMessageId(receipt.messageId());
@@ -54,9 +38,6 @@ public final class JpaWorkflowSignalReceiptStore implements WorkflowSignalReceip
         entity.setAttemptId(receipt.attemptId());
         entity.setAttempt(receipt.attempt());
         entity.setPhase(receipt.phase());
-        entity.setPayloadFingerprint(receipt.payloadFingerprint());
-        entity.setOutcomeFingerprint(receipt.outcomeFingerprint());
-        entity.setFingerprintVersion(receipt.fingerprintVersion());
         entity.setPayloadVersion(receipt.payloadVersion());
         entity.setOutcome(receipt.outcome());
         entity.setDisposition(WorkflowSignalDisposition.valueOf(receipt.status().name()));
@@ -74,9 +55,6 @@ public final class JpaWorkflowSignalReceiptStore implements WorkflowSignalReceip
                 entity.getAttemptId(),
                 entity.getAttempt(),
                 entity.getPhase() == null ? WorkflowPhase.FORWARD : entity.getPhase(),
-                entity.getPayloadFingerprint(),
-                entity.getOutcomeFingerprint(),
-                entity.getFingerprintVersion(),
                 entity.getPayloadVersion(),
                 entity.getOutcome() == null ? WorkflowSignalOutcome.UNKNOWN : entity.getOutcome(),
                 WorkflowSignalReceiptStatus.valueOf(entity.getDisposition().name()),

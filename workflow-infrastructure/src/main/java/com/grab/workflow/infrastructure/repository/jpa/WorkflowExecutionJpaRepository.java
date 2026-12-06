@@ -1,14 +1,14 @@
 package com.grab.workflow.infrastructure.repository.jpa;
 
-import com.grab.framework.workflow.ExecutionStatus;
-import com.grab.framework.workflow.WorkflowExecutionMetadata;
+import com.grab.workflow.infrastructure.entity.WorkflowExecutionEntity;
+import io.workflow.domain.core.status.ExecutionStatus;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionMetadata;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import com.grab.workflow.infrastructure.entity.WorkflowExecutionEntity;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -22,10 +22,9 @@ public interface WorkflowExecutionJpaRepository extends JpaRepository<WorkflowEx
     Optional<WorkflowExecutionEntity> findForTransition(@Param("id") String executionId);
 
     @Query("""
-            select new com.grab.framework.workflow.WorkflowExecutionMetadata(
+            select new io.workflow.domain.runtime.spi.persistence.WorkflowExecutionMetadata(
                 execution.id, execution.definitionName, execution.definitionVersion, execution.payloadVersion,
-                execution.callerScope, execution.status, execution.cancellationRequested, execution.createdAt,
-                execution.updatedAt)
+                execution.callerScope, execution.status, execution.createdAt, execution.updatedAt)
             from WorkflowExecutionEntity execution
             where execution.id = :id
             """)
@@ -34,12 +33,6 @@ public interface WorkflowExecutionJpaRepository extends JpaRepository<WorkflowEx
     List<WorkflowExecutionEntity> findByStatusInAndUpdatedAtBeforeOrderByUpdatedAtAsc(
             Collection<ExecutionStatus> statuses,
             Instant updatedAt,
-            Pageable pageable
-    );
-
-    List<WorkflowExecutionEntity> findByCallerScopeAndStatusInOrderByUpdatedAtAscIdAsc(
-            String callerScope,
-            Collection<ExecutionStatus> statuses,
             Pageable pageable
     );
 

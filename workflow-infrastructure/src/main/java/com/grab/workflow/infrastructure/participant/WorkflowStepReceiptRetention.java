@@ -2,7 +2,7 @@ package com.grab.workflow.infrastructure.participant;
 
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.workflow.participant.WorkflowStepReceiptStore;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -17,7 +17,7 @@ public final class WorkflowStepReceiptRetention {
     private static final Logger log = Loggers.getLogger(WorkflowStepReceiptRetention.class);
 
     private final String moduleName;
-    private final WorkflowStepReceiptStore receiptStore;
+    private final WorkflowStepReceiptCleaner receiptCleaner;
     private final TransactionTemplate transaction;
     private final Duration retention;
     private final int batchSize;
@@ -25,24 +25,24 @@ public final class WorkflowStepReceiptRetention {
 
     public WorkflowStepReceiptRetention(
             String moduleName,
-            WorkflowStepReceiptStore receiptStore,
+            WorkflowStepReceiptCleaner receiptCleaner,
             PlatformTransactionManager transactionManager,
             Duration retention,
             int batchSize
     ) {
-        this(moduleName, receiptStore, transactionManager, retention, batchSize, Clock.systemUTC());
+        this(moduleName, receiptCleaner, transactionManager, retention, batchSize, Clock.systemUTC());
     }
 
     public WorkflowStepReceiptRetention(
             String moduleName,
-            WorkflowStepReceiptStore receiptStore,
+            WorkflowStepReceiptCleaner receiptCleaner,
             PlatformTransactionManager transactionManager,
             Duration retention,
             int batchSize,
             Clock clock
     ) {
         this.moduleName = Objects.requireNonNull(moduleName, "moduleName");
-        this.receiptStore = Objects.requireNonNull(receiptStore, "receiptStore");
+        this.receiptCleaner = Objects.requireNonNull(receiptCleaner, "receiptCleaner");
         Objects.requireNonNull(transactionManager, "transactionManager");
         this.transaction = new TransactionTemplate(transactionManager);
         this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -56,7 +56,7 @@ public final class WorkflowStepReceiptRetention {
 
     public int purgeExpired() {
         Instant cutoff = clock.instant().minus(retention);
-        Integer deleted = transaction.execute(status -> receiptStore.deleteRecordedBefore(cutoff, batchSize));
+        Integer deleted = transaction.execute(status -> receiptCleaner.deleteRecordedBefore(cutoff, batchSize));
         int count = deleted == null ? 0 : deleted;
         if (count > 0) {
             log.info("Purged {} expired workflow step receipts for module {}", count, moduleName);
