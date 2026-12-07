@@ -8,5 +8,8 @@ public record WorkflowRuntimeHttpResponse(
         int definitionVersion,
         String status,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String resultJson,
+        String errorMessage,
+        String failureReason
 ) {}

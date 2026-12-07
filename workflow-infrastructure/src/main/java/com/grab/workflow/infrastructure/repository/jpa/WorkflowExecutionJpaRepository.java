@@ -24,7 +24,8 @@ public interface WorkflowExecutionJpaRepository extends JpaRepository<WorkflowEx
     @Query("""
             select new io.workflow.domain.runtime.spi.persistence.WorkflowExecutionMetadata(
                 execution.id, execution.definitionName, execution.definitionVersion, execution.payloadVersion,
-                execution.callerScope, execution.status, execution.createdAt, execution.updatedAt)
+                execution.callerScope, execution.status, execution.createdAt, execution.updatedAt,
+                execution.resultJson, execution.errorMessage, execution.failureReason)
             from WorkflowExecutionEntity execution
             where execution.id = :id
             """)

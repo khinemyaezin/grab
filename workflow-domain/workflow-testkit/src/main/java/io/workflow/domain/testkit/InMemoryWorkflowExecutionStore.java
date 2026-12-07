@@ -77,7 +77,10 @@ public final class InMemoryWorkflowExecutionStore implements
                 stored.callerScope(),
                 state.status(),
                 stored.createdAt(),
-                stored.updatedAt()
+                stored.updatedAt(),
+                null,
+                state.failureReason(),
+                state.failureReason()
         ));
     }
 }
