@@ -2,19 +2,27 @@ package com.grab.workflow.infrastructure.service;
 
 import com.grab.framework.domain.Event;
 import com.grab.framework.event.DomainEventProducer;
-import com.grab.framework.workflow.WorkflowDispatch;
-import com.grab.framework.workflow.WorkflowTaskDispatchEvent;
-import com.grab.framework.workflow.WorkflowDispatchPublisher;
+import com.grab.workflow.infrastructure.event.WorkflowTaskDispatchEvent;
+import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
+import io.workflow.domain.engine.message.WorkflowDispatch;
+import io.workflow.domain.participant.contract.WorkflowTaskDispatchMessage;
+import io.workflow.domain.runtime.spi.dispatch.WorkflowDispatchPublisher;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 public final class OutboxWorkflowDispatchPublisher implements WorkflowDispatchPublisher {
 
     private final DomainEventProducer domainEventProducer;
+    private final JacksonWorkflowPayloadCodec payloadCodec;
 
-    public OutboxWorkflowDispatchPublisher(DomainEventProducer domainEventProducer) {
+    public OutboxWorkflowDispatchPublisher(
+            DomainEventProducer domainEventProducer,
+            JacksonWorkflowPayloadCodec payloadCodec
+    ) {
         this.domainEventProducer = Objects.requireNonNull(domainEventProducer, "domainEventProducer");
+        this.payloadCodec = Objects.requireNonNull(payloadCodec, "payloadCodec");
     }
 
     @Override
@@ -24,14 +32,17 @@ public final class OutboxWorkflowDispatchPublisher implements WorkflowDispatchPu
         if (dispatches.isEmpty()) {
             return;
         }
-        List<Event> events = dispatches.stream()
-                .map(dispatch -> toEvent(executionId, dispatch))
-                .toList();
+        List<Event> events = new ArrayList<>();
+        for (WorkflowDispatch dispatch : dispatches) {
+            Event event = toEvent(executionId, dispatch);
+            events.add(event);
+        }
         domainEventProducer.produce("workflow", executionId, events);
     }
 
     private Event toEvent(String executionId, WorkflowDispatch dispatch) {
-        return new WorkflowTaskDispatchEvent(
+        String payloadJson = payloadCodec.writeTyped(dispatch.input());
+        WorkflowTaskDispatchMessage message = new WorkflowTaskDispatchMessage(
                 dispatch.callerScope(),
                 dispatch.definitionName(),
                 dispatch.definitionVersion(),
@@ -43,7 +54,8 @@ public final class OutboxWorkflowDispatchPublisher implements WorkflowDispatchPu
                 dispatch.attemptId(),
                 dispatch.attempt(),
                 dispatch.phase(),
-                dispatch.input()
+                payloadJson
         );
+        return WorkflowTaskDispatchEvent.fromMessage(message);
     }
 }

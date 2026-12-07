@@ -1,14 +1,19 @@
 package com.grab.service.workflow.internal.service;
 
+import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.CommonId;
-import com.grab.framework.workflow.WorkflowDefinition;
-import com.grab.framework.workflow.WorkflowDefinitionRegistry;
-import com.grab.framework.workflow.WorkflowPayloadCodec;
-import com.grab.framework.workflow.WorkflowRuntime;
 import com.grab.service.workflow.internal.model.StartMessage;
 import com.grab.service.workflow.internal.model.StartResult;
 import com.grab.service.workflow.internal.port.inbound.StartWorkflowUseCase;
+import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
+import io.workflow.domain.definition.model.WorkflowDefinition;
+import io.workflow.domain.engine.state.WorkflowExecutionState;
+import io.workflow.domain.runtime.port.RuntimeStartResult;
+import io.workflow.domain.runtime.port.StartWorkflowCommand;
+import io.workflow.domain.runtime.port.WorkflowExecutionStarter;
+import io.workflow.domain.runtime.registry.WorkflowDefinitionCatalog;
+import io.workflow.domain.runtime.spi.persistence.WorkflowStoredExecution;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -20,23 +25,23 @@ import java.util.Objects;
 @Service
 public class StartWorkflowService implements StartWorkflowUseCase {
 
-    private final WorkflowRuntime runtime;
-    private final WorkflowDefinitionRegistry definitions;
-    private final WorkflowPayloadCodec payloadCodec;
+    private final WorkflowExecutionStarter starter;
+    private final WorkflowDefinitionCatalog definitionCatalog;
+    private final JacksonWorkflowPayloadCodec payloadCodec;
     private final IdGenerator idGenerator;
     private final Clock clock;
     private final boolean startsEnabled;
 
     public StartWorkflowService(
-            WorkflowRuntime runtime,
-            WorkflowDefinitionRegistry definitions,
-            WorkflowPayloadCodec payloadCodec,
+            WorkflowExecutionStarter starter,
+            WorkflowDefinitionCatalog definitionCatalog,
+            JacksonWorkflowPayloadCodec payloadCodec,
             IdGenerator idGenerator,
             @Qualifier("workflowClock") Clock clock,
             @Value("${workflow.starts-enabled:true}") boolean startsEnabled
     ) {
-        this.runtime = Objects.requireNonNull(runtime, "runtime");
-        this.definitions = Objects.requireNonNull(definitions, "definitions");
+        this.starter = Objects.requireNonNull(starter, "starter");
+        this.definitionCatalog = Objects.requireNonNull(definitionCatalog, "definitionCatalog");
         this.payloadCodec = Objects.requireNonNull(payloadCodec, "payloadCodec");
         this.idGenerator = Objects.requireNonNull(idGenerator, "idGenerator");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -48,27 +53,32 @@ public class StartWorkflowService implements StartWorkflowUseCase {
         if (!startsEnabled) {
             throw new IllegalStateException("Workflow starts are disabled");
         }
-        WorkflowDefinition<?, ?> definition = definitions.require(message.definitionName(), message.definitionVersion());
-        WorkflowPayloadCodec codec = payloadCodec.require(definition, message.payloadVersion());
-        Object input = codec.readTyped(message.inputJson(), definition.inputType());
-        String executionId = idGenerator.generateId().getValue();
+        String definitionName = message.definitionName();
+        int definitionVersion = message.definitionVersion();
+        WorkflowDefinition<?, ?> definition = definitionCatalog.require(definitionName, definitionVersion);
+        int payloadVersion = message.payloadVersion();
+        Object input = payloadCodec.readTyped(message.inputJson(), definition.inputType());
+        Id generatedId = idGenerator.generateId();
+        String executionId = generatedId.getValue();
         Instant now = clock.instant();
-        WorkflowRuntime.RuntimeStartResult result = runtime.start(
-                message.definitionName(),
-                message.definitionVersion(),
-                message.payloadVersion(),
+        StartWorkflowCommand command = new StartWorkflowCommand(
+                definitionName,
+                definitionVersion,
+                payloadVersion,
                 message.callerScope(),
                 message.idempotencyKey(),
                 input,
-                executionId,
-                now
+                executionId
         );
+        RuntimeStartResult result = starter.start(command, now);
+        WorkflowStoredExecution execution = result.execution();
+        WorkflowExecutionState state = execution.state();
         return new StartResult(
-                new CommonId(result.execution().state().executionId()),
-                result.execution().state().workflowName(),
-                result.execution().state().definitionVersion(),
-                result.execution().state().status().name(),
-                result.execution().createdAt()
+                new CommonId(state.executionId()),
+                state.workflowName(),
+                state.definitionVersion(),
+                state.status().name(),
+                execution.createdAt()
         );
     }
 }

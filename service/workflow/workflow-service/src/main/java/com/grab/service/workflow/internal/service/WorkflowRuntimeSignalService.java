@@ -1,24 +1,23 @@
 package com.grab.service.workflow.internal.service;
 
 import com.grab.framework.id.impl.CommonId;
-import com.grab.framework.workflow.ExecutionStatus;
-import com.grab.framework.workflow.WorkflowCodecUnavailableException;
-import com.grab.framework.workflow.WorkflowCorrelationException;
-import com.grab.framework.workflow.WorkflowDefinition;
-import com.grab.framework.workflow.WorkflowDefinitionRegistry;
-import com.grab.framework.workflow.WorkflowDefinitionUnavailableException;
-import com.grab.framework.workflow.WorkflowExecutionMetadata;
-import com.grab.framework.workflow.WorkflowExecutionStore;
-import com.grab.framework.workflow.WorkflowPayloadCodec;
-import com.grab.framework.workflow.WorkflowPhase;
-import com.grab.framework.workflow.WorkflowRuntime;
-import com.grab.framework.workflow.WorkflowSignal;
-import com.grab.framework.workflow.WorkflowSignalOutcome;
-import com.grab.framework.workflow.WorkflowUnit;
 import com.grab.service.workflow.internal.model.SignalMessage;
 import com.grab.service.workflow.internal.model.SignalOutcome;
 import com.grab.service.workflow.internal.model.SignalResult;
 import com.grab.service.workflow.internal.port.inbound.WorkflowRuntimeSignalUseCase;
+import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
+import io.workflow.domain.core.exception.WorkflowCorrelationException;
+import io.workflow.domain.core.identity.WorkflowUnit;
+import io.workflow.domain.core.status.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowSignalOutcome;
+import io.workflow.domain.definition.model.WorkflowDefinition;
+import io.workflow.domain.engine.message.WorkflowSignal;
+import io.workflow.domain.runtime.port.RuntimeSignalResult;
+import io.workflow.domain.runtime.port.WorkflowSignalIngress;
+import io.workflow.domain.runtime.registry.WorkflowDefinitionCatalog;
+import io.workflow.domain.runtime.security.ExactMatchScopeAuthorizer;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionMetadata;
+import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionMetadataReader;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
@@ -29,22 +28,22 @@ import java.util.Objects;
 @Service
 public final class WorkflowRuntimeSignalService implements WorkflowRuntimeSignalUseCase {
 
-    private final WorkflowRuntime runtime;
-    private final WorkflowDefinitionRegistry definitions;
-    private final WorkflowExecutionStore executionStore;
-    private final WorkflowPayloadCodec payloadCodec;
+    private final WorkflowSignalIngress signalIngress;
+    private final WorkflowDefinitionCatalog definitionCatalog;
+    private final WorkflowExecutionMetadataReader metadataReader;
+    private final JacksonWorkflowPayloadCodec payloadCodec;
     private final Clock clock;
 
     public WorkflowRuntimeSignalService(
-            WorkflowRuntime runtime,
-            WorkflowDefinitionRegistry definitions,
-            WorkflowExecutionStore executionStore,
-            WorkflowPayloadCodec payloadCodec,
+            WorkflowSignalIngress signalIngress,
+            WorkflowDefinitionCatalog definitionCatalog,
+            WorkflowExecutionMetadataReader metadataReader,
+            JacksonWorkflowPayloadCodec payloadCodec,
             @Qualifier("workflowClock") Clock clock
     ) {
-        this.runtime = Objects.requireNonNull(runtime, "runtime");
-        this.definitions = Objects.requireNonNull(definitions, "definitions");
-        this.executionStore = Objects.requireNonNull(executionStore, "executionStore");
+        this.signalIngress = Objects.requireNonNull(signalIngress, "signalIngress");
+        this.definitionCatalog = Objects.requireNonNull(definitionCatalog, "definitionCatalog");
+        this.metadataReader = Objects.requireNonNull(metadataReader, "metadataReader");
         this.payloadCodec = Objects.requireNonNull(payloadCodec, "payloadCodec");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -52,45 +51,50 @@ public final class WorkflowRuntimeSignalService implements WorkflowRuntimeSignal
     @Override
     public SignalResult accept(SignalMessage message) {
         String executionId = message.executionId().getValue();
-        WorkflowExecutionMetadata metadata = executionStore.findMetadata(executionId)
+        WorkflowExecutionMetadata metadata = metadataReader.findMetadata(executionId)
                 .orElseThrow(() -> new IllegalArgumentException("Workflow execution was not found: " + executionId));
-        if (!metadata.callerScope().equals(message.callerScope())) {
-            throw new SecurityException("Workflow caller scope does not match execution scope");
-        }
+        ExactMatchScopeAuthorizer.INSTANCE.authorize(metadata, message.callerScope());
         if (message.payloadVersion() != metadata.payloadVersion()) {
             throw new WorkflowCorrelationException("Signal payload version does not match the pinned execution version");
         }
+        WorkflowDefinition<?, ?> definition = definitionCatalog.require(
+                metadata.definitionName(),
+                metadata.definitionVersion()
+        );
+        Object payload = readPayload(message, definition);
         Instant processingTime = clock.instant();
-        Object payload;
-        try {
-            WorkflowDefinition<?, ?> definition = definitions.require(metadata.definitionName(), metadata.definitionVersion());
-            WorkflowPayloadCodec codec = payloadCodec.require(definition, message.payloadVersion());
-            payload = readPayload(message, definition, codec);
-        } catch (WorkflowDefinitionUnavailableException | WorkflowCodecUnavailableException exception) {
-            ExecutionStatus status = runtime.recordUnavailable(message.callerScope(), executionId,
-                    exception.getMessage(), processingTime);
-            return new SignalResult(message.executionId(), status.name(), false);
-        }
         WorkflowSignal signal = new WorkflowSignal(
-                message.messageId(), executionId, message.nodeId(), message.logicalOperationId(), message.attemptId(),
-                message.attempt(), message.phase(), WorkflowSignalOutcome.valueOf(message.outcome().name()), payload,
-                message.failureClassification(), message.errorCode(), message.errorMessage(), message.payloadVersion(),
+                message.messageId(),
+                executionId,
+                message.nodeId(),
+                message.logicalOperationId(),
+                message.attemptId(),
+                message.attempt(),
+                message.phase(),
+                WorkflowSignalOutcome.valueOf(message.outcome().name()),
+                payload,
+                message.failureClassification(),
+                message.errorCode(),
+                message.errorMessage(),
+                message.payloadVersion(),
                 message.occurredAt()
         );
-        WorkflowRuntime.RuntimeSignalResult result = runtime.accept(message.callerScope(), signal, processingTime);
+        RuntimeSignalResult result = signalIngress.accept(message.callerScope(), signal, processingTime);
         return new SignalResult(new CommonId(result.executionId()), result.status().name(), result.duplicate());
     }
 
-    private Object readPayload(SignalMessage message, WorkflowDefinition<?, ?> definition, WorkflowPayloadCodec codec) {
-        if (message.phase() == WorkflowPhase.COMPENSATION
-                && message.outcome() == SignalOutcome.SUCCEEDED) {
-            return codec.readTyped(message.payloadJson(), WorkflowUnit.class);
+    private Object readPayload(SignalMessage message, WorkflowDefinition<?, ?> definition) {
+        if (message.phase() == WorkflowPhase.COMPENSATION && message.outcome() == SignalOutcome.SUCCEEDED) {
+            if (message.payloadJson() == null || message.payloadJson().isBlank()) {
+                return WorkflowUnit.INSTANCE;
+            }
+            return payloadCodec.readTyped(message.payloadJson(), WorkflowUnit.class);
         }
         if (message.outcome() != SignalOutcome.SUCCEEDED) {
             if (message.payloadJson() == null || message.payloadJson().isBlank()) {
                 return null;
             }
-            return codec.readTyped(message.payloadJson(), Object.class);
+            return payloadCodec.readTyped(message.payloadJson(), Object.class);
         }
         if (!definition.nodes().containsKey(message.nodeId())) {
             throw new WorkflowCorrelationException("Signal node is not part of the pinned definition");
@@ -102,6 +106,6 @@ public final class WorkflowRuntimeSignalService implements WorkflowRuntimeSignal
         if (message.payloadJson() == null || message.payloadJson().isBlank()) {
             return null;
         }
-        return codec.readTyped(message.payloadJson(), payloadType);
+        return payloadCodec.readTyped(message.payloadJson(), payloadType);
     }
 }

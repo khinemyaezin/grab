@@ -1,8 +1,8 @@
 package com.grab.service.workflow.internal.model;
 
 import com.grab.framework.id.Id;
-import com.grab.framework.workflow.WorkflowFailureClassification;
-import com.grab.framework.workflow.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowFailureClassification;
+import io.workflow.domain.core.status.WorkflowPhase;
 
 import java.time.Instant;
 import java.util.Objects;

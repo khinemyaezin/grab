@@ -307,11 +307,16 @@ services:
         required: false
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
-      WORKFLOW_DB_URL: "${WORKFLOW_DB_URL:-jdbc:postgresql://order-management-db:5432/checkout}"
+      WORKFLOW_DB_URL: "${WORKFLOW_DB_URL:-jdbc:postgresql://workflow-db:5432/workflow}"
       WORKFLOW_DB_USERNAME: "${WORKFLOW_DB_USERNAME:-admin}"
       WORKFLOW_DB_PASSWORD: "${WORKFLOW_DB_PASSWORD:-123}"
       WORKFLOW_DB_DRIVER: org.postgresql.Driver
       SERVER_PORT: 8085
+      REDPANDA_ENABLED: "${WORKFLOW_REDPANDA_ENABLED:-true}"
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
+      REDPANDA_CONSUMER_ENABLED: "${WORKFLOW_REDPANDA_CONSUMER_ENABLED:-false}"
+      REDPANDA_CONSUMER_GROUP_ID: "${WORKFLOW_REDPANDA_CONSUMER_GROUP_ID:-grab.workflow.events.v1}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8085/actuator/health/readiness || exit 1"]
       interval: 10s
@@ -332,7 +337,7 @@ services:
       - "-c"
       - "shared_buffers=${POSTGRES_SHARED_BUFFERS:-256MB}"
     environment:
-      MODULE_DATABASES: "${MODULE_DATABASES:-merchandising checkout account channel authorization}"
+      MODULE_DATABASES: "${MODULE_DATABASES:-merchandising checkout account channel authorization workflow}"
       POSTGRES_USER: "${POSTGRES_USER:-admin}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-123}"
     volumes:
@@ -354,6 +359,7 @@ services:
           - checkout-db
           - account-db
           - channel-db
+          - workflow-db
     restart: unless-stopped
 
   seaweedfs:
@@ -446,6 +452,7 @@ services:
       - |
         rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}" -X brokers=redpanda:9092 -p 3 -r 1 || true
         rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.account.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.workflow.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
     environment:
       REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
     networks:

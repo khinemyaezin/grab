@@ -26,6 +26,22 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>io.workflow.domain</groupId>
+            <artifactId>workflow-core</artifactId>
+            <version>${workflow-domain.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.workflow.domain</groupId>
+            <artifactId>workflow-participant</artifactId>
+            <version>${workflow-domain.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.workflow.domain</groupId>
+            <artifactId>workflow-testkit</artifactId>
+            <version>${workflow-domain.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>
             <artifactId>framework</artifactId>
             <version>${framework.version}</version>

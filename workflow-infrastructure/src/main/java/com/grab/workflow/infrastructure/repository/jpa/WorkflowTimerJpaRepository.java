@@ -2,7 +2,7 @@ package com.grab.workflow.infrastructure.repository.jpa;
 
 import com.grab.workflow.infrastructure.entity.WorkflowTimerStatus;
 import com.grab.workflow.infrastructure.entity.WorkflowTimerEntity;
-import com.grab.framework.workflow.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowPhase;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import jakarta.persistence.LockModeType;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 public interface WorkflowTimerJpaRepository extends JpaRepository<WorkflowTimerEntity, Long> {
@@ -41,4 +42,6 @@ public interface WorkflowTimerJpaRepository extends JpaRepository<WorkflowTimerE
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select timer from WorkflowTimerEntity timer where timer.id = :id")
     java.util.Optional<WorkflowTimerEntity> findByIdForUpdate(@Param("id") Long id);
+
+    void deleteByExecutionIdIn(Collection<String> executionIds);
 }

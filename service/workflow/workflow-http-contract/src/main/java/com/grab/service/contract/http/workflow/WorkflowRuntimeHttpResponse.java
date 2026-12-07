@@ -7,7 +7,6 @@ public record WorkflowRuntimeHttpResponse(
         String definitionName,
         int definitionVersion,
         String status,
-        boolean cancellationRequested,
         Instant createdAt,
         Instant updatedAt
 ) {}

@@ -29,12 +29,6 @@ public class WorkflowStartReceiptEntity {
     @Column(name = "definition_version", nullable = false)
     private int definitionVersion;
 
-    @Column(name = "fingerprint_version", nullable = false)
-    private int fingerprintVersion;
-
-    @Column(name = "input_fingerprint", nullable = false, length = 128)
-    private String inputFingerprint;
-
     @Column(name = "execution_id", nullable = false, length = 64)
     private String executionId;
 
@@ -56,10 +50,6 @@ public class WorkflowStartReceiptEntity {
     public void setWorkflowName(String workflowName) { this.workflowName = workflowName; }
     public int getDefinitionVersion() { return definitionVersion; }
     public void setDefinitionVersion(int definitionVersion) { this.definitionVersion = definitionVersion; }
-    public int getFingerprintVersion() { return fingerprintVersion; }
-    public void setFingerprintVersion(int fingerprintVersion) { this.fingerprintVersion = fingerprintVersion; }
-    public String getInputFingerprint() { return inputFingerprint; }
-    public void setInputFingerprint(String inputFingerprint) { this.inputFingerprint = inputFingerprint; }
     public String getExecutionId() { return executionId; }
     public void setExecutionId(String executionId) { this.executionId = executionId; }
     public Instant getCreatedAt() { return createdAt; }

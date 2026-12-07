@@ -8,21 +8,21 @@
 
 ### What does this feature do?
 
-This feature provides a pure, framework-agnostic Java domain-specific language (DSL) and a deterministic transition engine for authoring and evaluating distributed e-commerce sagas. It enables developers to define complex, type-safe execution graphs—including sequential steps, conditional paths (`choice`), parallel branches with joins, timers (`delay`), correlated external signals (`waitForSignal`), and compensating actions (`compensate`). The engine executes as a pure state machine driven by an explicit clock, with automated reverse topological compensation planning upon task failures.
+This feature provides a zero-dependency, framework-agnostic Java 21 domain-specific language (DSL) and deterministic transition engine (`workflow-domain/workflow-core`) for authoring and evaluating distributed e-commerce sagas. It enables developers to define type-safe execution graphs—including sequential steps (`SequenceNode`), conditional paths (`ConditionalNode`), parallel branches with joins (`ParallelNode`), collection mapping (`MapNode`), timers (`DelayNode`), correlated external signals (`WaitForSignalNode`), and compensating actions (`TaskNode` with compensation descriptors). The engine executes as a pure state machine driven by an explicit `Clock` / `Instant`, with reverse-dependency compensation planning upon task failures.
 
 ### Why is it needed?
 
-Multi-step e-commerce workflows (e.g., product creation across catalog, inventory, and pricing) require coordinating operations across isolated service-group schemas without distributed two-phase commit (2PC) locks. Previous sequential-only implementations could not support parallel operations, lacked compile-time graph validation, and suffered from unpredictable, unmanaged rollbacks during partial failures. This feature guarantees that all workflows are statically verified before registration, transition deterministically without side-effects in the engine, and execute compensations in strict reverse dependency order.
+Multi-step e-commerce workflows (e.g., product creation across catalog, inventory, and pricing) require coordinating operations across isolated service schemas without distributed two-phase commit (2PC) locks. Previous sequential-only implementations could not support parallel operations, lacked compile-time graph validation, and suffered from unpredictable, unmanaged rollbacks during partial failures. This feature guarantees that all workflows are statically validated before registration, transition deterministically without side-effects in the engine, and execute compensations in strict reverse dependency order.
 
 ### What's in scope / out of scope?
 
 | In Scope | Out of Scope |
 |:---------|:-------------|
-| Pure Java DSL in `framework` (`task`, `sequence`, `choice`, `parallel`, `delay`, `waitForSignal`, `compensate`) | Runtime visual workflow modelers or BPMN XML authoring |
-| Statically compiled graph validation (reachability, join validity, all-path output matching, cycle detection) | Dynamic runtime graph modification or arbitrary looping |
-| Pure, deterministic state machine (`WorkflowTransitionEngine`) evaluated against an explicit clock | System clock reads (`Instant.now()`) inside the transition engine |
-| Dependency-aware compensation planner (`CompensationPlanner`) computing reverse topological DAGs | Direct database access or outbox I/O inside the `framework` module |
-| Canonical SHA-256 fingerprint hashing for start payloads and signal messages | Network transport protocols or HTTP serialization formats |
+| Pure Java 21 DSL in `workflow-domain/workflow-core` (`WorkflowBuilder`, `sequence`, `parallel`, `choice`, `delay`, `waitForSignal`, `map`, `task`) | Runtime visual workflow modelers or BPMN XML authoring |
+| Statically compiled graph validation (`WorkflowDefinitionValidator`: reachability, duplicate node IDs, join validity, cycle detection) | Dynamic runtime graph modification or arbitrary looping |
+| Pure, deterministic state machine (`DefaultWorkflowTransitionEngine`) evaluated against an explicit `Instant` | System clock reads (`Instant.now()`) inside the transition engine |
+| Dependency-aware compensation planning (`io.workflow.domain.engine.compensation`) computing reverse topological rollbacks | Direct database access, Spring, JPA, or outbox I/O inside `workflow-domain` |
+| Participant handler contracts & step receipt SPIs in `workflow-domain/workflow-participant` | Network transport protocols or HTTP/JSON serialization formats |
 
 ---
 
@@ -32,12 +32,12 @@ Multi-step e-commerce workflows (e.g., product creation across catalog, inventor
 
 | # | Criteria | How to Verify |
 |:--|:---------|:--------------|
-| AC-1 | The workflow DSL **MUST** validate graphs during registration, rejecting duplicate node IDs, unreachable nodes, unhandled choice outputs, and compensation cycles. | Unit tests in `WorkflowDefinitionTest` asserting compilation exceptions on invalid graphs. |
-| AC-2 | The transition engine **MUST** be pure and deterministic, producing identical transitions and dispatch intents given identical state, input, and clock timestamps. | Unit tests in `WorkflowTransitionEngineTest` verifying state transitions across repeated evaluations. |
-| AC-3 | Parallel branches **MUST** execute with isolated state snapshots, and parallel joins **MUST** combine branch outputs in declared sequence order only after all selected branches succeed. | Unit tests in `WorkflowTransitionEngineTest` verifying branch output combination and join progression. |
-| AC-4 | When a task fails and retries are exhausted, the engine **MUST** compute a compensation DAG in reverse topological order, compensating only completed predecessor tasks. | Unit tests in `WorkflowTransitionEngineTest` verifying reverse dependency compensation ordering. |
-| AC-5 | Cooperative cancellation **MUST** prevent new forward tasks from starting while allowing in-flight operations to either settle or trigger backward compensation. | Unit tests in `WorkflowTransitionEngineTest` verifying cancellation requested transitions. |
-| AC-6 | The `framework` package **MUST NOT** import Spring, Jakarta Persistence, Jackson, or platform BFF classes. | ArchUnit tests in `WorkflowArchitectureTest` asserting zero framework/persistence dependencies. |
+| AC-1 | The workflow DSL **MUST** validate graphs during registration (`WorkflowDefinitionValidator`), rejecting duplicate node IDs, unreachable nodes, unhandled choice outputs, and invalid/cyclic structures. | Unit tests in `workflow-domain/workflow-core` and `workflow-testkit` asserting `WorkflowDefinitionException` on invalid graphs. |
+| AC-2 | The transition engine **MUST** be pure and deterministic, producing identical transitions and dispatch intents given identical state, input, and `Instant` timestamps. | Deterministic tests via `WorkflowTestHarness` in `workflow-domain/workflow-testkit`. |
+| AC-3 | Parallel branches **MUST** execute with isolated branch snapshots, and parallel joins **MUST** combine branch outputs only after all selected branches succeed. | `WorkflowRuntimeContractTest` and `workflow-core` engine tests verifying branch output combination and join progression. |
+| AC-4 | When a task fails and retries are exhausted, the engine **MUST** transition to `COMPENSATING` and dispatch compensation operations in reverse topological order for completed predecessor tasks. | Engine and harness tests verifying reverse dependency compensation ordering. |
+| AC-5 | Cooperative cancellation **MUST** prevent new forward tasks from starting while allowing in-flight operations to settle or trigger backward compensation. | Engine tests verifying cancellation transitions and terminal settlement. |
+| AC-6 | Production modules in `workflow-domain` (`io.workflow.domain.*`) **MUST** depend exclusively on `java..` and `io.workflow.domain..` with zero third-party libraries (no Spring, JPA, or Jackson). | ArchUnit test `WorkflowArchitectureTest` in `workflow-domain/workflow-testkit` asserting zero external dependencies and acyclic module boundaries. |
 
 ---
 
@@ -45,38 +45,37 @@ Multi-step e-commerce workflows (e.g., product creation across catalog, inventor
 
 ### How does this feature work?
 
-> The developer declares an immutable `WorkflowDefinition` using the typed Java DSL. When an execution event occurs, the pure `WorkflowTransitionEngine` evaluates the current state against the definition and explicit timestamp, producing an immutable `WorkflowTransition` containing the updated state and outgoing dispatch intents.
+> A developer declares an immutable `WorkflowDefinition` using `WorkflowBuilder`. When an execution event occurs, `DefaultWorkflowTransitionEngine` evaluates the current `WorkflowExecutionState` against the definition and explicit timestamp, producing a transition with updated state, outgoing task dispatches, and timer intents.
 
 ```mermaid
 flowchart LR
-    DSL["WorkflowDsl\n(Typed Builders)"] --> Def["WorkflowDefinition\n(Validated DAG)"]
+    DSL["WorkflowBuilder\n(Typed Java DSL)"] --> Def["WorkflowDefinition\n(Validated Graph)"]
     Def --> Engine["WorkflowTransitionEngine\n(Pure State Machine)"]
     Clock["Explicit Clock\n(Instant now)"] --> Engine
-    Event["Execution Event\n(Start / Signal / Timer)"] --> Engine
-    Engine --> Transition["WorkflowTransition\n(State + Dispatches)"]
+    Event["Start / Signal / Timer"] --> Engine
+    Engine --> Transition["Transition Result\n(State + Dispatches + Timers)"]
 ```
 
 ### Key Design Decisions
 
 | Decision | Choice | Rationale |
 |:---------|:-------|:----------|
-| **Framework Independence** | Pure Java Standard Library | Guarantees blazing-fast unit tests, zero third-party framework lock-in, and immutability. |
-| **Deterministic Transitions** | Explicit Clock Ingestion | Eliminates flaky time-dependent tests and makes every state transition reproducible during audit or replay. |
-| **Compensation Strategy** | Reverse Topological DAG | Ensures that dependent resources (e.g., pricing line) are rolled back before the parent resource (e.g., product header). |
+| **Framework Independence** | Pure Java 21 Standard Library (`io.workflow.domain`) | Guarantees fast unit tests, zero third-party framework lock-in, and strict immutability. |
+| **Deterministic Transitions** | Explicit Timestamp Ingestion | Eliminates flaky time-dependent tests and makes every state transition reproducible during audit or replay. |
+| **Compensation Strategy** | Reverse Topological Order | Ensures dependent resources are rolled back before parent resources. |
 
 ---
 
 ## 4. Implementation Specifications
 
-> Technical blueprints and rules for this feature:
+> Technical blueprints and files for this feature:
 
-### Domain Specs (Data Models & Business Rules)
-- Pure Java Workflow Definition & State Models: [WorkflowDefinition.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/framework/src/main/java/com/grab/framework/workflow/WorkflowDefinition.java)
-- Immutable Execution State: [WorkflowExecutionState.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/framework/src/main/java/com/grab/framework/workflow/WorkflowExecutionState.java)
-
-### Workflow Specs (Process Flows)
-- Deterministic State Transitions: [WorkflowTransitionEngine.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/framework/src/main/java/com/grab/framework/workflow/WorkflowTransitionEngine.java)
-- Reverse Dependency Compensation: [CompensationPlanner.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/framework/src/main/java/com/grab/framework/workflow/CompensationPlanner.java)
+### Domain & Engine Models (`workflow-domain/workflow-core`)
+- Pure Java Workflow DSL Builder: [WorkflowBuilder.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-domain/workflow-core/src/main/java/io/workflow/domain/definition/dsl/WorkflowBuilder.java)
+- Workflow Definition & Validation: [WorkflowDefinition.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-domain/workflow-core/src/main/java/io/workflow/domain/definition/model/WorkflowDefinition.java), [WorkflowDefinitionValidator.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-domain/workflow-core/src/main/java/io/workflow/domain/definition/validation/WorkflowDefinitionValidator.java)
+- Immutable Execution State: [WorkflowExecutionState.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-domain/workflow-core/src/main/java/io/workflow/domain/engine/state/WorkflowExecutionState.java)
+- Deterministic Transition Engine: [WorkflowTransitionEngine.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-domain/workflow-core/src/main/java/io/workflow/domain/engine/api/WorkflowTransitionEngine.java), [DefaultWorkflowTransitionEngine.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-domain/workflow-core/src/main/java/io/workflow/domain/engine/api/DefaultWorkflowTransitionEngine.java)
+- Architecture & Contract Verification: [WorkflowArchitectureTest.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-domain/workflow-testkit/src/test/java/io/workflow/domain/testkit/WorkflowArchitectureTest.java)
 
 ### Tech Specs (Technology Decisions & Rules)
 - Primary Framework Tech Spec: [Custom Ecommerce Workflow Orchestration Framework](../spec/system/workflow-framework-tech-spec.md)

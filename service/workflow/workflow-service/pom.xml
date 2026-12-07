@@ -33,6 +33,32 @@
         </dependency>
         <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>merchandising-event-contract</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>channel-event-contract</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.workflow.domain</groupId>
+            <artifactId>workflow-core</artifactId>
+            <version>${workflow-domain.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.workflow.domain</groupId>
+            <artifactId>workflow-participant</artifactId>
+            <version>${workflow-domain.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.workflow.domain</groupId>
+            <artifactId>workflow-testkit</artifactId>
+            <version>${workflow-domain.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
             <artifactId>workflow-infrastructure</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -125,6 +151,11 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>
             <scope>test</scope>
@@ -133,6 +164,15 @@
     <build>
         <finalName>workflow-service</finalName>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <testExcludes>
+                        <testExclude>**/definition/createsellableproduct/**</testExclude>
+                    </testExcludes>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

@@ -1,9 +1,9 @@
 package com.grab.workflow.infrastructure.adapter;
 
-import com.grab.workflow.infrastructure.repository.jpa.WorkflowStartReceiptJpaRepository;
-import com.grab.framework.workflow.WorkflowStartReceipt;
-import com.grab.framework.workflow.WorkflowStartReceiptStore;
 import com.grab.workflow.infrastructure.entity.WorkflowStartReceiptEntity;
+import com.grab.workflow.infrastructure.repository.jpa.WorkflowStartReceiptJpaRepository;
+import io.workflow.domain.runtime.spi.receipt.WorkflowStartReceipt;
+import io.workflow.domain.runtime.spi.receipt.WorkflowStartReceiptStore;
 import jakarta.persistence.EntityManager;
 
 import java.util.Objects;
@@ -12,7 +12,6 @@ import java.util.Optional;
 public final class JpaWorkflowStartReceiptStore implements WorkflowStartReceiptStore {
 
     private final WorkflowStartReceiptJpaRepository repository;
-
     private final EntityManager entityManager;
 
     public JpaWorkflowStartReceiptStore(WorkflowStartReceiptJpaRepository repository, EntityManager entityManager) {
@@ -33,8 +32,6 @@ public final class JpaWorkflowStartReceiptStore implements WorkflowStartReceiptS
         entity.setIdempotencyKey(receipt.idempotencyKey());
         entity.setWorkflowName(receipt.definitionName());
         entity.setDefinitionVersion(receipt.definitionVersion());
-        entity.setFingerprintVersion(receipt.fingerprintVersion());
-        entity.setInputFingerprint(receipt.inputFingerprint());
         entity.setExecutionId(receipt.executionId());
         entity.setCreatedAt(receipt.createdAt());
         WorkflowReceiptInsert.persist(entityManager, entity, "workflow_start_receipt_pkey");
@@ -46,8 +43,6 @@ public final class JpaWorkflowStartReceiptStore implements WorkflowStartReceiptS
                 entity.getIdempotencyKey(),
                 entity.getWorkflowName(),
                 entity.getDefinitionVersion(),
-                entity.getFingerprintVersion(),
-                entity.getInputFingerprint(),
                 entity.getExecutionId(),
                 entity.getCreatedAt()
         );

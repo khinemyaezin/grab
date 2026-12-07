@@ -1,4 +1,4 @@
-# Feature: Headless CQRS Runtime & Universal Port Protocol
+# Feature: Standalone Headless Workflow Service & Contracts
 
 > **System Design:** [Workflow Orchestration & Durable Saga Runtime System Design](../system-design/004-workflow_orchestration_system_design.md)
 
@@ -8,23 +8,22 @@
 
 ### What does this feature do?
 
-This feature establishes the headless application core and universal communication protocol for the workflow orchestration engine under package `com.grab.app.workflow`. It exposes public Java port interfaces (`WorkflowRuntimeCommandPort`, `WorkflowRuntimeQueryPort`, `WorkflowRuntimeSignalPort`, and `WorkflowTimerProcessingPort`) with nested immutable records, connects them to group-scoped CQRS buses (`workflowCommandBus`, `workflowQueryBus`), coordinates transactions via `@WorkflowTransactional`, publishes task dispatches to the Transactional Outbox, and listens for domain task outcome events via `WorkflowTaskOutcomeEventListener`.
+This feature establishes the standalone headless `workflow-service` (`com.grab.service.workflow`) alongside its API-only contract modules (`workflow-http-contract` and `workflow-event-contract`). It exposes internal HTTP adapters under `/internal/v1/workflows/...`, routes operations through service-scoped CQRS buses (`workflowCommandBus` and `workflowQueryBus`), demarcates transactions with `@WorkflowTransactional` / `@WorkflowReadTransactional`, publishes task dispatches via `OutboxModule` + Redpanda, consumes task outcomes via `WorkflowTaskOutcomeEventListener`, and polls due timers via `WorkflowTimerWorker`.
 
 ### Why is it needed?
 
-Previously, the workflow module hosted Spring WebMvc REST controllers directly, entangling web transport concerns and HTTP annotations with internal saga orchestration logic. This violated hexagonal layering and headless architecture rules, and prevented clean testing and extraction. By adopting the platform's Tier-2 Universal Java Port Protocol and group-scoped CQRS pipelines, Platform BFFs can invoke workflows in-process today, while preserving a zero-code-change drop-in migration path to gRPC / Protocol Buffers when extracting workflows into a dedicated microservice.
+Previously, workflow orchestration was coupled to the monolith's `app` module and web controllers. Extracting `workflow-service` into an independently deployable headless service with dedicated `workflowsDataSource`, `workflowsFlyway`, and `workflowsTransactionManager` isolates workflow persistence and worker throughput from BFFs and domain services while enforcing strict CQRS and hexagonal boundaries.
 
 ### What's in scope / out of scope?
 
 | In Scope | Out of Scope |
 |:---------|:-------------|
-| Universal Java Port Interfaces in `com.grab.app.workflow.port.message` using immutable records | Hosting Spring WebMvc REST controllers (`@RestController`, `@RequestMapping`) in `app/workflow` |
-| Inbound Port Adapters delegating port invocations to group CQRS command/query buses | Direct injection of `CommandBus` or `QueryBus` by external caller modules |
-| Scoped `workflowCommandBus` and `workflowQueryBus` beans with isolated handler registration | Cross-calling between `workflowCommandBus` and `workflowQueryBus` |
-| CQRS Command and Query handlers demarcated with `@WorkflowTransactional` and `@WorkflowReadTransactional` | Demarcating `@Transactional` on controllers, services, mappers, or assemblers |
-| Transactional outbox event publishing (`WorkflowTaskDispatchEvent`) via `OutboxWorkflowDispatchPublisher` | Direct RPC or network message broker publishing outside local database transactions |
-| Background timer worker (`WorkflowTimerWorker`) processing due timers via ShedLock | Distributed external job schedulers (e.g., Quartz, Kubernetes CronJobs) |
-| Inbound integration event listener (`WorkflowTaskOutcomeEventListener`) routing signals to the signal port | Direct synchronous cross-domain entity mutations from workflow handlers |
+| Internal HTTP adapters under `/internal/v1/workflows` using `workflow-http-contract` records | Public BFF REST controllers or Spring HATEOAS in `workflow-service` |
+| Scoped `workflowCommandBus` and `workflowQueryBus` beans (`WorkflowBusConfig`) | Cross-calling between `workflowCommandBus` and `workflowQueryBus` |
+| CQRS handlers demarcated with `@WorkflowTransactional` / `@WorkflowReadTransactional` and `@WorkflowConcurrencyRetryable` | Demarcating `@Transactional` on HTTP adapters, mappers, or external callers |
+| Transactional outbox (`OutboxModule`) + Redpanda event contracts (`workflow.task.dispatched`, `workflow.task.outcome`) | Direct synchronous cross-service database access or broker writes outside local TX |
+| Background timer worker (`WorkflowTimerWorker`) using `@CompetingWorkerJob` and ShedLock singleton jobs (`OutboxModule`, `WorkflowRetentionCleaner`) | External distributed job schedulers (e.g., Quartz, Kubernetes CronJobs) |
+| Inbound outcome event listener (`WorkflowTaskOutcomeEventListener`) dispatching `AcceptWorkflowSignalCommand` | Direct bean dependencies on `com.grab.app.*` or other service internal packages |
 
 ---
 
@@ -34,13 +33,13 @@ Previously, the workflow module hosted Spring WebMvc REST controllers directly, 
 
 | # | Criteria | How to Verify |
 |:--|:---------|:--------------|
-| AC-1 | The workflow core module (`com.grab.app.workflow`) **MUST NOT** import or contain any Spring WebMvc annotations (`@RestController`, `@RequestMapping`, `@PathVariable`, `@RequestParam`). | ArchUnit architecture test `WorkflowArchitectureTest` asserting zero WebMvc imports in `com.grab.app.workflow`. |
-| AC-2 | Command handlers and services **MUST NOT** inject or dispatch `workflowQueryBus`; query handlers and services **MUST NOT** inject or dispatch `workflowCommandBus`. | ArchUnit architecture test `WorkflowArchitectureTest` asserting strict CQRS bus separation. |
-| AC-3 | All port interfaces in `com.grab.app.workflow.port.message` **MUST** declare operations exclusively using immutable Java `record` types without web or persistence annotations. | Code inspection and compilation checks verifying record types across all port method signatures. |
-| AC-4 | Starting a workflow via `WorkflowRuntimeCommandPort.startWorkflow()` **MUST** dispatch `StartWorkflowRuntimeCommand` through `workflowCommandBus` and return `RuntimeStartResult` with execution ID and status. | Integration test in `WorkflowRuntimePostgresTest` executing workflow starts via the command port. |
-| AC-5 | Outgoing task dispatches **MUST** be written to `workflow_outbox_events` by `OutboxWorkflowDispatchPublisher` within the same database transaction as the command handler. | PostgreSQL transaction rollback test verifying outbox event rollback upon command handler failure. |
-| AC-6 | `WorkflowTaskOutcomeEventListener` **MUST** consume `WorkflowTaskOutcomeEvent` emitted by domain participants and route them to `WorkflowRuntimeSignalPort.acceptSignal()` without direct coupling to domain beans. | Event-driven integration test verifying that publishing `WorkflowTaskOutcomeEvent` triggers signal handling and advances the workflow. |
-| AC-7 | Background timer polling by `WorkflowTimerWorker` **MUST** delegate to `WorkflowTimerProcessingPort` under ShedLock coordination, firing due timers safely without duplicate task dispatch. | Unit and scheduling tests asserting timer worker execution and ShedLock annotation configuration. |
+| AC-1 | `workflow-service` **MUST NOT** depend on `com.grab.app..` or `org.springframework.hateoas..`, and Spring Web annotations **MUST** reside exclusively in `..internal.adapter.inbound.http..`. | ArchUnit test `ServiceArchitectureTest` asserting zero `app` or HATEOAS dependencies and Web annotation isolation. |
+| AC-2 | Inbound HTTP, event, and scheduling adapters **MUST** inject only `workflowCommandBus` or `workflowQueryBus` (never both, and never handlers/repositories directly). | ArchUnit test `ServiceArchitectureTest` asserting scoped bus isolation. |
+| AC-3 | Internal HTTP contracts in `workflow-http-contract` (`com.grab.service.contract.http.workflow`) **MUST** be immutable Java `record` types without Spring Web or persistence annotations. | Compilation and module dependency checks on `service/workflow/workflow-http-contract`. |
+| AC-4 | `POST /internal/v1/workflows/start`, `POST /internal/v1/workflows/signals`, `GET /internal/v1/workflows/executions/{executionId}`, and `GET /internal/v1/workflows/executions/{executionId}/nodes` **MUST** map via single-operation MapStruct mappers and return `ProblemDetail` errors via `InternalHttpExceptionHandler`. | `WorkflowRuntimeHttpAdapterTest` verifying HTTP endpoints, mapping, and error responses. |
+| AC-5 | `OutboxWorkflowDispatchPublisher` **MUST** persist `WorkflowTaskDispatchEvent` into `workflow_outbox_events` inside the command transaction, and `WorkflowRedpandaEventContractsConfig` **MUST** register v1 contracts for `workflow.task.dispatched` and `workflow.task.outcome`. | `WorkflowRedpandaWiringTest` and `WorkflowConfigurationTest` verifying Redpanda contract registration and outbox wiring. |
+| AC-6 | `WorkflowTaskOutcomeEventListener` **MUST** consume `WorkflowTaskOutcomeEvent` and dispatch `AcceptWorkflowSignalCommand` to `workflowCommandBus`. | Event listener and runtime integration tests verifying outcome correlation and state advancement. |
+| AC-7 | `WorkflowTimerWorker` **MUST** poll due timers via `ClaimDueWorkflowTimerCommand` and `ProcessWorkflowTimerCommand` on `workflowCommandBus` when `workflow.workers-enabled=true`. | Scheduling/unit tests and `ServiceArchitectureTest` verifying `@CompetingWorkerJob` and bus usage. |
 
 ---
 
@@ -48,45 +47,45 @@ Previously, the workflow module hosted Spring WebMvc REST controllers directly, 
 
 ### How does this feature work?
 
-> External callers (e.g., Seller Platform BFF) invoke `WorkflowRuntimeCommandPort`. The inbound adapter maps the request record to a CQRS command, dispatches it to `workflowCommandBus`, and executes the command handler under `@WorkflowTransactional`. The handler invokes `WorkflowRuntime`, persists state and outbox dispatches, and returns an immutable result. When domain services finish their tasks, they emit `WorkflowTaskOutcomeEvent`, which `WorkflowTaskOutcomeEventListener` receives and routes to `WorkflowRuntimeSignalPort`.
+> Callers invoke `workflow-service` over `/internal/v1/workflows/...` using `workflow-http-contract` records. Inbound HTTP adapters map requests via single-operation MapStruct mappers and dispatch commands/queries to `workflowCommandBus` or `workflowQueryBus`. Command handlers execute under `@WorkflowTransactional`, advancing `DefaultWorkflowRuntime` and writing `WorkflowTaskDispatchEvent` to `workflow_outbox_events` for Redpanda delivery. Domain participants emit `WorkflowTaskOutcomeEvent`, which `WorkflowTaskOutcomeEventListener` routes back to `workflowCommandBus`.
 
 ```mermaid
 flowchart LR
-    Caller["Platform BFF\n(External Caller)"] --> Port["WorkflowRuntimeCommandPort\n(Universal Java Port)"]
-    Port --> Adapter["CommandPortAdapter\n(Inbound Message Adapter)"]
-    Adapter --> Bus["workflowCommandBus\n(Group-Scoped CQRS Bus)"]
-    Bus --> Handler["StartWorkflowCommandHandler\n(@WorkflowTransactional)"]
-    Handler --> Runtime["WorkflowRuntime\n(Coordinator)"]
-    Runtime --> Outbox["Transactional Outbox\n(workflow_outbox_events)"]
-    Outbox -.-> Event["WorkflowTaskOutcomeEvent\n(Domain Participant)"]
+    Caller["Caller (BFF / Service)"] -->|"workflow-http-contract"| HttpAdapter["WorkflowRuntime*HttpAdapter"]
+    HttpAdapter --> Bus["workflowCommandBus / workflowQueryBus"]
+    Bus --> Handler["CQRS Handler\n(@WorkflowTransactional)"]
+    Handler --> Runtime["DefaultWorkflowRuntime"]
+    Runtime --> Outbox["OutboxModule\n(workflow_outbox_events)"]
+    Outbox -->|"Redpanda"| Event["WorkflowTaskOutcomeEvent"]
     Event --> Listener["WorkflowTaskOutcomeEventListener"]
-    Listener --> SignalPort["WorkflowRuntimeSignalPort"]
+    Listener --> Bus
 ```
 
 ### Key Design Decisions
 
 | Decision | Choice | Rationale |
 |:---------|:-------|:----------|
-| **Headless Architecture** | Zero Web Controllers in Core | Keeps workflow business logic pure, easily testable in memory, and decoupled from client presentation protocols. |
-| **Universal Java Port Protocol** | In-Process Java Port with Nested Records | Zero latency in-process execution today, with an identical drop-in interface for future gRPC/Protobuf migration. |
-| **Group-Scoped CQRS Buses** | Dedicated `workflowCommandBus` / `workflowQueryBus` | Prevents handler collisions, guarantees bus isolation, and strictly enforces single-responsibility separation between reads and writes. |
-| **Event Choreography Ingress** | Decoupled Listener via Shared Event | Decouples downstream domain participants (`catalog`, `inventory`, etc.) from workflow internal beans, routing task outcomes cleanly. |
+| **Standalone Headless Service** | `service/workflow/workflow-service` | Isolates connection pools, schema migrations, and worker scaling from BFFs and domain services. |
+| **Internal HTTP Contract Module** | `service/workflow/workflow-http-contract` | Provides an API-only record boundary for internal synchronous callers with zero Spring/JPA coupling. |
+| **Service-Scoped CQRS Buses** | `workflowCommandBus` / `workflowQueryBus` | Prevents handler collisions and strictly separates read and write execution paths. |
+| **Outbox + Redpanda Eventing** | `WorkflowRedpandaEventContractsConfig` | Guarantees atomic task dispatch and asynchronous participant outcome ingestion without 2PC. |
 
 ---
 
 ## 4. Implementation Specifications
 
-> Technical blueprints and rules for this feature:
+> Technical blueprints and files for this feature:
 
-### Domain Specs (Data Models & Business Rules)
-- Universal Command Port: [WorkflowRuntimeCommandPort.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/app/src/main/java/com/grab/app/workflow/port/message/WorkflowRuntimeCommandPort.java)
-- Universal Query Port: [WorkflowRuntimeQueryPort.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/app/src/main/java/com/grab/app/workflow/port/message/WorkflowRuntimeQueryPort.java)
-- Universal Signal Port: [WorkflowRuntimeSignalPort.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/app/src/main/java/com/grab/app/workflow/port/message/WorkflowRuntimeSignalPort.java)
+### Internal HTTP Contracts & Adapters
+- HTTP Contract Records: [StartWorkflowHttpRequest.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-http-contract/src/main/java/com/grab/service/contract/http/workflow/StartWorkflowHttpRequest.java), [AcceptWorkflowSignalHttpRequest.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-http-contract/src/main/java/com/grab/service/contract/http/workflow/AcceptWorkflowSignalHttpRequest.java), [WorkflowRuntimeHttpResponse.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-http-contract/src/main/java/com/grab/service/contract/http/workflow/WorkflowRuntimeHttpResponse.java)
+- HTTP Adapters: [WorkflowRuntimeCommandHttpAdapter.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-service/src/main/java/com/grab/service/workflow/internal/adapter/inbound/http/WorkflowRuntimeCommandHttpAdapter.java), [WorkflowRuntimeQueryHttpAdapter.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-service/src/main/java/com/grab/service/workflow/internal/adapter/inbound/http/WorkflowRuntimeQueryHttpAdapter.java), [WorkflowRuntimeSignalHttpAdapter.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-service/src/main/java/com/grab/service/workflow/internal/adapter/inbound/http/WorkflowRuntimeSignalHttpAdapter.java)
 
-### Workflow Specs (Process Flows)
-- Inbound Outcome Event Listener: [WorkflowTaskOutcomeEventListener.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/app/src/main/java/com/grab/app/workflow/internal/adapter/inbound/event/WorkflowTaskOutcomeEventListener.java)
-- Background Timer Worker: [WorkflowTimerWorker.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/app/src/main/java/com/grab/app/workflow/internal/service/WorkflowTimerWorker.java)
+### Event, Scheduling & Bus Wiring
+- Outcome Event Listener: [WorkflowTaskOutcomeEventListener.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-service/src/main/java/com/grab/service/workflow/internal/adapter/inbound/event/WorkflowTaskOutcomeEventListener.java)
+- Background Timer Worker: [WorkflowTimerWorker.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-service/src/main/java/com/grab/service/workflow/internal/adapter/inbound/scheduling/WorkflowTimerWorker.java)
+- Bus & Redpanda Config: [WorkflowBusConfig.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-service/src/main/java/com/grab/service/workflow/internal/config/WorkflowBusConfig.java), [WorkflowRedpandaEventContractsConfig.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-service/src/main/java/com/grab/service/workflow/internal/config/WorkflowRedpandaEventContractsConfig.java)
+- Service Architecture Tests: [ServiceArchitectureTest.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-service/src/test/java/com/grab/service/workflow/ServiceArchitectureTest.java)
 
 ### Tech Specs (Technology Decisions & Rules)
-- Dedicated Runtime Tech Spec: [Workflow Headless Runtime & Universal Port Protocol Tech Spec](../spec/system/workflow-headless-runtime-and-protocol-tech-spec.md)
+- Dedicated Runtime Tech Spec: [Workflow Headless Runtime & Protocol Tech Spec](../spec/system/workflow-headless-runtime-and-protocol-tech-spec.md)
 - Platform Communication Tech Spec: [Workflow Service Communication Protocol Tech Spec](../spec/system/workflow-service-communication-protocol-tech-spec.md)

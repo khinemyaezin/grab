@@ -1,26 +1,25 @@
 package com.grab.workflow.infrastructure.service;
 
-import com.grab.framework.workflow.WorkflowTimerIntent;
-import com.grab.framework.workflow.WorkflowTimerScheduler;
-import com.grab.framework.workflow.WorkflowTimerClaim;
-import com.grab.framework.workflow.WorkflowTimerClaimPort;
-import com.grab.framework.workflow.WorkflowTimer;
-import com.grab.framework.workflow.TimerPurpose;
-import com.grab.workflow.infrastructure.entity.WorkflowTimerStatus;
 import com.grab.workflow.infrastructure.entity.WorkflowTimerEntity;
+import com.grab.workflow.infrastructure.entity.WorkflowTimerStatus;
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowTimerJpaRepository;
+import io.workflow.domain.core.status.TimerPurpose;
+import io.workflow.domain.engine.message.WorkflowTimer;
+import io.workflow.domain.engine.message.WorkflowTimerIntent;
+import io.workflow.domain.runtime.spi.timer.WorkflowTimerClaim;
+import io.workflow.domain.runtime.spi.timer.WorkflowTimerLeaseStore;
+import io.workflow.domain.runtime.spi.timer.WorkflowTimerScheduler;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
-import java.time.Instant;
-import java.time.Clock;
-import java.util.ArrayList;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-public final class JpaWorkflowTimerScheduler implements WorkflowTimerScheduler, WorkflowTimerClaimPort {
+public final class JpaWorkflowTimerScheduler implements WorkflowTimerScheduler, WorkflowTimerLeaseStore {
 
     private final WorkflowTimerJpaRepository repository;
 
@@ -85,10 +84,10 @@ public final class JpaWorkflowTimerScheduler implements WorkflowTimerScheduler, 
         Instant leaseExpiresAt = now.plus(lease);
         List<WorkflowTimerClaim> claims = entities.stream()
                 .map(entity -> {
-                    String claimToken = UUID.randomUUID().toString();
+                    String leaseOwner = UUID.randomUUID().toString();
                     entity.setStatus(WorkflowTimerStatus.CLAIMED);
                     entity.setClaimedAt(now);
-                    entity.setClaimToken(claimToken);
+                    entity.setClaimToken(leaseOwner);
                     entity.setLeaseExpiresAt(leaseExpiresAt);
                     int generation = Math.toIntExact(entity.getNodeGeneration());
                     WorkflowTimer timer = new WorkflowTimer(
@@ -99,7 +98,13 @@ public final class JpaWorkflowTimerScheduler implements WorkflowTimerScheduler, 
                             entity.getDueAt(),
                             entity.getPhase()
                     );
-                    return new WorkflowTimerClaim(entity.getId(), entity.getExecutionId(), timer, claimToken, leaseExpiresAt);
+                    return new WorkflowTimerClaim(
+                            String.valueOf(entity.getId()),
+                            entity.getExecutionId(),
+                            timer,
+                            leaseOwner,
+                            leaseExpiresAt
+                    );
                 })
                 .toList();
         repository.flush();
@@ -107,21 +112,25 @@ public final class JpaWorkflowTimerScheduler implements WorkflowTimerScheduler, 
     }
 
     @Override
-    public boolean isCurrent(WorkflowTimerClaim claim, Clock clock) {
+    public boolean isCurrent(WorkflowTimerClaim claim, Instant now) {
         Objects.requireNonNull(claim, "claim");
-        return repository.findByIdForUpdate(claim.timerId())
+        Objects.requireNonNull(now, "now");
+        Long timerId = Long.valueOf(claim.timerId());
+        return repository.findByIdForUpdate(timerId)
                 .map(entity -> entity.getStatus() == WorkflowTimerStatus.CLAIMED
-                        && Objects.equals(entity.getClaimToken(), claim.claimToken())
+                        && Objects.equals(entity.getClaimToken(), claim.leaseOwner())
                         && entity.getLeaseExpiresAt() != null
-                        && clock.instant().isBefore(entity.getLeaseExpiresAt()))
+                        && now.isBefore(entity.getLeaseExpiresAt()))
                 .orElse(false);
     }
 
     @Override
     public void markFired(WorkflowTimerClaim claim) {
-        WorkflowTimerEntity entity = repository.findByIdForUpdate(claim.timerId()).orElse(null);
+        Objects.requireNonNull(claim, "claim");
+        Long timerId = Long.valueOf(claim.timerId());
+        WorkflowTimerEntity entity = repository.findByIdForUpdate(timerId).orElse(null);
         if (entity == null || entity.getStatus() != WorkflowTimerStatus.CLAIMED
-                || !Objects.equals(entity.getClaimToken(), claim.claimToken())) {
+                || !Objects.equals(entity.getClaimToken(), claim.leaseOwner())) {
             return;
         }
         entity.setStatus(WorkflowTimerStatus.FIRED);

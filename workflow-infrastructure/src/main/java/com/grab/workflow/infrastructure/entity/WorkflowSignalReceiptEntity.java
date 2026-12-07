@@ -1,21 +1,18 @@
 package com.grab.workflow.infrastructure.entity;
 
-import com.grab.framework.workflow.WorkflowPhase;
-import com.grab.framework.workflow.WorkflowSignalOutcome;
+import io.workflow.domain.core.status.WorkflowPhase;
+import io.workflow.domain.core.status.WorkflowSignalOutcome;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.Index;
 
 import java.time.Instant;
 
 @Entity
-@Table(name = "workflow_signal_receipt", indexes = {
-        @Index(name = "idx_workflow_signal_outcome_fingerprint", columnList = "execution_id, logical_operation_id, outcome_fingerprint, fingerprint_version, transport_message_id")
-})
+@Table(name = "workflow_signal_receipt")
 public class WorkflowSignalReceiptEntity {
 
     @Id
@@ -40,23 +37,6 @@ public class WorkflowSignalReceiptEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "phase", nullable = false, length = 32)
     private WorkflowPhase phase;
-
-    @Column(name = "payload_fingerprint", nullable = false, length = 128)
-    private String payloadFingerprint;
-
-    @Column(name = "outcome_fingerprint", length = 128)
-    private String outcomeFingerprint;
-
-    public String getOutcomeFingerprint() {
-        return outcomeFingerprint;
-    }
-
-    public void setOutcomeFingerprint(String outcomeFingerprint) {
-        this.outcomeFingerprint = outcomeFingerprint;
-    }
-
-    @Column(name = "fingerprint_version", nullable = false)
-    private int fingerprintVersion;
 
     @Column(name = "payload_version", nullable = false)
     private int payloadVersion;
@@ -96,10 +76,6 @@ public class WorkflowSignalReceiptEntity {
     public void setAttempt(int attempt) { this.attempt = attempt; }
     public WorkflowPhase getPhase() { return phase; }
     public void setPhase(WorkflowPhase phase) { this.phase = phase; }
-    public String getPayloadFingerprint() { return payloadFingerprint; }
-    public void setPayloadFingerprint(String payloadFingerprint) { this.payloadFingerprint = payloadFingerprint; }
-    public int getFingerprintVersion() { return fingerprintVersion; }
-    public void setFingerprintVersion(int fingerprintVersion) { this.fingerprintVersion = fingerprintVersion; }
     public int getPayloadVersion() { return payloadVersion; }
     public void setPayloadVersion(int payloadVersion) { this.payloadVersion = payloadVersion; }
     public WorkflowSignalDisposition getDisposition() { return disposition; }

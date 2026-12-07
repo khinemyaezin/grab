@@ -4,44 +4,44 @@
 
 ### What does the business need?
 
-Modern e-commerce operations—such as multi-channel product publishing, price and inventory updates, order placement, and checkout fulfillment—naturally span multiple autonomous business domains (`catalog`, `inventory`, `pricing`, `saleschannel`, and `order`). 
+Modern e-commerce operations—such as multi-channel product publishing, variant updates, inventory/pricing coordination, and checkout fulfillment—span multiple autonomous bounded contexts (`catalog`, `inventory`, `pricing`, `saleschannel`, `cart`, and `order`).
 
-Under the platform's modular architecture, each domain service operates with an isolated database schema and dedicated database connection pool. Because distributed two-phase commit (2PC/XA) transactions are strictly prohibited to protect system availability and avoid distributed locks, the business requires a **durable, event-driven workflow orchestration runtime**. This runtime must execute multi-step sagas across isolated service transactions, guarantee at-least-once task execution, coordinate parallel tasks, provide automated backward compensation upon failure, and maintain complete auditability and operational visibility.
+Under the platform's standalone service architecture, each service group owns an isolated PostgreSQL database and dedicated schema per bounded context. Because distributed two-phase commit (2PC/XA) transactions are prohibited to protect availability and avoid distributed locks, the platform requires a **durable, event-driven workflow orchestration runtime**. This runtime must coordinate multi-step sagas across isolated service transactions, guarantee at-least-once task dispatch, support parallel branches and delays, execute reverse-dependency compensation on failure, and maintain full execution auditability.
 
 ### What happens if we don't solve this?
 
-- **Data Inconsistency Across Domains**: Partial failures (e.g., product created in catalog but inventory reservation fails) leave orphaned records and inconsistent business state across domain boundaries.
-- **Cascading Connection Pool Starvation**: Attempting synchronous cross-domain HTTP calls or distributed transactions ties up precious database connections across multiple service groups, triggering cascading platform-wide outages.
-- **Untracked Business Operations**: Without durable execution state, node progression tracking, and transition history, dropped messages or node crashes result in lost operations that customer support cannot inspect or recover.
-- **Uncontrolled Rollbacks**: Without structured reverse dependency compensation, rolling back failed multi-step operations requires hazardous manual database corrections.
-- **Silent Duplicate Executions**: Lack of deterministic idempotency keys and fingerprint hashing causes duplicate orders, double-billed charges, or repeated inventory allocations during network retries.
+- **Data Inconsistency Across Domains**: Partial failures (e.g., product created in catalog while channel publishing or inventory setup fails) leave orphaned records across isolated databases.
+- **Cascading Connection Pool Starvation**: Chaining synchronous cross-service HTTP calls inside open database transactions ties up HikariCP connections and risks platform-wide outages.
+- **Untracked Business Operations**: Without durable execution snapshots, per-node state tracking, and receipt logs, process restarts or dropped messages lose in-flight operations.
+- **Uncontrolled Rollbacks**: Without reverse topological compensation, rolling back failed multi-step operations requires error-prone manual intervention.
+- **Silent Duplicate Executions**: Without start idempotency keys and signal receipt deduplication, retries cause duplicate workflow starts or corrupted state transitions.
 
 ---
 
 ## 2. Current State & Problem
 
-### How does it work today?
+### How did the legacy system work?
 
-> In the legacy architecture, multi-step operations were handled by hardcoded, sequential runners embedded directly in web controllers and domain packages, executing without version pinning, parallel branch support, or dependency-aware rollback.
+> Before this design, multi-step operations were handled by sequential runners embedded inside monolithic web controllers and domain packages, executing without version pinning, parallel branches, or dependency-aware rollback.
 
 ```mermaid
 flowchart LR
     Client["Client / Platform Ingress"] --> LegacyCtrl["Legacy Web Controller\n(store/workflows)"]
     LegacyCtrl --> StepRunner["Linear Step Runner\n(Sequential Only)"]
     StepRunner --> SyncCall["Direct Cross-Domain\nRepository Mutation"]
-    SyncCall -.-x Fail["❌ Monolithic Coupling, No Parallel Steps, Unsafe Batch Rollback, Native SQL Claims"]
+    SyncCall -.-x Fail["❌ Monolithic Coupling, No Parallel Steps, Unsafe Batch Rollback, Native SQL"]
 ```
 
-### What's the problem?
+### What problems did it have?
 
 | # | Problem | Impact |
 |:--|:--------|:-------|
-| 1 | **Monolithic Ingress Entanglement** | REST controllers were embedded directly inside the workflow module, exposing internal domain state and violating headless architecture rules. |
-| 2 | **Sequential-Only Execution** | The legacy engine could only execute linear step chains, preventing parallel multi-item operations (e.g., reserving inventory and locking pricing concurrently). |
-| 3 | **Unpinned & Untyped Definitions** | Workflow state relied on untyped String maps and lacked definition version pinning, causing in-flight workflows to fail unpredictably upon application deployment. |
-| 4 | **Unsafe Batch Compensation** | Failed steps dispatched rollback actions as a single uncontrolled batch rather than in strict reverse topological dependency order. |
-| 5 | **Native SQL & Port Violations** | Signal claiming relied on native SQL queries (`nativeQuery = true`), violating repository persistence invariants and risking concurrency deadlocks. |
-| 6 | **Vulnerability to Payload Tampering & Replay** | No cryptographic fingerprinting verified input or signal integrity, allowing duplicate or mismatched payloads to corrupt execution state. |
+| 1 | **Monolithic Ingress Entanglement** | REST controllers were embedded directly inside workflow packages, exposing internal state and blocking standalone service extraction. |
+| 2 | **Sequential-Only Execution** | The legacy engine only supported linear step chains, preventing parallel branches, conditional routing, and durable delays. |
+| 3 | **Unpinned & Untyped Definitions** | Workflow state relied on untyped maps without definition version pinning, causing in-flight executions to break across deployments. |
+| 4 | **Unsafe Batch Compensation** | Failed steps dispatched rollback actions as an uncontrolled batch instead of strict reverse topological dependency order. |
+| 5 | **Native SQL & Repository Violations** | Timer and signal claiming relied on native SQL (`nativeQuery = true`), violating persistence invariants and risking lock contention. |
+| 6 | **Missing Idempotency Receipts** | Lack of durable start and signal receipts allowed duplicate starts or replayed task outcomes to corrupt execution state. |
 
 ---
 
@@ -49,80 +49,85 @@ flowchart LR
 
 ### Architecture
 
-> The proposed architecture establishes a headless, event-driven Workflow Orchestration Engine adhering to the platform's Three-Tier Communication Protocol: ingress via Platform BFFs, synchronous invocation via Universal Java Ports, and asynchronous saga dispatch via Transactional Outbox.
+> The current architecture separates a zero-dependency pure Java workflow SDK (`workflow-domain`), a reusable JPA/Outbox adapter layer (`workflow-infrastructure`), and a standalone headless microservice (`workflow-service`) communicating over internal HTTP contracts and Redpanda-backed transactional outbox events.
 
 ```mermaid
 flowchart TD
-    subgraph Ingress ["🌐 Platform Ingress"]
-        BFF["Platform BFF\n(Seller / Marketplace)"]
+    subgraph Ingress ["🌐 Platform Edge & Callers"]
+        Caller["Platform BFF / Internal Service"]
     end
 
-    subgraph WorkflowCore ["⚙️ Headless Workflow Engine"]
-        Port["Universal Java Port\n(WorkflowRuntimePort)"]
-        CQRS["Group CQRS Bus\n(workflowCommandBus)"]
-        Engine["Deterministic Transition Engine\n(State Machine & Clock)"]
-        Persistence["Workflow Persistence Store\n(PostgreSQL Schema 'workflows')"]
+    subgraph WorkflowSvc ["⚙️ Standalone Workflow Service (workflow-service)"]
+        HttpAdapter["Internal HTTP Adapters\n(/internal/v1/workflows/...)"]
+        CQRS["Scoped CQRS Buses\n(workflowCommandBus / workflowQueryBus)"]
+        Runtime["DefaultWorkflowRuntime\n(workflow-core Engine)"]
+        TimerWorker["WorkflowTimerWorker\n(Pessimistic Lease Poller)"]
+        DB[("PostgreSQL\n(workflows schema)")]
     end
 
-    subgraph Messaging ["📦 Transactional Outbox & Eventing"]
-        Outbox["Transactional Outbox Relay\n(workflow_outbox_events)"]
-        SharedEvents["Shared Integration Events\n(Task Dispatch & Outcome)"]
+    subgraph Messaging ["📦 Transactional Outbox & Redpanda"]
+        Outbox["OutboxModule\n(workflow_outbox_events)"]
+        BusEvents["Redpanda Topics\n(workflow.task.dispatched / outcome)"]
     end
 
-    subgraph Participants ["🔒 Domain Service Groups"]
-        Domains["Domain Services\n(Catalog, Inventory, Order, Channel)"]
+    subgraph Participants ["🔒 Domain Participants"]
+        Executor["WorkflowStepDispatchExecutor\n(workflow-participant)"]
     end
 
-    BFF -->|"Java Port Call (Record)"| Port
-    Port --> CQRS
-    CQRS --> Engine
-    Engine <-->|"Durable State & Receipts"| Persistence
-    Engine -->|"Atomic Event Intent"| Outbox
-    Outbox -->|"Asynchronous Dispatch"| SharedEvents
-    SharedEvents -->|"@EventListener"| Domains
-    Domains -.->|"Outcome Event Signal"| Port
+    Caller -->|"workflow-http-contract"| HttpAdapter
+    HttpAdapter --> CQRS
+    CQRS --> Runtime
+    TimerWorker --> CQRS
+    Runtime <-->|"JPA Derived Queries"| DB
+    Runtime -->|"Atomic Event Intent"| Outbox
+    Outbox -->|"Outbox Relay"| BusEvents
+    BusEvents -->|"Task Dispatch"| Executor
+    Executor -->|"WorkflowTaskOutcomeEvent"| BusEvents
+    BusEvents -->|"@EventListener"| CQRS
 ```
 
 ### Key Components
 
-| Component | Role | What It Does |
-|:----------|:-----|:-------------|
-| **Platform BFF** | Client Ingress Boundary | Receives external HTTP requests, validates permissions and caller identity, and triggers workflows via typed Java port interfaces. |
-| **Workflow Runtime Port** | Universal Protocol Boundary | Pure Java interface (`port.message`) exposing command, query, and signal operations using immutable records without web annotations. |
-| **Workflow CQRS Bus** | Group Command & Query Router | Scoped in-memory bus (`workflowCommandBus` / `workflowQueryBus`) routing messages strictly to workflow handlers within isolated transaction boundaries. |
-| **Deterministic Transition Engine** | Pure State Machine | Evaluates immutable execution state, advances nodes (tasks, sequences, choices, parallel branches, delays), and computes compensation plans using an explicit clock. |
-| **Workflow Persistence Store** | Isolated State Repository | Manages durable execution snapshots, receipts, history logs, and timer claims in the dedicated PostgreSQL `workflows` schema using Spring Data derived queries. |
-| **Transactional Outbox Relay** | Guaranteed Dispatcher | Writes task dispatch events into `workflow_outbox_events` in the same database transaction as the state transition, ensuring zero dual-write data loss. |
-| **Domain Participants** | Headless Task Executors | Autonomous domain groups that consume task dispatch events, execute local business logic, and emit task outcome events back to the workflow engine. |
+| Component | Module | What It Does |
+|:----------|:-------|:-------------|
+| **Pure Workflow SDK** | `workflow-domain/workflow-core` | Zero-dependency Java 21 DSL (`WorkflowBuilder`), node graph (`SequenceNode`, `ParallelNode`, `ConditionalNode`, `DelayNode`, `MapNode`, `TaskNode`, `WaitForSignalNode`), `WorkflowTransitionEngine`, `CompensationPlanner`, and `DefaultWorkflowRuntime`. |
+| **Participant SDK** | `workflow-domain/workflow-participant` | Defines participant step handler contracts (`WorkflowStepHandler`, `CompensableStepHandler`), dispatch/outcome messages (`WorkflowTaskDispatchMessage`, `WorkflowTaskOutcomeMessage`), and step receipt contracts (`WorkflowStepReceiptRepository`). |
+| **Workflow Testkit** | `workflow-domain/workflow-testkit` | Provides `WorkflowTestHarness`, `InMemoryWorkflowInfrastructure`, and in-memory receipt/execution stores for fast deterministic unit and contract testing. |
+| **Persistence & Outbox Adapters** | `workflow-infrastructure` | Implements runtime SPIs using Spring Data derived JPA repositories (`JpaWorkflowExecutionStore`, `JpaWorkflowStartReceiptStore`, `JpaWorkflowSignalReceiptStore`, `JpaWorkflowTimerScheduler`), `OutboxWorkflowDispatchPublisher`, `WorkflowStepDispatchExecutor`, and `WorkflowRetentionCleaner`. |
+| **Internal HTTP Contracts** | `service/workflow/workflow-http-contract` | API-only immutable Java records (`StartWorkflowHttpRequest`, `WorkflowStartHttpResponse`, `AcceptWorkflowSignalHttpRequest`, `WorkflowSignalHttpResponse`, `WorkflowRuntimeHttpResponse`, `WorkflowNodeHttpResponse`). |
+| **Event Contracts** | `service/workflow/workflow-event-contract` & `WorkflowRedpandaEventContractsConfig` | Registers Redpanda integration contracts for `workflow.task.dispatched` (`WorkflowTaskDispatchEvent`) and `workflow.task.outcome` (`WorkflowTaskOutcomeEvent`) v1 events partitioned by `executionId`. |
+| **Headless Workflow Service** | `service/workflow/workflow-service` | Standalone Spring Boot service exposing `/internal/v1/workflows/...` HTTP adapters, scoped `workflowCommandBus` / `workflowQueryBus`, `@WorkflowTransactional` handlers, `WorkflowTaskOutcomeEventListener`, `WorkflowTimerWorker`, and ShedLock-coordinated `OutboxModule` jobs. |
 
 ### How It Works (End-to-End Flow)
 
-> A client triggers a multi-step operation through the Platform BFF. The Workflow Engine advances the state machine, records state in the database, dispatches asynchronous tasks via the outbox, and processes participant signals until completion or compensation.
+> A caller starts a workflow via `workflow-service`'s internal HTTP contract. `DefaultWorkflowRuntime` evaluates the transition, persists execution state and start receipts atomically with `workflow_outbox_events` in PostgreSQL, and dispatches tasks asynchronously via Redpanda until completion or reverse compensation.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant BFF as Platform BFF
-    participant Port as WorkflowRuntimePort
-    participant Engine as Transition Engine
-    participant DB as Workflow Schema ('workflows')
-    participant Outbox as Transactional Outbox
-    participant Domain as Domain Service Group
+    participant Caller as Caller (BFF / Service)
+    participant HTTP as WorkflowRuntimeCommandHttpAdapter
+    participant Handler as StartWorkflowRuntimeCommandHandler
+    participant Runtime as DefaultWorkflowRuntime
+    participant DB as PostgreSQL (workflows schema)
+    participant Outbox as OutboxModule / Redpanda
+    participant Part as Domain Participant
 
-    BFF->>Port: startWorkflow(StartWorkflowMessage)
-    Port->>Engine: start(definition, input, now)
-    Engine->>DB: INSERT execution (RUNNING), start_receipt, history
-    Engine->>Outbox: INSERT task dispatch intent (same TX)
-    DB-->>Port: TX Committed
-    Port-->>BFF: RuntimeStartResult (executionId, status)
-    
-    Outbox->>Domain: Publish WorkflowTaskDispatchEvent
-    Domain->>Domain: Execute Local Domain Transaction
-    Domain-->>Port: Publish WorkflowTaskOutcomeEvent (Signal)
-    
-    Port->>Engine: accept(executionId, signal, now)
-    Engine->>DB: UPDATE execution (COMPLETED), record signal_receipt
-    DB-->>Port: TX Committed
+    Caller->>HTTP: POST /internal/v1/workflows/start (StartWorkflowHttpRequest)
+    HTTP->>Handler: Dispatch StartWorkflowRuntimeCommand
+    Handler->>Runtime: start(StartWorkflowCommand, now)
+    Runtime->>DB: Save workflow_execution, node_execution, start_receipt
+    Runtime->>DB: Enqueue WorkflowTaskDispatchEvent in workflow_outbox_events
+    DB-->>HTTP: TX Committed
+    HTTP-->>Caller: WorkflowStartHttpResponse (executionId, status)
+
+    Outbox->>Part: Publish workflow.task.dispatched
+    Part->>Part: Execute local step & record step receipt
+    Part-->>Outbox: Emit workflow.task.outcome (WorkflowTaskOutcomeEvent)
+
+    Outbox->>Handler: WorkflowTaskOutcomeEventListener -> AcceptWorkflowSignalCommand
+    Handler->>Runtime: acceptSignal(...) & record workflow_signal_receipt
+    DB-->>Handler: TX Committed (COMPLETED / next step / COMPENSATING)
 ```
 
 ---
@@ -131,34 +136,34 @@ sequenceDiagram
 
 | Decision | Choice | Why (not alternatives) |
 |:---------|:-------|:-----------------------|
-| **Architecture Style** | Orchestrated Saga with Custom Engine | Centralizes flow visibility, compensation ordering, and operational incident tracking; rejected pure event choreography due to unmaintainable distributed logic. |
-| **Third-Party Engines** | Custom Pure Java Engine (Rejected Temporal / Camunda) | Avoids heavy external infrastructure dependencies and license costs; fits the modular monolith's existing PostgreSQL schema isolation and Transactional Outbox. |
-| **Framework Isolation** | Pure Java Domain (`framework`) | Pure POJO DSL and transition engine without Spring, JPA, or Jackson annotations, enabling ultra-fast unit testing and long-term framework independence. |
-| **Communication Protocol** | Three-Tier Protocol (REST → In-Process Port → Outbox) | Exposes external REST only at BFFs; internal services communicate via pure Java records today, providing a zero-downtime migration path to gRPC stubs. |
-| **Idempotency & Integrity** | Deterministic SHA-256 Fingerprinting | Uses canonical JSON hashing for start receipts and incoming signals, preventing replay attacks and catching payload mutation conflicts. |
-| **Concurrency Control** | Optimistic Locking + Pessimistic Timer Leases | Optimistic version checks prevent conflicting state mutations; pessimistic `SELECT ... FOR UPDATE` leases ensure single-worker execution of due timers without distributed locks. |
-| **Query & Storage Compliance** | Spring Data Derived Repositories | Strictly prohibits native queries (`nativeQuery = true`) to satisfy repository architectural invariants and support database-agnostic portability. |
+| **Architecture Style** | Standalone Orchestrated Saga (`workflow-service`) | Centralizes flow visibility, version-pinned execution, and reverse topological compensation; avoids distributed choreography spaghetti. |
+| **Third-Party Engines** | Custom Pure Java SDK (`workflow-domain`) | Zero-dependency Java 21 engine avoids external Temporal/Camunda cluster overhead and aligns with existing PostgreSQL + Outbox + Redpanda infrastructure. |
+| **Service Boundary** | Internal HTTP Contracts + Event Choreography | Replaces legacy in-process calls with `workflow-http-contract` (`/internal/v1/workflows/...`) and asynchronous Redpanda events (`workflow.task.dispatched` / `workflow.task.outcome`). |
+| **CQRS & Transaction Isolation** | Scoped `workflowCommandBus` / `workflowQueryBus` + `workflowsTransactionManager` | Enforces strict read/write separation, isolates `workflows` HikariCP pool and Flyway schema (`V1__workflow_schema.sql`), and retries transient concurrency conflicts via `@WorkflowConcurrencyRetryable`. |
+| **Idempotency & Receipts** | Composite Start Receipts + Signal Transport Receipts + Step Receipts | `workflow_start_receipt` (`caller_scope`, `idempotency_key`), `workflow_signal_receipt` (`transport_message_id`), and `WorkflowStepReceipt` prevent duplicate starts, signal replays, and duplicate participant execution. |
+| **Concurrency & Timer Leases** | Optimistic Locking (`version`) + `@Lock(LockModeType.PESSIMISTIC_WRITE)` | Optimistic version checks guard `workflow_execution` mutations; `JpaWorkflowTimerScheduler` claims due/expired timers using JPA pessimistic write locks (`WorkflowTimerWorker` + `ShedLockSingletonJobExecutor` for outbox/retention jobs). |
+| **Query Compliance** | Spring Data Derived Queries & JPQL | Avoids `nativeQuery = true` across all `workflow-infrastructure` JPA repositories, preserving architectural compliance and Testcontainers PostgreSQL portability. |
 
 ---
 
-## 5. Feature Breakdown
+## 5. Feature & Module Breakdown
 
-> This system design is decomposed into 3 core architectural features. Each feature corresponds to a dedicated Feature Spec and Tech Spec defining its implementation contracts and testable acceptance criteria.
+> The orchestration platform is structured into three core architectural pillars corresponding to the foundational feature specifications.
 
 ```mermaid
 flowchart TD
     SD["📐 Workflow Orchestration System Design"]
-    F1["🧩 Feature 1: Pure Java Workflow DSL & Deterministic Engine"]
-    F2["🧩 Feature 2: Multi-Schema Persistence, Receipts & Timer Leases"]
-    F3["🧩 Feature 3: Headless CQRS Runtime & Universal Port Protocol"]
+    F1["🧩 Pillar 1: Pure Java Workflow DSL & Deterministic Engine"]
+    F2["🧩 Pillar 2: Multi-Schema Persistence, Receipts & Timer Leases"]
+    F3["🧩 Pillar 3: Standalone Headless Service & Event Contracts"]
 
     SD --> F1
     SD --> F2
     SD --> F3
 ```
 
-| # | Feature | What It Solves | Scope | Feature Spec |
-|:--|:--------|:---------------|:------|:-------------|
-| 1 | **Pure Java Workflow DSL & Deterministic Engine** | Provides a typed, compile-time validated DSL supporting sequences, choices, parallel branches, delays, signals, and reverse topological compensation. | `framework` module: `WorkflowDsl`, `WorkflowDefinition`, `WorkflowTransitionEngine`, `CompensationPlanner`, `WorkflowFingerprint`. | [feat_012-durable-workflow-orchestration-and-saga-runtime.md](../features/feat_012-durable-workflow-orchestration-and-saga-runtime.md) |
-| 2 | **Multi-Schema Persistence, Receipts & Timer Leases** | Guarantees durable execution states, receipt-based idempotency, tamper prevention, audit history, and lease-based timer scheduling without native SQL. | `workflow-infrastructure` module: PostgreSQL schema `workflows`, JPA entities, derived repositories, `WorkflowSnapshotCodec`, `JpaWorkflowTimerScheduler`. | [feat_013-workflow-persistence-receipts-and-timer-leases.md](../features/feat_013-workflow-persistence-receipts-and-timer-leases.md) |
-| 3 | **Headless CQRS Runtime & Universal Port Protocol** | Decouples workflow orchestration from HTTP endpoints by exposing pure Java port interfaces, group-scoped CQRS buses, and transactional outbox task dispatch. | `app` module (`com.grab.app.workflow`): `WorkflowRuntimeCommandPort`, `WorkflowRuntimeQueryPort`, `WorkflowRuntimeSignalPort`, CQRS handlers, outbox listener. | [feat_014-headless-workflow-runtime-and-port-protocol.md](../features/feat_014-headless-workflow-runtime-and-port-protocol.md) |
+| # | Feature / Pillar | What It Solves | Current Module Scope | Feature Spec |
+|:--|:-----------------|:---------------|:---------------------|:-------------|
+| 1 | **Pure Java Workflow DSL & Deterministic Engine** | Provides a zero-dependency typed DSL supporting sequences, choices, parallel branches, maps, delays, signals, and reverse topological compensation. | `workflow-domain` (`workflow-core`, `workflow-participant`, `workflow-testkit`) | [feat_012-durable-workflow-orchestration-and-saga-runtime.md](../features/feat_012-durable-workflow-orchestration-and-saga-runtime.md) |
+| 2 | **Multi-Schema Persistence, Receipts & Timer Leases** | Guarantees durable execution snapshots, start/signal/step receipt idempotency, retention cleanup, and pessimistic lease-based timer scheduling without native SQL. | `workflow-infrastructure` (`JpaWorkflowExecutionStore`, `JpaWorkflowTimerScheduler`, `OutboxWorkflowDispatchPublisher`, `WorkflowStepDispatchExecutor`) | [feat_013-workflow-persistence-receipts-and-timer-leases.md](../features/feat_013-workflow-persistence-receipts-and-timer-leases.md) |
+| 3 | **Standalone Headless Service & Contracts** | Decouples orchestration into an independently deployable service with `/internal/v1/workflows/...` HTTP contracts, scoped CQRS buses, and Redpanda outbox eventing. | `service/workflow` (`workflow-service`, `workflow-http-contract`, `workflow-event-contract`) | [feat_014-headless-workflow-runtime-and-port-protocol.md](../features/feat_014-headless-workflow-runtime-and-port-protocol.md) |

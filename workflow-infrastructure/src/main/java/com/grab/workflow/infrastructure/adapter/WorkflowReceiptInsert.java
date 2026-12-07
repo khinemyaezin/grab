@@ -1,6 +1,6 @@
 package com.grab.workflow.infrastructure.adapter;
 
-import com.grab.framework.workflow.WorkflowReceiptUniquenessException;
+import io.workflow.domain.core.exception.WorkflowReceiptConflictException;
 import jakarta.persistence.EntityManager;
 import org.hibernate.exception.ConstraintViolationException;
 
@@ -18,7 +18,7 @@ final class WorkflowReceiptInsert {
                 if (cause instanceof ConstraintViolationException violation
                         && "23505".equals(violation.getSQLState())
                         && constraintName.equals(violation.getConstraintName())) {
-                    throw new WorkflowReceiptUniquenessException("Concurrent workflow receipt insert", exception);
+                    throw new WorkflowReceiptConflictException("Concurrent workflow receipt insert", exception);
                 }
             }
             throw exception;

@@ -1,6 +1,6 @@
 package com.grab.service.workflow.internal.port.inbound;
 
-import com.grab.framework.workflow.WorkflowTimerClaim;
+import io.workflow.domain.runtime.spi.timer.WorkflowTimerClaim;
 
 import java.util.Optional;
 

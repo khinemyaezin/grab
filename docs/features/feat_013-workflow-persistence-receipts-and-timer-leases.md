@@ -8,22 +8,22 @@
 
 ### What does this feature do?
 
-This feature implements the durable relational persistence layer for the workflow orchestration engine within the dedicated PostgreSQL schema `workflows`. It provides typed snapshot serialization for complex execution graphs, cryptographic SHA-256 idempotency receipts for start requests (`workflow_start_receipt`) and participant signals (`workflow_signal_receipt`), sequential audit history logs (`workflow_history`), and pessimistic lease-based timer scheduling (`workflow_timer`) with zero native SQL queries.
+This feature implements the durable relational persistence layer for the workflow orchestration engine in `workflow-infrastructure` backed by the dedicated PostgreSQL schema `workflows` in `workflow-service`. It provides typed JSON snapshot serialization (`WorkflowSnapshotCodec`, `JacksonWorkflowPayloadCodec`), idempotency receipts for start requests (`workflow_start_receipt`), signal deduplication receipts (`workflow_signal_receipt`), participant step receipts (`WorkflowStepReceipt`), transactional outbox dispatch (`workflow_outbox_events`), and pessimistic lease-based timer scheduling (`workflow_timer`) without native SQL queries.
 
 ### Why is it needed?
 
-Distributed e-commerce sagas span multiple asynchronous steps and can run over minutes or hours. In-memory state cannot survive node restarts or cluster failovers. Furthermore, network retries and duplicate events risk executing operations multiple times or corrupting state through payload drift. This feature guarantees that all workflow executions, branch states, and dispatch receipts are durably stored in PostgreSQL with ACID guarantees, enforces at-most-once idempotency via cryptographic receipts, and provides race-free timer execution using pessimistic row-level leases without requiring external distributed locking services like Redis or Zookeeper.
+Distributed e-commerce sagas span multiple asynchronous steps and can run over minutes or hours. In-memory state cannot survive service restarts or cluster failovers, and network retries risk executing operations multiple times. This feature guarantees that workflow executions, node attempts, receipts, and outbox dispatches commit atomically in PostgreSQL, enforces idempotency across starts, signals, and participant steps, and provides race-free timer execution using JPA pessimistic write locks without external distributed locking services like Redis or Zookeeper.
 
 ### What's in scope / out of scope?
 
 | In Scope | Out of Scope |
 |:---------|:-------------|
-| Dedicated PostgreSQL schema `workflows` with Flyway migrations (`V1`, `V2`, `V3`) | Cross-schema foreign keys or joins to `catalog`, `"order"`, `account`, or `channel` |
-| JPA entities and Spring Data JPA repositories using derived queries only | Native SQL queries (`nativeQuery = true`) in persistence repositories |
-| Cryptographic SHA-256 start receipts and signal receipts enforcing deduplication | In-memory only caching layers or unpersisted state machines |
-| Typed JSON snapshot serialization for node outputs, choices, and accepted signals | Unstructured, untyped String-to-String context maps |
-| Pessimistic row-level timer claiming (`claim_token` and `lease_expires_at`) | External distributed coordination clusters (e.g., Redis, Consul, Zookeeper) |
-| Transactional outbox table (`workflow_outbox_events`) committed in the workflow TX | Dual-write direct REST or message broker dispatches outside transactions |
+| Dedicated PostgreSQL schema `workflows` managed by `workflowsFlyway` (`V1__workflow_schema.sql`) | Cross-schema foreign keys or joins to other service databases/schemas |
+| JPA entities and Spring Data JPA repositories using derived queries and JPQL only | Native SQL queries (`nativeQuery = true`) in persistence repositories |
+| Start receipts (`caller_scope`, `idempotency_key`), signal receipts (`transport_message_id`), and participant step receipts | In-memory only caching layers or unpersisted state machines |
+| Typed JSON snapshot serialization for inputs, outputs, choices, and accepted signals | Unstructured, untyped String-to-String context maps |
+| Pessimistic row-level timer claiming (`@Lock(LockModeType.PESSIMISTIC_WRITE)`, `claim_token`, `lease_expires_at`) | External distributed lock managers (e.g., Redis, Consul, Zookeeper) |
+| Transactional outbox table (`workflow_outbox_events`) and `shedlock` committed/managed in `workflows` | Dual-write direct message broker publishing outside local database transactions |
 
 ---
 
@@ -33,12 +33,12 @@ Distributed e-commerce sagas span multiple asynchronous steps and can run over m
 
 | # | Criteria | How to Verify |
 |:--|:---------|:--------------|
-| AC-1 | Storing start receipts **MUST** enforce uniqueness on `(caller_scope, idempotency_key)`; duplicate starts with identical input fingerprints return the existing execution ID; duplicate starts with different fingerprints throw `WorkflowIdempotencyConflictException`. | Multi-threaded PostgreSQL integration tests in `WorkflowRuntimePostgresTest` verifying idempotency handling. |
-| AC-2 | Storing signal receipts **MUST** enforce primary key on `transport_message_id` and unique correlation on `(execution_id, logical_operation_id, payload_fingerprint)`; duplicate signals are marked `PROCESSED` without re-transitioning; conflicting digests throw `WorkflowIdempotencyConflictException`. | PostgreSQL integration tests in `WorkflowRuntimePostgresTest` testing signal deduplication and tamper rejection. |
-| AC-3 | All Spring Data JPA repositories in `workflow-infrastructure` **MUST NOT** use native queries (`@Query(nativeQuery = true)`). Derived queries or JPQL must be used exclusively. | ArchUnit architecture test `WorkflowArchitectureTest` asserting zero native queries on all repository methods. |
-| AC-4 | Typed execution state snapshots (inputs, outputs, choices, accepted signals) **MUST** survive round-trip Jackson serialization/deserialization without data loss or type corruption. | Unit and Testcontainers tests in `JpaWorkflowExecutionStoreTest` clearing persistence context and asserting snapshot equality. |
-| AC-5 | Due timers **MUST** be claimed using pessimistic row-level leases (`claim_token` and `lease_expires_at`); expired leases from dead workers **MUST** be safely reclaimable by surviving worker nodes. | Concurrency tests in `WorkflowRuntimePostgresTest` simulating worker lease expiration and successful timer reclaim. |
-| AC-6 | Every workflow state mutation, history log entry, start/signal receipt, and outbox dispatch event **MUST** commit atomically inside the `@WorkflowTransactional` boundary. | Testcontainers failure injection test verifying atomic rollback of all entities when an error occurs during persistence. |
+| AC-1 | Storing start receipts **MUST** enforce primary-key uniqueness on `(caller_scope, idempotency_key)`, returning the existing `execution_id` for duplicate starts and throwing `WorkflowIdempotencyConflictException` on mismatched definition/version conflicts. | `JpaWorkflowExecutionStoreTest` and `WorkflowRuntimeHttpAdapterTest` verifying idempotent start replay and conflict handling. |
+| AC-2 | Storing signal receipts **MUST** enforce primary-key uniqueness on `transport_message_id` and track `disposition` (`RECEIVED`, `PROCESSED`, `REJECTED`) and `outcome` (`SUCCEEDED`, `FAILED`, `UNKNOWN`). | Persistence and runtime tests verifying signal deduplication and receipt state transitions. |
+| AC-3 | All Spring Data JPA repositories in `workflow-infrastructure` **MUST NOT** use native queries (`@Query(nativeQuery = true)`). Derived queries or JPQL must be used exclusively. | Architecture tests (`ServiceArchitectureTest` / repository inspection) asserting zero native queries. |
+| AC-4 | Typed execution state snapshots (inputs, outputs, choices, accepted signals) **MUST** survive round-trip Jackson serialization/deserialization without data loss or type corruption. | `WorkflowSnapshotCodecTest` and Testcontainers PostgreSQL `JpaWorkflowExecutionStoreTest` asserting snapshot equality. |
+| AC-5 | Due timers **MUST** be claimed using pessimistic write locks (`claim_token` and `lease_expires_at`); expired leases from crashed workers **MUST** be safely reclaimable by surviving workers. | `JpaWorkflowTimerScheduler` unit/integration tests verifying `SCHEDULED -> CLAIMED -> FIRED` and expired lease reclaim. |
+| AC-6 | Every workflow state mutation, node update, receipt insert, and outbox dispatch event **MUST** commit atomically inside `@WorkflowTransactional`. | Testcontainers PostgreSQL integration tests verifying atomic rollback on persistence failure. |
 
 ---
 
@@ -46,15 +46,15 @@ Distributed e-commerce sagas span multiple asynchronous steps and can run over m
 
 ### How does this feature work?
 
-> When a workflow command or signal is received, the runtime coordinates persistence across dedicated JPA repositories in the `workflows` schema. State snapshots are serialized into typed JSON columns, idempotency receipts are checked and written, and outgoing dispatch intents are committed to the outbox table in the same local database transaction.
+> When a workflow command or signal is processed, `JpaWorkflowExecutionStore` and receipt stores persist state within the `workflows` schema. State snapshots are serialized into typed JSON columns, receipts guard against duplicates, and `OutboxWorkflowDispatchPublisher` writes `WorkflowTaskDispatchEvent` entries to `workflow_outbox_events` in the same database transaction.
 
 ```mermaid
 flowchart LR
-    Op["Workflow Operation\n(Start / Signal / Timer)"] --> JpaStore["JPA Store Adapter\n(JpaWorkflowExecutionStore)"]
-    JpaStore --> Codec["Snapshot Codec\n(Jackson Serialization)"]
-    Codec --> Entities["JPA Entities\n(Execution, Receipts, Timers)"]
+    Op["Workflow Operation\n(Start / Signal / Timer)"] --> JpaStore["JpaWorkflowExecutionStore"]
+    JpaStore --> Codec["WorkflowSnapshotCodec\n(Jackson Serialization)"]
+    Codec --> Entities["JPA Entities\n(Execution, Nodes, Receipts, Timers)"]
     Entities --> DB[("PostgreSQL\nSchema 'workflows'")]
-    JpaStore --> Outbox["Outbox Entity\n(workflow_outbox_events)"]
+    JpaStore --> Outbox["OutboxWorkflowDispatchPublisher\n(workflow_outbox_events)"]
     Outbox --> DB
 ```
 
@@ -62,25 +62,23 @@ flowchart LR
 
 | Decision | Choice | Rationale |
 |:---------|:-------|:----------|
-| **Schema Isolation** | Dedicated `workflows` Schema | Conforms to multi-schema architectural boundaries, preventing cascading pool exhaustion and cross-domain data coupling. |
-| **Pessimistic Timer Leases** | Row-Level Leases with Expiration | Eliminates the operational complexity of distributed lock managers (Redis/Zookeeper) while preventing duplicate timer triggers. |
-| **Derived JPA Queries** | No Native SQL Queries | Enforces repository architectural invariants (R11/R20) and ensures database-agnostic compatibility. |
-| **Typed Snapshot Serialization** | Jackson Binary/JSON Codecs | Enables flexible, polymorphic node execution outputs while maintaining strict type safety during execution replay. |
+| **Schema Isolation** | Dedicated `workflows` Database & Schema | Conforms to database-per-service isolation, preventing connection pool starvation and cross-domain coupling. |
+| **Pessimistic Timer Leases** | JPA `@Lock(LockModeType.PESSIMISTIC_WRITE)` with Expiration | Eliminates external lock managers while preventing concurrent worker double-firing. |
+| **Derived JPA Queries** | No Native SQL Queries | Enforces repository architectural invariants (R11/R20) and Testcontainers PostgreSQL portability. |
+| **Typed Snapshot Serialization** | `JacksonWorkflowPayloadCodec` & `WorkflowSnapshotCodec` | Preserves polymorphic node execution outputs and typed inputs across persistence boundaries. |
 
 ---
 
 ## 4. Implementation Specifications
 
-> Technical blueprints and rules for this feature:
+> Technical blueprints and files for this feature:
 
-### Domain Specs (Data Models & Business Rules)
-- Flyway Migration Schema: [V1__workflow_schema.sql](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/app/src/main/resources/db/migration/workflows/V1__workflow_schema.sql)
-- Reliability & Lease Updates: [V2__workflow_reliability.sql](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/app/src/main/resources/db/migration/workflows/V2__workflow_reliability.sql)
-- Fingerprint Schema Migrations: [V3__workflow_fingerprint_format.sql](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/app/src/main/resources/db/migration/workflows/V3__workflow_fingerprint_format.sql)
-
-### Workflow Specs (Process Flows)
-- Pessimistic Timer Lease Scheduler: [JpaWorkflowTimerScheduler.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-infrastructure/src/main/java/com/grab/workflow/infrastructure/service/JpaWorkflowTimerScheduler.java)
+### Schema & Persistence (`workflow-service` & `workflow-infrastructure`)
+- Flyway Migration Schema: [V1__workflow_schema.sql](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/service/workflow/workflow-service/src/main/resources/db/migration/workflows/V1__workflow_schema.sql)
 - JPA Execution Store Adapter: [JpaWorkflowExecutionStore.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-infrastructure/src/main/java/com/grab/workflow/infrastructure/adapter/JpaWorkflowExecutionStore.java)
+- Pessimistic Timer Lease Scheduler: [JpaWorkflowTimerScheduler.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-infrastructure/src/main/java/com/grab/workflow/infrastructure/service/JpaWorkflowTimerScheduler.java)
+- Outbox Dispatch Publisher: [OutboxWorkflowDispatchPublisher.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-infrastructure/src/main/java/com/grab/workflow/infrastructure/service/OutboxWorkflowDispatchPublisher.java)
+- Retention Cleaner: [WorkflowRetentionCleaner.java](file:///Users/khinemyaezin/Repository/grab-ecommerce/grab/workflow-infrastructure/src/main/java/com/grab/workflow/infrastructure/service/WorkflowRetentionCleaner.java)
 
 ### Tech Specs (Technology Decisions & Rules)
 - Dedicated Persistence Tech Spec: [Workflow Persistence, Receipts & Timer Leases Tech Spec](../spec/system/workflow-persistence-and-timer-leases-tech-spec.md)

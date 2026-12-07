@@ -6,6 +6,7 @@ import com.grab.service.contract.http.workflow.WorkflowSignalHttpResponse;
 import com.grab.service.workflow.internal.adapter.inbound.http.mapper.AcceptWorkflowSignalHttpMapper;
 import com.grab.service.workflow.internal.command.model.AcceptWorkflowSignalCommand;
 import com.grab.service.workflow.internal.error.WorkflowServiceException;
+import com.grab.service.workflow.internal.model.SignalResult;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,7 +23,8 @@ public class WorkflowRuntimeSignalHttpAdapter {
 
     public WorkflowRuntimeSignalHttpAdapter(
             @Qualifier("workflowCommandBus") CommandBus commandBus,
-            AcceptWorkflowSignalHttpMapper acceptMapper) {
+            AcceptWorkflowSignalHttpMapper acceptMapper
+    ) {
         this.commandBus = commandBus;
         this.acceptMapper = acceptMapper;
     }
@@ -30,7 +32,8 @@ public class WorkflowRuntimeSignalHttpAdapter {
     @PostMapping
     public ResponseEntity<WorkflowSignalHttpResponse> accept(@RequestBody AcceptWorkflowSignalHttpRequest request) {
         AcceptWorkflowSignalCommand command = acceptMapper.toCommand(request);
-        var result = WorkflowServiceException.translate(() -> commandBus.dispatch(command));
-        return ResponseEntity.ok(acceptMapper.toResponse(result));
+        SignalResult result = WorkflowServiceException.translate(() -> commandBus.dispatch(command));
+        WorkflowSignalHttpResponse response = acceptMapper.toResponse(result);
+        return ResponseEntity.ok(response);
     }
 }
