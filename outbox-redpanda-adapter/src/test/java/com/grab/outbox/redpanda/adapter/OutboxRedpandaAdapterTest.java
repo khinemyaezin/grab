@@ -8,19 +8,19 @@ import com.grab.framework.outbox.OutboxDeliveryContext;
 import com.grab.framework.outbox.OutboxDispatchMetadata;
 import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.outbox.OutboxEventHeaders;
+import com.grab.framework.messaging.consumer.BrokerMessageFilter;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
+import com.grab.framework.messaging.exception.InvalidBrokerMessageException;
+import com.grab.framework.messaging.exception.UnsupportedBrokerMessageException;
+import com.grab.framework.messaging.message.BrokerHeaders;
+import com.grab.framework.messaging.message.BrokerInboundMessage;
+import com.grab.framework.messaging.message.BrokerOutboundMessage;
+import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
-import com.grab.redpanda.adapter.consumer.ConfiguredRedpandaMessageFilter;
+import com.grab.redpanda.adapter.consumer.ConfiguredBrokerMessageFilter;
 import com.grab.redpanda.adapter.consumer.InboundMessageReader;
 import com.grab.redpanda.adapter.consumer.RedpandaConsumerListener;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageFilter;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
-import com.grab.redpanda.adapter.exception.InvalidRedpandaMessageException;
-import com.grab.redpanda.adapter.exception.UnsupportedRedpandaMessageException;
-import com.grab.redpanda.adapter.message.RedpandaHeaders;
-import com.grab.redpanda.adapter.message.RedpandaInboundMessage;
-import com.grab.redpanda.adapter.message.RedpandaOutboundMessage;
 import com.grab.redpanda.adapter.publisher.KafkaTemplateRedpandaPublisher;
-import com.grab.redpanda.adapter.publisher.RedpandaPublisher;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.record.TimestampType;
@@ -77,7 +77,7 @@ class OutboxRedpandaAdapterTest {
                 .run(context -> {
                     assertThat(context.getBean(OutboxEventDispatcher.class))
                             .isInstanceOf(RedpandaOutboxEventDispatcher.class);
-                    assertThat(context.getBean(RedpandaMessageHandler.class))
+                    assertThat(context.getBean(BrokerMessageHandler.class))
                             .isInstanceOf(OutboxContextRedpandaMessageHandler.class);
                     assertThat(context.getBean(RedpandaEventContractRegistry.class)
                             .findByWireType(PUBLIC_EVENT_TYPE, 1)).isPresent();
@@ -113,8 +113,8 @@ class OutboxRedpandaAdapterTest {
 
     @Test
     void publishesRegisteredContractsToRedpandaAndRejectsUnregisteredEvents() {
-        List<RedpandaOutboundMessage> brokerMessages = new ArrayList<>();
-        RedpandaPublisher redpandaPublisher = new RecordingPublisher(brokerMessages);
+        List<BrokerOutboundMessage> brokerMessages = new ArrayList<>();
+        MessageBrokerPublisher redpandaPublisher = new RecordingPublisher(brokerMessages);
         RedpandaEventContractRegistry registry = new DefaultRedpandaEventContractRegistry(List.of(
                 RedpandaEventContract.of(
                         PUBLIC_EVENT_TYPE,
@@ -158,7 +158,7 @@ class OutboxRedpandaAdapterTest {
         OutboxDeliveryContext.run(metadata, () -> dispatcher.dispatch(publicEvent));
 
         assertThat(brokerMessages).hasSize(1);
-        RedpandaOutboundMessage outbound = brokerMessages.get(0);
+        BrokerOutboundMessage outbound = brokerMessages.get(0);
         assertThat(outbound.messageId()).isEqualTo(eventId);
         assertThat(outbound.eventType()).isEqualTo(PUBLIC_EVENT_TYPE);
         assertThat(outbound.schemaVersion()).isEqualTo(1);
@@ -237,7 +237,7 @@ class OutboxRedpandaAdapterTest {
                 springConsumerBus
         );
         InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), Clock.systemUTC());
-        RedpandaMessageFilter filter = new ConfiguredRedpandaMessageFilter(List.of(PUBLIC_EVENT_TYPE), List.of());
+        BrokerMessageFilter filter = new ConfiguredBrokerMessageFilter(List.of(PUBLIC_EVENT_TYPE), List.of());
         RedpandaConsumerListener listener = new RedpandaConsumerListener(reader, filter, messageHandler);
 
         AtomicBoolean acknowledged = new AtomicBoolean(false);
@@ -261,14 +261,14 @@ class OutboxRedpandaAdapterTest {
                 event -> {}
         );
 
-        RedpandaInboundMessage malformedJson = new RedpandaInboundMessage(
+        BrokerInboundMessage malformedJson = new BrokerInboundMessage(
                 UUID.randomUUID(),
                 PUBLIC_EVENT_TYPE,
                 1,
                 "v-1",
                 Instant.now(),
                 null,
-                RedpandaHeaders.JSON_CONTENT_TYPE,
+                BrokerHeaders.JSON_CONTENT_TYPE,
                 Map.of(),
                 "{not-json".getBytes(StandardCharsets.UTF_8),
                 "{not-json",
@@ -276,14 +276,14 @@ class OutboxRedpandaAdapterTest {
                 0,
                 1L
         );
-        RedpandaInboundMessage unregistered = new RedpandaInboundMessage(
+        BrokerInboundMessage unregistered = new BrokerInboundMessage(
                 UUID.randomUUID(),
                 "unknown.event",
                 1,
                 "v-1",
                 Instant.now(),
                 null,
-                RedpandaHeaders.JSON_CONTENT_TYPE,
+                BrokerHeaders.JSON_CONTENT_TYPE,
                 Map.of(),
                 "{}".getBytes(StandardCharsets.UTF_8),
                 "{}",
@@ -293,17 +293,17 @@ class OutboxRedpandaAdapterTest {
         );
 
         assertThatThrownBy(() -> handler.handle(malformedJson))
-                .isInstanceOf(InvalidRedpandaMessageException.class)
+                .isInstanceOf(InvalidBrokerMessageException.class)
                 .hasMessageContaining("deserialize");
         assertThatThrownBy(() -> handler.handle(unregistered))
-                .isInstanceOf(UnsupportedRedpandaMessageException.class)
+                .isInstanceOf(UnsupportedBrokerMessageException.class)
                 .hasMessageContaining("No registered Redpanda contract");
     }
 
     @Test
     void routesRegisteredEventsToRedpandaAndUnregisteredEventsToFallbackDispatcher() {
-        List<RedpandaOutboundMessage> brokerMessages = new ArrayList<>();
-        RedpandaPublisher redpandaPublisher = new RecordingPublisher(brokerMessages);
+        List<BrokerOutboundMessage> brokerMessages = new ArrayList<>();
+        MessageBrokerPublisher redpandaPublisher = new RecordingPublisher(brokerMessages);
         RedpandaEventContractRegistry registry = new DefaultRedpandaEventContractRegistry(List.of(
                 RedpandaEventContract.of(PUBLIC_EVENT_TYPE, 1, PublicIntegrationEvent.class)
         ));
@@ -363,15 +363,15 @@ class OutboxRedpandaAdapterTest {
     record OtherPublicEvent(String id) implements Event {
     }
 
-    private record RecordingPublisher(List<RedpandaOutboundMessage> messages) implements RedpandaPublisher {
+    private record RecordingPublisher(List<BrokerOutboundMessage> messages) implements MessageBrokerPublisher {
 
         @Override
-        public void publish(RedpandaOutboundMessage message) {
+        public void publish(BrokerOutboundMessage message) {
             messages.add(message);
         }
 
         @Override
-        public void publish(String topic, RedpandaOutboundMessage message) {
+        public void publish(String topic, BrokerOutboundMessage message) {
             messages.add(message);
         }
     }

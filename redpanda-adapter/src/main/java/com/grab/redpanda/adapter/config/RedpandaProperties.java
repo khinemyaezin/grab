@@ -26,7 +26,11 @@ public class RedpandaProperties {
     }
 
     public void setTopic(String topic) {
-        this.topic = requireNonBlank(topic, "redpanda.topic must not be blank");
+        if (topic == null) {
+            this.topic = "";
+            return;
+        }
+        this.topic = topic.trim();
     }
 
     public ProducerProperties getProducer() {

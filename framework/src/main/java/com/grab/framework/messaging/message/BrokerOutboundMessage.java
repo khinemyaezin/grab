@@ -1,11 +1,11 @@
-package com.grab.redpanda.adapter.message;
+package com.grab.framework.messaging.message;
 
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-public record RedpandaOutboundMessage(
+public record BrokerOutboundMessage(
         UUID messageId,
         String eventType,
         int schemaVersion,
@@ -17,7 +17,7 @@ public record RedpandaOutboundMessage(
         String payload
 ) {
 
-    public RedpandaOutboundMessage {
+    public BrokerOutboundMessage {
         Objects.requireNonNull(messageId, "messageId is required");
         Objects.requireNonNull(eventType, "eventType is required");
         if (eventType.isBlank()) {
@@ -33,13 +33,14 @@ public record RedpandaOutboundMessage(
         }
         eventType = eventType.trim();
         partitionKey = partitionKey == null || partitionKey.isBlank() ? null : partitionKey.trim();
+        traceId = traceId == null || traceId.isBlank() ? null : traceId.trim();
         contentType = contentType == null || contentType.isBlank()
-                ? RedpandaHeaders.JSON_CONTENT_TYPE
+                ? BrokerHeaders.JSON_CONTENT_TYPE
                 : contentType.trim();
         headers = headers == null ? Map.of() : Map.copyOf(headers);
     }
 
-    public RedpandaOutboundMessage(
+    public BrokerOutboundMessage(
             UUID messageId,
             String eventType,
             int schemaVersion,
@@ -55,7 +56,7 @@ public record RedpandaOutboundMessage(
                 partitionKey,
                 occurredAt,
                 traceId,
-                RedpandaHeaders.JSON_CONTENT_TYPE,
+                BrokerHeaders.JSON_CONTENT_TYPE,
                 Map.of(),
                 payload
         );

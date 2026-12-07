@@ -34,6 +34,7 @@ import io.workflow.domain.runtime.spi.timer.WorkflowTimerClaim;
 import io.workflow.domain.runtime.spi.timer.WorkflowTimerScheduler;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -78,7 +79,8 @@ class WorkflowConfigurationTest {
                 mock(WorkflowStartReceiptStore.class),
                 mock(WorkflowSignalReceiptStore.class),
                 mock(WorkflowDispatchPublisher.class),
-                mock(WorkflowTimerScheduler.class)
+                mock(WorkflowTimerScheduler.class),
+                mock(ApplicationEventPublisher.class)
         );
         IdGenerator idGenerator = new UuidGenerator();
         Clock clock = Clock.fixed(Instant.parse("2026-12-05T00:00:00Z"), ZoneOffset.UTC);

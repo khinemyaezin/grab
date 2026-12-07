@@ -26,7 +26,7 @@ Load when adding a module, changing package layout, or wiring service dependenci
   - `{name}-domain` + `{name}-application` <- `{name}-adapter-persistence`
   - `framework` <- `{group}-http-contract` and `{group}-event-contract` (API-only; no adapters, handlers, repositories, or business logic)
   - `{group}-service` depends on its `{name}-application`, `{name}-adapter-persistence`, `{group}-http-contract`, `{group}-event-contract`, and consumed downstream `*-http-contract` / `*-event-contract` artifacts.
-  - `seller-bff` depends on `framework`, `logger-slf4j`, and downstream `*-http-contract` modules (`provided`-scoped `*-application` dependencies, if used for shared value/enum types, MUST be excluded from runtime packaging and NEVER used to bypass HTTP contracts).
+  - `seller-bff` depends on `framework`, `logger-slf4j`, downstream `*-http-contract` modules, and (as runtime broker transport assembly only, never imported in BFF source code) `redpanda-adapter` for consuming best-effort UI push streams via `framework.messaging` (`provided`-scoped `*-application` dependencies, if used for shared value/enum types, MUST be excluded from runtime packaging and NEVER used to bypass HTTP contracts).
   - **BFFs NEVER import domain `internal/` packages or domain JPA persistence adapters.**
   - **Domain services NEVER depend on BFFs (`seller-bff`) or expose public/HATEOAS APIs (`EntityModel`, `PagedModel`, `/api/...`).**
 

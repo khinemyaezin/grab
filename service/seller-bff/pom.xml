@@ -85,6 +85,11 @@
         </dependency>
         <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>redpanda-adapter</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
             <artifactId>account-http-contract</artifactId>
             <version>${project.version}</version>
         </dependency>

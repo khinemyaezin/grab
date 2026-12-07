@@ -1,8 +1,7 @@
 package com.grab.outbox.redpanda.adapter;
 
-import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
-import com.grab.redpanda.adapter.publisher.RedpandaPublisher;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
+import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionOutcome;
@@ -21,8 +20,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-@AutoConfiguration(before = RedpandaAdapterConfiguration.class)
-@ConditionalOnClass({RedpandaPublisher.class, RedpandaMessageHandler.class})
+@AutoConfiguration(beforeName = "com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration")
+@ConditionalOnClass({MessageBrokerPublisher.class, BrokerMessageHandler.class})
 @ConditionalOnProperty(prefix = "redpanda", name = "enabled", havingValue = "true")
 public class OutboxRedpandaAutoConfiguration {
 
@@ -49,17 +48,17 @@ public class OutboxRedpandaAutoConfiguration {
     @ConditionalOnProperty(prefix = "redpanda.producer", name = "enabled", havingValue = "true", matchIfMissing = true)
     @ConditionalOnMissingBean(RedpandaOutboxEventDispatcher.class)
     RedpandaOutboxEventDispatcher redpandaOutboxEventDispatcher(
-            RedpandaPublisher redpandaPublisher,
+            MessageBrokerPublisher brokerPublisher,
             RedpandaEventContractRegistry contractRegistry
     ) {
-        return new RedpandaOutboxEventDispatcher(redpandaPublisher, contractRegistry);
+        return new RedpandaOutboxEventDispatcher(brokerPublisher, contractRegistry);
     }
 
     @Bean
     @ConditionalOnProperty(prefix = "redpanda.consumer", name = "enabled", havingValue = "true", matchIfMissing = true)
     @Conditional(ConsumerGroupConfiguredCondition.class)
-    @ConditionalOnMissingBean(RedpandaMessageHandler.class)
-    RedpandaMessageHandler outboxContextRedpandaMessageHandler(
+    @ConditionalOnMissingBean(BrokerMessageHandler.class)
+    BrokerMessageHandler outboxContextRedpandaMessageHandler(
             RedpandaEventContractRegistry contractRegistry,
             ApplicationEventPublisher applicationEventPublisher
     ) {

@@ -12,21 +12,18 @@ import com.grab.outbox.redpanda.adapter.OutboxContextRedpandaMessageHandler;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContract;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractContributor;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractRegistry;
-import com.grab.redpanda.adapter.consumer.ConfiguredRedpandaMessageFilter;
+import com.grab.framework.messaging.consumer.BrokerMessageFilter;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
+import com.grab.framework.messaging.exception.InvalidBrokerMessageException;
+import com.grab.framework.messaging.exception.UnsupportedBrokerMessageException;
+import com.grab.framework.messaging.message.BrokerHeaders;
+import com.grab.framework.messaging.message.BrokerInboundMessage;
+import com.grab.redpanda.adapter.consumer.ConfiguredBrokerMessageFilter;
 import com.grab.redpanda.adapter.consumer.InboundMessageReader;
 import com.grab.redpanda.adapter.consumer.RedpandaConsumerErrorHandlerFactory;
 import com.grab.redpanda.adapter.consumer.RedpandaConsumerListener;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageFilter;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
-import com.grab.redpanda.adapter.exception.InvalidRedpandaMessageException;
-import com.grab.redpanda.adapter.exception.UnsupportedRedpandaMessageException;
-import com.grab.redpanda.adapter.message.RedpandaHeaders;
-import com.grab.redpanda.adapter.message.RedpandaInboundMessage;
+import com.grab.redpanda.adapter.consumer.RedpandaDeadLetterHeaders;
 import com.grab.service.contract.event.account.identity.IdentitySecurityManifestDeclaredIntegrationEvent;
-import com.grab.service.contract.event.account.merchant.MerchantSecurityManifestDeclaredIntegrationEvent;
-import com.grab.service.contract.event.channel.saleschannel.SalesChannelSecurityManifestDeclaredIntegrationEvent;
-import com.grab.service.contract.event.merchandising.catalog.CatalogSecurityManifestDeclaredIntegrationEvent;
-import com.grab.service.contract.event.merchandising.inventory.InventorySecurityManifestDeclaredIntegrationEvent;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -77,7 +74,7 @@ class AccountRedpandaConsumerPolicyTest {
     private static final Instant FIXED_NOW = Instant.parse("2026-12-03T12:00:00Z");
 
     @Mock
-    private RedpandaMessageHandler messageHandler;
+    private BrokerMessageHandler messageHandler;
 
     @Mock
     private Acknowledgment acknowledgment;
@@ -98,7 +95,7 @@ class AccountRedpandaConsumerPolicyTest {
     void acceptsAllAccountSubscribedManifestTypesAndSkipsIgnoredOrRejectsUnsubscribed() {
         List<String> subscribedEvents = subscribedManifestWireTypes();
         List<String> ignoredEvents = List.of("account.customer.registered");
-        RedpandaMessageFilter filter = new ConfiguredRedpandaMessageFilter(subscribedEvents, ignoredEvents);
+        BrokerMessageFilter filter = new ConfiguredBrokerMessageFilter(subscribedEvents, ignoredEvents);
         Clock fixedClock = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
         Duration replayWindow = Duration.ofDays(7);
         InboundMessageReader reader = new InboundMessageReader(replayWindow, fixedClock);
@@ -107,39 +104,39 @@ class AccountRedpandaConsumerPolicyTest {
         for (String wireType : subscribedEvents) {
             UUID eventId = UUID.randomUUID();
             ConsumerRecord<String, byte[]> record = buildRecord(
-                    eventId, wireType, 1, FIXED_NOW, RedpandaHeaders.JSON_CONTENT_TYPE, "{\"ok\":true}");
+                    eventId, wireType, 1, FIXED_NOW, BrokerHeaders.JSON_CONTENT_TYPE, "{\"ok\":true}");
             listener.onMessage(record, acknowledgment);
         }
 
-        verify(messageHandler, times(5)).handle(any(RedpandaInboundMessage.class));
+        verify(messageHandler, times(5)).handle(any(BrokerInboundMessage.class));
         verify(acknowledgment, times(5)).acknowledge();
 
         UUID ignoredId = UUID.randomUUID();
         ConsumerRecord<String, byte[]> ignoredRecord = buildRecord(
                 ignoredId, "account.customer.registered", 1, FIXED_NOW,
-                RedpandaHeaders.JSON_CONTENT_TYPE, "{\"ignored\":true}");
+                BrokerHeaders.JSON_CONTENT_TYPE, "{\"ignored\":true}");
         Acknowledgment ignoredAck = mock(Acknowledgment.class);
 
         listener.onMessage(ignoredRecord, ignoredAck);
 
         verify(ignoredAck).acknowledge();
-        verify(messageHandler, times(5)).handle(any(RedpandaInboundMessage.class));
+        verify(messageHandler, times(5)).handle(any(BrokerInboundMessage.class));
 
         UUID rejectedId = UUID.randomUUID();
         ConsumerRecord<String, byte[]> unsubscribedRecord = buildRecord(
                 rejectedId, "account.merchant.approved", 1, FIXED_NOW,
-                RedpandaHeaders.JSON_CONTENT_TYPE, "{}");
+                BrokerHeaders.JSON_CONTENT_TYPE, "{}");
         Acknowledgment unsubscribedAck = mock(Acknowledgment.class);
 
         assertThatThrownBy(() -> listener.onMessage(unsubscribedRecord, unsubscribedAck))
-                .isInstanceOf(UnsupportedRedpandaMessageException.class);
+                .isInstanceOf(UnsupportedBrokerMessageException.class);
         verify(unsubscribedAck, never()).acknowledge();
 
         UUID wrongVersionId = UUID.randomUUID();
         String identityWireType = AccountRedpandaEventContractsConfig.IDENTITY_SECURITY_MANIFEST_DECLARED;
         ConsumerRecord<String, byte[]> wrongVersionRecord = buildRecord(
                 wrongVersionId, identityWireType, 2, FIXED_NOW,
-                RedpandaHeaders.JSON_CONTENT_TYPE, "{}");
+                BrokerHeaders.JSON_CONTENT_TYPE, "{}");
         Acknowledgment wrongVersionAck = mock(Acknowledgment.class);
         RedpandaEventContractRegistry registry = accountRegistry();
         OutboxContextRedpandaMessageHandler realOutboxHandler = new OutboxContextRedpandaMessageHandler(
@@ -148,24 +145,24 @@ class AccountRedpandaConsumerPolicyTest {
                 reader, filter, realOutboxHandler);
 
         assertThatThrownBy(() -> contractAwareListener.onMessage(wrongVersionRecord, wrongVersionAck))
-                .isInstanceOf(UnsupportedRedpandaMessageException.class);
+                .isInstanceOf(UnsupportedBrokerMessageException.class);
         verify(wrongVersionAck, never()).acknowledge();
 
         List<String> pinnedEvents = List.of(identityWireType + ":1");
-        RedpandaMessageFilter pinnedFilter = new ConfiguredRedpandaMessageFilter(pinnedEvents, List.of());
+        BrokerMessageFilter pinnedFilter = new ConfiguredBrokerMessageFilter(pinnedEvents, List.of());
         RedpandaConsumerListener pinnedListener = new RedpandaConsumerListener(reader, pinnedFilter, messageHandler);
         Acknowledgment pinnedAck = mock(Acknowledgment.class);
 
         assertThatThrownBy(() -> pinnedListener.onMessage(wrongVersionRecord, pinnedAck))
-                .isInstanceOf(UnsupportedRedpandaMessageException.class);
+                .isInstanceOf(UnsupportedBrokerMessageException.class);
         verify(pinnedAck, never()).acknowledge();
-        verify(messageHandler, times(5)).handle(any(RedpandaInboundMessage.class));
+        verify(messageHandler, times(5)).handle(any(BrokerInboundMessage.class));
     }
 
     @Test
     void enforcesSevenDayReplayWindowAndRejectsMalformedMessages() {
         List<String> subscribedEvents = subscribedManifestWireTypes();
-        RedpandaMessageFilter filter = new ConfiguredRedpandaMessageFilter(subscribedEvents, List.of());
+        BrokerMessageFilter filter = new ConfiguredBrokerMessageFilter(subscribedEvents, List.of());
         Clock fixedClock = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
         Duration replayWindow = Duration.ofDays(7);
         InboundMessageReader reader = new InboundMessageReader(replayWindow, fixedClock);
@@ -175,53 +172,53 @@ class AccountRedpandaConsumerPolicyTest {
         Instant expiredTimestamp = FIXED_NOW.minus(Duration.ofDays(8));
         UUID expiredId = UUID.randomUUID();
         ConsumerRecord<String, byte[]> expiredRecord = buildRecord(
-                expiredId, wireType, 1, expiredTimestamp, RedpandaHeaders.JSON_CONTENT_TYPE, "{}");
+                expiredId, wireType, 1, expiredTimestamp, BrokerHeaders.JSON_CONTENT_TYPE, "{}");
 
         assertThatThrownBy(() -> listener.onMessage(expiredRecord, acknowledgment))
-                .isInstanceOf(InvalidRedpandaMessageException.class);
+                .isInstanceOf(InvalidBrokerMessageException.class);
 
         Instant withinWindowTimestamp = FIXED_NOW.minus(Duration.ofDays(6));
         UUID validId = UUID.randomUUID();
         ConsumerRecord<String, byte[]> validRecord = buildRecord(
-                validId, wireType, 1, withinWindowTimestamp, RedpandaHeaders.JSON_CONTENT_TYPE, "{}");
+                validId, wireType, 1, withinWindowTimestamp, BrokerHeaders.JSON_CONTENT_TYPE, "{}");
 
         listener.onMessage(validRecord, acknowledgment);
 
-        verify(messageHandler).handle(any(RedpandaInboundMessage.class));
+        verify(messageHandler).handle(any(BrokerInboundMessage.class));
         verify(acknowledgment).acknowledge();
 
         ConsumerRecord<String, byte[]> missingEventIdRecord = buildRecordWithRawHeaders(
                 null, wireType, "1", FIXED_NOW.toString(),
-                RedpandaHeaders.JSON_CONTENT_TYPE, "{}");
+                BrokerHeaders.JSON_CONTENT_TYPE, "{}");
 
         assertThatThrownBy(() -> listener.onMessage(missingEventIdRecord, acknowledgment))
-                .isInstanceOf(InvalidRedpandaMessageException.class);
+                .isInstanceOf(InvalidBrokerMessageException.class);
 
         ConsumerRecord<String, byte[]> invalidUuidRecord = buildRecordWithRawHeaders(
                 "not-a-uuid", wireType, "1", FIXED_NOW.toString(),
-                RedpandaHeaders.JSON_CONTENT_TYPE, "{}");
+                BrokerHeaders.JSON_CONTENT_TYPE, "{}");
 
         assertThatThrownBy(() -> listener.onMessage(invalidUuidRecord, acknowledgment))
-                .isInstanceOf(InvalidRedpandaMessageException.class);
+                .isInstanceOf(InvalidBrokerMessageException.class);
 
         UUID badContentTypeId = UUID.randomUUID();
         ConsumerRecord<String, byte[]> badContentTypeRecord = buildRecord(
                 badContentTypeId, wireType, 1, FIXED_NOW, "text/plain", "{}");
 
         assertThatThrownBy(() -> listener.onMessage(badContentTypeRecord, acknowledgment))
-                .isInstanceOf(InvalidRedpandaMessageException.class);
+                .isInstanceOf(InvalidBrokerMessageException.class);
 
         RedpandaEventContractRegistry registry = accountRegistry();
         OutboxContextRedpandaMessageHandler outboxHandler = new OutboxContextRedpandaMessageHandler(
                 registry, applicationEventPublisher);
-        RedpandaInboundMessage corruptJsonInbound = new RedpandaInboundMessage(
+        BrokerInboundMessage corruptJsonInbound = new BrokerInboundMessage(
                 UUID.randomUUID(),
                 wireType,
                 1,
                 "merchant",
                 FIXED_NOW,
                 "trace-1",
-                RedpandaHeaders.JSON_CONTENT_TYPE,
+                BrokerHeaders.JSON_CONTENT_TYPE,
                 Map.of(),
                 "not-json".getBytes(StandardCharsets.UTF_8),
                 "not-json",
@@ -231,7 +228,7 @@ class AccountRedpandaConsumerPolicyTest {
         );
 
         assertThatThrownBy(() -> outboxHandler.handle(corruptJsonInbound))
-                .isInstanceOf(InvalidRedpandaMessageException.class);
+                .isInstanceOf(InvalidBrokerMessageException.class);
         verifyNoInteractions(applicationEventPublisher);
     }
 
@@ -255,9 +252,9 @@ class AccountRedpandaConsumerPolicyTest {
         String wireType = AccountRedpandaEventContractsConfig.CATALOG_SECURITY_MANIFEST_DECLARED;
         UUID nonRetryableId = UUID.randomUUID();
         ConsumerRecord<String, byte[]> nonRetryableRecord = buildRecord(
-                nonRetryableId, wireType, 1, FIXED_NOW, RedpandaHeaders.JSON_CONTENT_TYPE, "{}");
-        InvalidRedpandaMessageException nonRetryableException =
-                new InvalidRedpandaMessageException("Malformed payload");
+                nonRetryableId, wireType, 1, FIXED_NOW, BrokerHeaders.JSON_CONTENT_TYPE, "{}");
+        InvalidBrokerMessageException nonRetryableException =
+                new InvalidBrokerMessageException("Malformed payload");
 
         boolean recovered = errorHandler.handleOne(
                 nonRetryableException, nonRetryableRecord, kafkaConsumer, listenerContainer);
@@ -270,12 +267,12 @@ class AccountRedpandaConsumerPolicyTest {
         String firstDltTopic = firstDltRecord.topic();
         assertThat(firstDltTopic).isEqualTo(DEAD_LETTER_TOPIC);
         Headers firstHeaders = firstDltRecord.headers();
-        assertHeaderEquals(firstHeaders, RedpandaHeaders.FAILED_CONSUMER_GROUP, GROUP_ID);
-        assertHeaderEquals(firstHeaders, RedpandaHeaders.FAILURE_CLASSIFICATION, "NON_RETRYABLE");
+        assertHeaderEquals(firstHeaders, RedpandaDeadLetterHeaders.FAILED_CONSUMER_GROUP, GROUP_ID);
+        assertHeaderEquals(firstHeaders, RedpandaDeadLetterHeaders.FAILURE_CLASSIFICATION, "NON_RETRYABLE");
 
         UUID transientId = UUID.randomUUID();
         ConsumerRecord<String, byte[]> transientRecord = buildRecord(
-                transientId, wireType, 1, FIXED_NOW, RedpandaHeaders.JSON_CONTENT_TYPE, "{}");
+                transientId, wireType, 1, FIXED_NOW, BrokerHeaders.JSON_CONTENT_TYPE, "{}");
         IllegalStateException transientException = new IllegalStateException("Transient DB error");
 
         boolean attempt1 = errorHandler.handleOne(transientException, transientRecord, kafkaConsumer, listenerContainer);
@@ -294,8 +291,8 @@ class AccountRedpandaConsumerPolicyTest {
         List<ProducerRecord<String, byte[]>> capturedDltRecords = allDltCaptor.getAllValues();
         ProducerRecord<String, byte[]> retryExhaustedDltRecord = capturedDltRecords.get(1);
         Headers retryHeaders = retryExhaustedDltRecord.headers();
-        assertHeaderEquals(retryHeaders, RedpandaHeaders.FAILED_CONSUMER_GROUP, GROUP_ID);
-        assertHeaderEquals(retryHeaders, RedpandaHeaders.FAILURE_CLASSIFICATION, "RETRY_EXHAUSTED");
+        assertHeaderEquals(retryHeaders, RedpandaDeadLetterHeaders.FAILED_CONSUMER_GROUP, GROUP_ID);
+        assertHeaderEquals(retryHeaders, RedpandaDeadLetterHeaders.FAILURE_CLASSIFICATION, "RETRY_EXHAUSTED");
     }
 
     @Test
@@ -319,14 +316,14 @@ class AccountRedpandaConsumerPolicyTest {
         byte[] rawPayload = payload.getBytes(StandardCharsets.UTF_8);
         UUID messageId = UUID.randomUUID();
 
-        RedpandaInboundMessage inboundMessage = new RedpandaInboundMessage(
+        BrokerInboundMessage inboundMessage = new BrokerInboundMessage(
                 messageId,
                 AccountRedpandaEventContractsConfig.IDENTITY_SECURITY_MANIFEST_DECLARED,
                 1,
                 "identity",
                 FIXED_NOW,
                 "trace-id-1",
-                RedpandaHeaders.JSON_CONTENT_TYPE,
+                BrokerHeaders.JSON_CONTENT_TYPE,
                 Map.of(),
                 rawPayload,
                 payload,
@@ -386,11 +383,11 @@ class AccountRedpandaConsumerPolicyTest {
             String payload
     ) {
         RecordHeaders headers = new RecordHeaders();
-        addHeaderIfPresent(headers, RedpandaHeaders.EVENT_ID, eventId);
-        addHeaderIfPresent(headers, RedpandaHeaders.EVENT_TYPE, eventType);
-        addHeaderIfPresent(headers, RedpandaHeaders.SCHEMA_VERSION, schemaVersion);
-        addHeaderIfPresent(headers, RedpandaHeaders.OCCURRED_AT, occurredAt);
-        addHeaderIfPresent(headers, RedpandaHeaders.CONTENT_TYPE, contentType);
+        addHeaderIfPresent(headers, BrokerHeaders.EVENT_ID, eventId);
+        addHeaderIfPresent(headers, BrokerHeaders.EVENT_TYPE, eventType);
+        addHeaderIfPresent(headers, BrokerHeaders.SCHEMA_VERSION, schemaVersion);
+        addHeaderIfPresent(headers, BrokerHeaders.OCCURRED_AT, occurredAt);
+        addHeaderIfPresent(headers, BrokerHeaders.CONTENT_TYPE, contentType);
         byte[] payloadBytes = payload.getBytes(StandardCharsets.UTF_8);
         return new ConsumerRecord<>(
                 TOPIC,

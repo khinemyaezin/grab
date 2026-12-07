@@ -1,10 +1,12 @@
 package com.grab.redpanda.adapter.consumer;
 
+import com.grab.framework.messaging.consumer.BrokerMessageFilter;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public final class ConfiguredRedpandaMessageFilter implements RedpandaMessageFilter {
+public final class ConfiguredBrokerMessageFilter implements BrokerMessageFilter {
 
     private static final String WILDCARD = "*";
     private static final String VERSION_SEPARATOR = ":";
@@ -15,7 +17,7 @@ public final class ConfiguredRedpandaMessageFilter implements RedpandaMessageFil
     private final Set<String> ignoredExact;
     private final Set<String> ignoredTypes;
 
-    public ConfiguredRedpandaMessageFilter(
+    public ConfiguredBrokerMessageFilter(
             List<String> subscribedEvents,
             List<String> ignoredEvents
     ) {

@@ -16,10 +16,10 @@ import com.grab.framework.security.SecurityManifest;
 import com.grab.framework.security.role.RoleDeclaration;
 import com.grab.framework.security.role.RoleDeclarationDeclaredIntegrationEvent;
 import com.grab.outbox.redpanda.adapter.OutboxRedpandaAutoConfiguration;
+import com.grab.framework.messaging.exception.UnsupportedBrokerMessageException;
+import com.grab.framework.messaging.message.BrokerHeaders;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
 import com.grab.redpanda.adapter.consumer.RedpandaConsumerListener;
-import com.grab.redpanda.adapter.exception.UnsupportedRedpandaMessageException;
-import com.grab.redpanda.adapter.message.RedpandaHeaders;
 import com.grab.service.account.identity.internal.adapter.inbound.event.IdentitySecurityManifestRegistrationListener;
 import com.grab.service.account.identity.internal.command.handler.RegisterSecurityManifestCommandHandler;
 import com.grab.service.account.identity.internal.command.handler.RevalidateSecurityManifestCommandHandler;
@@ -297,7 +297,7 @@ class AccountSecurityManifestRedpandaFlowTest {
 
             AtomicBoolean rejectedAck = new AtomicBoolean(false);
             assertThatThrownBy(() -> listener.onMessage(syntheticRecord("unknown.other.event", 1), () -> rejectedAck.set(true)))
-                    .isInstanceOf(UnsupportedRedpandaMessageException.class);
+                    .isInstanceOf(UnsupportedBrokerMessageException.class);
             assertThat(rejectedAck).isFalse();
 
             RoleDeclaration roleDeclaration = new RoleDeclaration(
@@ -357,10 +357,10 @@ class AccountSecurityManifestRedpandaFlowTest {
 
     private static ConsumerRecord<String, byte[]> syntheticRecord(String eventType, int schemaVersion) {
         RecordHeaders headers = new RecordHeaders();
-        headers.add(RedpandaHeaders.EVENT_ID, UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8));
-        headers.add(RedpandaHeaders.EVENT_TYPE, eventType.getBytes(StandardCharsets.UTF_8));
-        headers.add(RedpandaHeaders.SCHEMA_VERSION, Integer.toString(schemaVersion).getBytes(StandardCharsets.UTF_8));
-        headers.add(RedpandaHeaders.OCCURRED_AT, Instant.now().toString().getBytes(StandardCharsets.UTF_8));
+        headers.add(BrokerHeaders.EVENT_ID, UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8));
+        headers.add(BrokerHeaders.EVENT_TYPE, eventType.getBytes(StandardCharsets.UTF_8));
+        headers.add(BrokerHeaders.SCHEMA_VERSION, Integer.toString(schemaVersion).getBytes(StandardCharsets.UTF_8));
+        headers.add(BrokerHeaders.OCCURRED_AT, Instant.now().toString().getBytes(StandardCharsets.UTF_8));
         byte[] payload = "{}".getBytes(StandardCharsets.UTF_8);
         return new ConsumerRecord<>(TOPIC, 0, 99L, 0L, TimestampType.CREATE_TIME, 0, payload.length, "key", payload, headers, Optional.empty());
     }

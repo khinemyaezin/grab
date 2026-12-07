@@ -1,4 +1,4 @@
-package com.grab.redpanda.adapter.message;
+package com.grab.framework.messaging.message;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-public record RedpandaInboundMessage(
+public record BrokerInboundMessage(
         UUID messageId,
         String eventType,
         int schemaVersion,
@@ -22,7 +22,7 @@ public record RedpandaInboundMessage(
         long offset
 ) {
 
-    public RedpandaInboundMessage {
+    public BrokerInboundMessage {
         Objects.requireNonNull(messageId, "messageId is required");
         Objects.requireNonNull(eventType, "eventType is required");
         Objects.requireNonNull(occurredAt, "occurredAt is required");
@@ -30,11 +30,13 @@ public record RedpandaInboundMessage(
         Objects.requireNonNull(payload, "payload is required");
         Objects.requireNonNull(topic, "topic is required");
         headers = headers == null ? Map.of() : Map.copyOf(headers);
-        rawPayload = Arrays.copyOf(rawPayload, rawPayload.length);
+        int rawLength = rawPayload.length;
+        rawPayload = Arrays.copyOf(rawPayload, rawLength);
     }
 
     @Override
     public byte[] rawPayload() {
-        return Arrays.copyOf(rawPayload, rawPayload.length);
+        int rawLength = rawPayload.length;
+        return Arrays.copyOf(rawPayload, rawLength);
     }
 }

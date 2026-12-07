@@ -10,11 +10,11 @@ Outbound platform adapters provide technical capabilities driven by the applicat
 |---|---|---|
 | Storage Adapter | `storage-adapter-s3/` | Implements `FileStoragePort` using AWS S3 SDK (SeaweedFS S3 in local Compose). |
 | Outbox Infrastructure | `outbox-infrastructure/` | Transactional outbox event publishing, persistence, claim/retry engine, and consumer inbox deduplication. |
-| Outbox–Redpanda Bridge | `outbox-redpanda-adapter/` | Bridges `framework` outbox contracts (`OutboxEventDispatcher`, `OutboxDeliveryContext`) to `redpanda-adapter` (`RedpandaOutboxEventDispatcher`, `OutboxContextRedpandaMessageHandler`, `RedpandaEventContractRegistry`). |
+| Outbox–Redpanda Bridge | `outbox-redpanda-adapter/` | Bridges `framework` outbox contracts (`OutboxEventDispatcher`, `OutboxDeliveryContext`) to `framework.messaging` broker ports (`RedpandaOutboxEventDispatcher`, `OutboxContextRedpandaMessageHandler`, `RedpandaEventContractRegistry`). |
 | Scheduling Infrastructure | `scheduling-infrastructure/` | Cluster-singleton (ShedLock) and competing-worker scheduled job execution (`ModuleJobScheduler`, `OutboxScheduledJobs`, `InboxScheduledJobs`). |
 | Manifest Adapter Persistence | `manifest-adapter-persistence/` | Reusable security manifest persistence state and publication/query adapters. |
 | Workflow Infrastructure | `workflow-infrastructure/` | Saga orchestrations, step execution, compensating transactions, workflow outbox. |
-| Redpanda Adapter | `redpanda-adapter/` | Kafka/Redpanda transport (`RedpandaPublisher`, `RedpandaConsumerListener`, DLT error handling) decoupled from outbox and domain types. |
+| Redpanda Adapter | `redpanda-adapter/` | Kafka/Redpanda transport implementing `framework.messaging` ports (`MessageBrokerPublisher`, `MessageBrokerSubscriber`, `RedpandaConsumerListener`, DLT error handling) decoupled from outbox and domain types. |
 | Logger Adapter | `logger-slf4j/` | Structured SLF4J logging and MDC `TraceContext` implementation. |
 
 ## Rules
@@ -30,9 +30,10 @@ Outbound platform adapters provide technical capabilities driven by the applicat
 - Scheduled polling/cleanup jobs are registered with `scheduling-infrastructure` (`ShedLockSingletonJobExecutor` for singleton cleanup/sweeper jobs) using each module's own `DataSource` and schema.
 
 ### 3. Redpanda Event Transport (`redpanda-adapter`) & Outbox Bridge (`outbox-redpanda-adapter`)
-- `redpanda-adapter` owns Kafka/Redpanda producer, consumer, filtering, and dead-letter transport (`RedpandaPublisher`, `RedpandaConsumerListener`).
-- `outbox-redpanda-adapter` implements `OutboxEventDispatcher` via `RedpandaOutboxEventDispatcher` and `RedpandaMessageHandler` via `OutboxContextRedpandaMessageHandler`, keeping `outbox-infrastructure` and `redpanda-adapter` independent of each other.
-- Kafka client dependencies (`spring-kafka`) belong strictly in `redpanda-adapter`, `outbox-redpanda-adapter` (transitively), and service runtime assembly—NEVER in `*-domain`, `*-application`, `*-adapter-persistence`, `outbox-infrastructure`, or `*-event-contract`.
+- `framework` (`com.grab.framework.messaging`) owns the API-only broker port contracts (`MessageBrokerPublisher`, `MessageBrokerSubscriber`, `BrokerMessageHandler`, `BrokerMessageFilter`, `BrokerOutboundMessage`, `BrokerInboundMessage`, `BrokerHeaders`, sealed `NonRetryableBrokerMessageException`).
+- `redpanda-adapter` owns Kafka/Redpanda producer, consumer, `ConfiguredBrokerMessageFilter`, and dead-letter transport (`KafkaTemplateRedpandaPublisher`, `RedpandaMessageBrokerSubscriber`, `RedpandaConsumerListener`, `RedpandaConsumerErrorHandlerFactory`).
+- `outbox-redpanda-adapter` implements `OutboxEventDispatcher` via `RedpandaOutboxEventDispatcher` and `BrokerMessageHandler` via `OutboxContextRedpandaMessageHandler`, depending on `framework.messaging` ports in production code (enforced by ArchUnit) while keeping `outbox-infrastructure` and `redpanda-adapter` independent of each other.
+- Kafka client dependencies (`spring-kafka`) belong strictly in `redpanda-adapter`, `outbox-redpanda-adapter` (transitively), and service/BFF runtime assembly—NEVER imported in `*-domain`, `*-application`, `*-adapter-persistence`, `outbox-infrastructure`, `*-event-contract`, `outbox-redpanda-adapter` production code, or `seller-bff` source code.
 
 ### 4. Manifest Adapter Persistence (`manifest-adapter-persistence`)
 - Implements the framework security manifest publication ports and reusable JPA publication state mapping.

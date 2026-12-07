@@ -10,10 +10,10 @@ import com.grab.framework.outbox.OutboxDispatchMetadata;
 import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.outbox.SerializedEvent;
 import com.grab.outbox.redpanda.adapter.OutboxRedpandaAutoConfiguration;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
+import com.grab.framework.messaging.message.BrokerHeaders;
+import com.grab.framework.messaging.message.BrokerInboundMessage;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
-import com.grab.redpanda.adapter.message.RedpandaHeaders;
-import com.grab.redpanda.adapter.message.RedpandaInboundMessage;
 import com.grab.service.account.identity.internal.adapter.inbound.event.InventoryScopeDisplayProjectionListener;
 import com.grab.service.account.identity.internal.adapter.inbound.event.MerchantScopeDisplayProjectionListener;
 import com.grab.service.account.identity.internal.command.handler.UpdateScopeDisplayCommandHandler;
@@ -133,7 +133,7 @@ class ScopeDisplayProjectionFlowTest {
     @Test
     void projectsInventoryLocationDisplayFromRedpandaInboundMessage() {
         contextRunner.run(context -> {
-            RedpandaMessageHandler handler = context.getBean(RedpandaMessageHandler.class);
+            BrokerMessageHandler handler = context.getBean(BrokerMessageHandler.class);
             InMemoryScopeDisplayStore store = context.getBean(InMemoryScopeDisplayStore.class);
             Instant newerTime = Instant.parse("2026-12-05T12:00:00Z");
             Instant olderTime = Instant.parse("2026-12-05T11:00:00Z");
@@ -173,7 +173,7 @@ class ScopeDisplayProjectionFlowTest {
     }
 
     private static void handleInboundLocationEvent(
-            RedpandaMessageHandler handler,
+            BrokerMessageHandler handler,
             LocationDisplayChangedIntegrationEvent event,
             UUID eventId,
             Instant occurredAt
@@ -182,14 +182,14 @@ class ScopeDisplayProjectionFlowTest {
         SerializedEvent serialized = serializer.serialize(event);
         String payload = serialized.payload();
         byte[] rawPayload = payload.getBytes(StandardCharsets.UTF_8);
-        RedpandaInboundMessage message = new RedpandaInboundMessage(
+        BrokerInboundMessage message = new BrokerInboundMessage(
                 eventId,
                 AccountRedpandaEventContractsConfig.INVENTORY_LOCATION_DISPLAY_CHANGED,
                 1,
                 event.locationId(),
                 occurredAt,
                 "trace-inv-1",
-                RedpandaHeaders.JSON_CONTENT_TYPE,
+                BrokerHeaders.JSON_CONTENT_TYPE,
                 Map.of(),
                 rawPayload,
                 payload,

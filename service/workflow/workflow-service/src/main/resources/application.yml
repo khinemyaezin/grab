@@ -76,6 +76,9 @@ logging:
 workflow:
   workers-enabled: ${WORKFLOW_WORKERS_ENABLED:true}
   starts-enabled: ${WORKFLOW_STARTS_ENABLED:true}
+  ui-events:
+    enabled: ${WORKFLOW_UI_EVENTS_ENABLED:true}
+    topic: ${NOTIFICATION_TOPIC:grab.notifications.v1}
   timer:
     fixed-delay-ms: ${WORKFLOW_TIMER_FIXED_DELAY_MS:1000}
     lease: ${WORKFLOW_TIMER_LEASE:PT60S}
