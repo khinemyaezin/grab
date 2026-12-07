@@ -36,10 +36,4 @@ public interface WorkflowExecutionJpaRepository extends JpaRepository<WorkflowEx
             Instant updatedAt,
             Pageable pageable
     );
-
-    Optional<WorkflowExecutionEntity> findByDefinitionNameAndDefinitionVersionAndCallerScope(
-            String definitionName,
-            int definitionVersion,
-            String callerScope
-    );
 }

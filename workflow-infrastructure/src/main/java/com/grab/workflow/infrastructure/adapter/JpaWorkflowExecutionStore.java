@@ -17,7 +17,9 @@ import io.workflow.domain.runtime.spi.persistence.WorkflowExecutionRepository;
 import io.workflow.domain.runtime.spi.persistence.WorkflowStoredExecution;
 import org.springframework.dao.OptimisticLockingFailureException;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -46,31 +48,52 @@ public final class JpaWorkflowExecutionStore implements
 
     @Override
     public WorkflowStoredExecution create(WorkflowStoredExecution storedExecution) {
+        Objects.requireNonNull(storedExecution, "storedExecution");
         WorkflowExecutionEntity entity = WorkflowExecutionEntity.empty();
-        return persist(storedExecution, entity);
+        return persist(storedExecution, entity, Map.of());
     }
 
     @Override
     public WorkflowStoredExecution save(WorkflowStoredExecution storedExecution) {
         Objects.requireNonNull(storedExecution, "storedExecution");
         WorkflowExecutionState state = storedExecution.state();
-        WorkflowExecutionEntity entity = executionRepository.findById(state.executionId())
-                .orElseThrow(() -> new WorkflowConcurrencyException(state.executionId(), null));
+        String executionId = state.executionId();
+        Optional<WorkflowExecutionEntity> found = executionRepository.findById(executionId);
+        WorkflowExecutionEntity entity = found
+                .orElseThrow(() -> new WorkflowConcurrencyException(executionId, null));
         Long actualVersion = entity.getVersion();
         if (actualVersion != null && actualVersion != storedExecution.version()) {
-            throw new WorkflowConcurrencyException(state.executionId(), null);
+            throw new WorkflowConcurrencyException(executionId, null);
         }
-        entity.setTransitionRevision(entity.getTransitionRevision() + 1);
-        return persist(storedExecution, entity);
+        long nextRevision = entity.getTransitionRevision() + 1;
+        entity.setTransitionRevision(nextRevision);
+        Map<String, WorkflowNodeExecutionEntity> existingNodes = loadExistingNodes(executionId);
+        return persist(storedExecution, entity, existingNodes);
     }
 
-    private WorkflowStoredExecution persist(WorkflowStoredExecution storedExecution, WorkflowExecutionEntity entity) {
+    private Map<String, WorkflowNodeExecutionEntity> loadExistingNodes(String executionId) {
+        List<WorkflowNodeExecutionEntity> rows = nodeRepository.findByExecutionIdOrderByNodeIdAsc(executionId);
+        Map<String, WorkflowNodeExecutionEntity> byNodeId = new LinkedHashMap<>();
+        for (WorkflowNodeExecutionEntity row : rows) {
+            String nodeId = row.getNodeId();
+            byNodeId.put(nodeId, row);
+        }
+        return byNodeId;
+    }
+
+    private WorkflowStoredExecution persist(
+            WorkflowStoredExecution storedExecution,
+            WorkflowExecutionEntity entity,
+            Map<String, WorkflowNodeExecutionEntity> existingNodes
+    ) {
         WorkflowExecutionState state = storedExecution.state();
         mapExecution(storedExecution, entity);
         try {
             WorkflowExecutionEntity saved = executionRepository.saveAndFlush(entity);
-            saveNodes(state, saved.getId());
-            long nextVersion = saved.getVersion() == null ? 0L : saved.getVersion();
+            String savedId = saved.getId();
+            saveNodes(state, savedId, existingNodes);
+            Long savedVersion = saved.getVersion();
+            long nextVersion = savedVersion == null ? 0L : savedVersion;
             return new WorkflowStoredExecution(
                     storedExecution.callerScope(),
                     storedExecution.payloadVersion(),
@@ -89,8 +112,8 @@ public final class JpaWorkflowExecutionStore implements
     public Optional<WorkflowStoredExecution> find(String executionId, WorkflowDefinition<?, ?> definition) {
         Objects.requireNonNull(executionId, "executionId");
         Objects.requireNonNull(definition, "definition");
-        return executionRepository.findForTransition(executionId)
-                .map(entity -> toStored(entity, definition));
+        Optional<WorkflowExecutionEntity> found = executionRepository.findForTransition(executionId);
+        return found.map(entity -> toStored(entity, definition));
     }
 
     @Override
@@ -112,30 +135,39 @@ public final class JpaWorkflowExecutionStore implements
         entity.setOutputsJson(writeJson(state.outputs()));
         entity.setChoicesJson(writeJson(state.choices()));
         entity.setAcceptedSignalsJson(writeJson(state.acceptedSignals()));
-        entity.setErrorMessage(state.failureReason());
-        entity.setFailureReason(state.failureReason());
+        String failureReason = state.failureReason();
+        entity.setErrorMessage(failureReason);
+        entity.setFailureReason(failureReason);
         if (entity.getCreatedAt() == null) {
             entity.setCreatedAt(storedExecution.createdAt());
         }
         entity.setUpdatedAt(storedExecution.updatedAt());
     }
 
-    private void saveNodes(WorkflowExecutionState state, String executionId) {
+    private void saveNodes(
+            WorkflowExecutionState state,
+            String executionId,
+            Map<String, WorkflowNodeExecutionEntity> existingNodes
+    ) {
         for (NodeExecution node : state.nodes().values()) {
-            saveNode(executionId, node);
+            saveNode(executionId, node, existingNodes);
         }
         for (NodeExecution node : state.compensationNodes().values()) {
-            saveNode(executionId, node);
+            saveNode(executionId, node, existingNodes);
         }
         nodeRepository.flush();
     }
 
-    private void saveNode(String executionId, NodeExecution node) {
-        WorkflowNodeExecutionEntity.Pk pk = new WorkflowNodeExecutionEntity.Pk(executionId, node.nodeId());
-        WorkflowNodeExecutionEntity entity = nodeRepository.findById(pk)
-                .orElseGet(WorkflowNodeExecutionEntity::empty);
+    private void saveNode(
+            String executionId,
+            NodeExecution node,
+            Map<String, WorkflowNodeExecutionEntity> existingNodes
+    ) {
+        String nodeId = node.nodeId();
+        WorkflowNodeExecutionEntity existing = existingNodes.get(nodeId);
+        WorkflowNodeExecutionEntity entity = existing != null ? existing : WorkflowNodeExecutionEntity.empty();
         entity.setExecutionId(executionId);
-        entity.setNodeId(node.nodeId());
+        entity.setNodeId(nodeId);
         entity.setBranchId(node.phase().name());
         entity.setPhase(node.phase());
         entity.setLogicalOperationId(node.logicalOperationId());
@@ -152,12 +184,14 @@ public final class JpaWorkflowExecutionStore implements
     }
 
     private WorkflowStoredExecution toStored(WorkflowExecutionEntity entity, WorkflowDefinition<?, ?> definition) {
-        List<WorkflowNodeExecutionEntity> nodeEntities = nodeRepository.findByExecutionIdOrderByNodeIdAsc(entity.getId());
+        String executionId = entity.getId();
+        List<WorkflowNodeExecutionEntity> nodeEntities = nodeRepository.findByExecutionIdOrderByNodeIdAsc(executionId);
         WorkflowExecutionState state = snapshotCodec.restore(entity, nodeEntities, definition);
-        String idempotencyKey = startReceiptRepository.findByExecutionId(entity.getId())
+        String idempotencyKey = startReceiptRepository.findByExecutionId(executionId)
                 .map(receipt -> receipt.getIdempotencyKey())
-                .orElseThrow(() -> new IllegalStateException("Execution is missing its start receipt: " + entity.getId()));
-        long version = entity.getVersion() == null ? 0L : entity.getVersion();
+                .orElseThrow(() -> new IllegalStateException("Execution is missing its start receipt: " + executionId));
+        Long entityVersion = entity.getVersion();
+        long version = entityVersion == null ? 0L : entityVersion;
         return new WorkflowStoredExecution(
                 entity.getCallerScope(),
                 entity.getPayloadVersion(),

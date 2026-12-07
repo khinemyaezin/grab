@@ -10,6 +10,8 @@ import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
 import com.grab.service.contract.event.merchandising.catalog.CatalogSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.inventory.InventorySecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.inventory.LocationDisplayChangedIntegrationEvent;
+import com.grab.workflow.infrastructure.event.WorkflowTaskDispatchEvent;
+import com.grab.workflow.infrastructure.event.WorkflowTaskOutcomeEvent;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -53,6 +55,10 @@ class MerchandisingRedpandaWiringTest {
                     assertThat(registry.findByEventClass(InventorySecurityManifestDeclaredIntegrationEvent.class))
                             .isPresent();
                     assertThat(registry.findByEventClass(LocationDisplayChangedIntegrationEvent.class))
+                            .isPresent();
+                    assertThat(registry.findByEventClass(WorkflowTaskDispatchEvent.class))
+                            .isPresent();
+                    assertThat(registry.findByEventClass(WorkflowTaskOutcomeEvent.class))
                             .isPresent();
                 });
     }

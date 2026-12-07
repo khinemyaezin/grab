@@ -21,6 +21,8 @@ public class SellerCatalogRootController {
         model.add(SellerProductApiLinks.getProduct(null));
         model.add(SellerProductApiLinks.getVariant(null, null));
         model.add(SellerProductApiLinks.createProduct());
+        model.add(SellerWorkflowApiLinks.createSellableProduct());
+        model.add(SellerWorkflowApiLinks.getCreateSellableProduct(null));
 
         model.add(SellerCategoryApiLinks.getLeafNodes(null));
         model.add(SellerCategoryApiLinks.getCategoryTree(null));

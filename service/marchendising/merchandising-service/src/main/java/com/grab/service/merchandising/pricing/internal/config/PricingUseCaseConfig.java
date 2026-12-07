@@ -8,10 +8,12 @@ import com.pricing.application.port.inbound.CreatePriceListUseCase;
 import com.pricing.application.port.inbound.CreatePricePreferenceUseCase;
 import com.pricing.application.port.inbound.CreatePriceSetUseCase;
 import com.pricing.application.port.inbound.CreateVariantPriceAssignmentUseCase;
+import com.pricing.application.port.inbound.CreateVariantPriceSetsBatchUseCase;
 import com.pricing.application.port.inbound.DeletePriceListUseCase;
 import com.pricing.application.port.inbound.DeletePricePreferenceUseCase;
 import com.pricing.application.port.inbound.DeletePriceSetForDeletedVariantUseCase;
 import com.pricing.application.port.inbound.DeletePriceSetUseCase;
+import com.pricing.application.port.inbound.DeletePriceSetsBatchUseCase;
 import com.pricing.application.port.inbound.GetPriceListUseCase;
 import com.pricing.application.port.inbound.GetPricePreferenceUseCase;
 import com.pricing.application.port.inbound.GetPriceSetUseCase;
@@ -37,10 +39,12 @@ import com.pricing.application.service.CreatePriceListService;
 import com.pricing.application.service.CreatePricePreferenceService;
 import com.pricing.application.service.CreatePriceSetService;
 import com.pricing.application.service.CreateVariantPriceAssignmentService;
+import com.pricing.application.service.CreateVariantPriceSetsBatchService;
 import com.pricing.application.service.DeletePriceListService;
 import com.pricing.application.service.DeletePricePreferenceService;
 import com.pricing.application.service.DeletePriceSetForDeletedVariantService;
 import com.pricing.application.service.DeletePriceSetService;
+import com.pricing.application.service.DeletePriceSetsBatchService;
 import com.pricing.application.service.GetPriceListService;
 import com.pricing.application.service.GetPricePreferenceService;
 import com.pricing.application.service.GetPriceSetService;
@@ -284,6 +288,20 @@ public class PricingUseCaseConfig {
             VariantPriceSetLinkQueryPort variantPriceSetLinkQueryPort
     ) {
         return new ListVariantIdsForPriceSetService(variantPriceSetLinkQueryPort);
+    }
+
+    @Bean
+    public CreateVariantPriceSetsBatchUseCase createVariantPriceSetsBatchUseCase(
+            CreateVariantPriceAssignmentUseCase createVariantPriceAssignmentUseCase
+    ) {
+        return new CreateVariantPriceSetsBatchService(createVariantPriceAssignmentUseCase);
+    }
+
+    @Bean
+    public DeletePriceSetsBatchUseCase deletePriceSetsBatchUseCase(
+            DeletePriceSetUseCase deletePriceSetUseCase
+    ) {
+        return new DeletePriceSetsBatchService(deletePriceSetUseCase);
     }
 }
 

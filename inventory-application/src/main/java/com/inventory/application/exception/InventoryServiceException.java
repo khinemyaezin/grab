@@ -63,6 +63,8 @@ public class InventoryServiceException extends DomainException {
             case InventoryServiceError.AllocationFailed e ->
                     "Unable to allocate stock for sku=" + e.sku() + ", quantity=" + e.quantity()
                             + " (" + e.reasonCode() + ")";
+            case InventoryServiceError.ChannelStockPathMissing e ->
+                    "Missing inventory stock path for salesChannel: " + e.salesChannelId();
         };
     }
 }

@@ -21,6 +21,10 @@ import com.catalog.adapter.persistence.mapper.impl.ProductJpaAssemblerImpl;
 import com.catalog.adapter.persistence.mapper.impl.ProductPublicationJpaAssemblerImpl;
 import com.catalog.adapter.persistence.mapper.impl.VariantTypeJpaAssemblerImpl;
 import com.catalog.adapter.persistence.outbox.CatalogProcessedEvent;
+import com.catalog.adapter.persistence.outbox.CatalogWorkflowStepReceiptEntity;
+import com.grab.workflow.infrastructure.participant.JpaWorkflowStepReceiptStore;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptRepository;
 import com.catalog.adapter.persistence.repository.*;
 import com.catalog.adapter.persistence.repository.impl.*;
 import com.catalog.adapter.persistence.specification.ProductSearchSpecification;
@@ -80,6 +84,26 @@ public class CatalogPersistenceConfig {
         ProcessedEventRepository repository = new JpaProcessedEventRepository<>(entityManager, CatalogProcessedEvent.class, CatalogProcessedEvent::of);
         UnaryOperator<ProcessedEventRepository> observe = decorator.getIfAvailable(UnaryOperator::identity);
         return observe.apply(repository);
+    }
+
+    @Bean("catalogWorkflowStepReceiptRepository")
+    public WorkflowStepReceiptRepository catalogWorkflowStepReceiptRepository(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(CatalogWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                CatalogWorkflowStepReceiptEntity.class,
+                CatalogWorkflowStepReceiptEntity::from
+        );
+    }
+
+    @Bean("catalogWorkflowStepReceiptCleaner")
+    public WorkflowStepReceiptCleaner catalogWorkflowStepReceiptCleaner(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(CatalogWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                CatalogWorkflowStepReceiptEntity.class,
+                CatalogWorkflowStepReceiptEntity::from
+        );
     }
 
     @Bean

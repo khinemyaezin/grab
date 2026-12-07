@@ -6,8 +6,8 @@
 
 - **Language & Build**: Java 21 (`jar` packaging), `com.coolstuff.ecommerce.grab:workflow-infrastructure:0.0.1`
 - **Core Domain SDK**: `io.workflow.domain:workflow-core`, `io.workflow.domain:workflow-participant` (`1.0.0-SNAPSHOT`), `workflow-testkit` (test)
-- **Persistence & Messaging**: Spring Boot Data JPA, PostgreSQL (`42.7.12` test), Hibernate `@Version` + `PESSIMISTIC_WRITE`, `outbox-infrastructure`, `scheduling-infrastructure`, `framework` (`DomainEventProducer`, `Id`, `Loggers`)
-- **Serialization & Testing**: Jackson (`jackson-databind`, `jackson-datatype-jsr310`), Lombok/MapStruct, JUnit 5, Spring Boot Test, PostgreSQL Testcontainers
+- **Persistence & Messaging**: Spring Boot Data JPA, PostgreSQL (`42.7.12` test), Hibernate `@Version` + `PESSIMISTIC_WRITE` (`SKIP LOCKED` on timer claims), `outbox-infrastructure`, `framework` (`DomainEventProducer`, `Id`, `Loggers`)
+- **Serialization & Testing**: Jackson (`jackson-databind`, `jackson-datatype-jsr310`), Lombok (optional), JUnit 5, Spring Boot Test, PostgreSQL Testcontainers
 
 ```mermaid
 flowchart LR
@@ -49,7 +49,6 @@ workflow-infrastructure/
     │   ├── config/                   # Spring @Configuration exposing infra beans
     │   ├── entity/                   # JPA entities for executions, nodes, receipts, timers
     │   ├── event/                    # Framework Event wrappers around wire messages
-    │   ├── mapper/                   # MapStruct CentralMapperConfig
     │   ├── outbox/                   # WorkflowOutboxEvent JPA entity extending outbox base
     │   ├── participant/              # Participant step executor, listener, receipt store/retention
     │   ├── repository/jpa/           # Spring Data JPA interfaces with pessimistic locks
@@ -107,7 +106,7 @@ workflow-infrastructure/
 2. `WorkflowStepDispatchExecutor.handle(event)` unwraps `WorkflowTaskDispatchMessage` and opens a `PROPAGATION_REQUIRES_NEW` transaction.
 3. Inside the transaction, `receiptRepository.findByLogicalOperationId(...)` replays any existing `WorkflowStepReceipt` directly as a `WorkflowTaskOutcomeEvent` without re-invoking the handler.
 4. On a miss, `invokeHandler(...)` deserializes `payloadJson` and runs `WorkflowStepHandler.invoke(...)` (`FORWARD`) or `CompensableStepHandler.compensate(...)` (`COMPENSATION`, returning `WorkflowUnit.INSTANCE`), persists a `SUCCEEDED` `WorkflowStepReceipt` via `saveIfAbsent(...)` (replaying on `ConcurrentReceiptRaceException`), and publishes `WorkflowTaskOutcomeEvent`.
-5. `DomainException`, `IllegalArgumentException`, and `SecurityException` are persisted as `NON_RETRYABLE` `FAILED` receipts; any other `RuntimeException` emits a `RETRYABLE` `WorkflowTaskOutcomeEvent` without writing a receipt so retries can re-execute.
+5. `DomainException` with non-`INTERNAL` categories, `WorkflowPayloadCodecException`, handler contract violations, `IllegalArgumentException`, and `SecurityException` are persisted as `NON_RETRYABLE` `FAILED` receipts (with `REQUIRES_NEW` replay on concurrent receipt race); `DomainException` with `ErrorCategory.INTERNAL` and any other `RuntimeException` emit a `RETRYABLE` `WorkflowTaskOutcomeEvent` without writing a receipt so retries can re-execute.
 
 ### 3. Timer Lease Claiming & Execution Retention
 1. A worker calls `JpaWorkflowTimerScheduler.claimDue(now, limit, lease)`, locking `SCHEDULED` (`dueAt <= now`) and expired `CLAIMED` (`leaseExpiresAt <= now`) rows via `PESSIMISTIC_WRITE`, assigning a `UUID` `claimToken`, and returning `WorkflowTimerClaim` records.
@@ -118,7 +117,7 @@ workflow-infrastructure/
 
 - **Hybrid Relational + JSON Storage**: Queryable metadata (`status`, `caller_scope`, `node_generation`, `attempts`, `deadline_at`, `retry_at`) lives in indexed relational columns, while typed inputs/outputs/results live in `TEXT` JSON columns verified on restore by `WorkflowSnapshotCodec`.
 - **Event Bridge Pattern**: `WorkflowTaskDispatchEvent` and `WorkflowTaskOutcomeEvent` decouple `workflow-participant` (pure JDK 21) from `com.grab.framework.domain.Event` without leaking framework types into `workflow-domain`.
-- **Gotcha — `WorkflowSnapshotCodec` Re-validates Every Field on Restore**: `restore(...)` re-serializes decoded objects and compares `JsonNode` trees against stored JSON (`verifyValue(...)`), and recalculates compensation inputs via `CompensationDefinition.buildInput(...)`. Changing a payload class shape without bumping `payloadVersion` or migrating JSON will fail `find(...)` with `IllegalStateException`.
+- **Gotcha — `WorkflowSnapshotCodec` Re-validates Every Field on Restore**: `restore(...)` re-serializes decoded objects and compares `JsonNode` trees against stored JSON (`verifyValue(...)`, normalizing numeric scale and treating missing vs `null` optional fields as equivalent), and recalculates compensation inputs via `CompensationDefinition.buildInput(...)`. Breaking payload field renames/removals without bumping `payloadVersion` or migrating JSON will fail `find(...)` with `IllegalStateException`.
 - **Gotcha — Pessimistic + Optimistic Dual Locking**: `JpaWorkflowExecutionStore.find(...)` takes a `PESSIMISTIC_WRITE` row lock (`for no key update`), AND `save(...)` also checks Hibernate `@Version`; always perform `find` -> transition -> `save` inside a single active JPA transaction.
 - **Gotcha — `JpaWorkflowExecutionStore.toStored(...)` Requires a Start Receipt**: `find(...)` looks up `startReceiptRepository.findByExecutionId(...)` and throws `IllegalStateException` if missing; tests and callers inserting `WorkflowExecutionEntity` directly must also insert its `WorkflowStartReceipt`.
 - **Gotcha — `WorkflowStepReceipt` No Longer Checks Payload Equality**: `WorkflowStepDispatchExecutor` dedupes strictly by `logicalOperationId` (matching S2 removal), assuming the orchestrator keeps inputs immutable per `logicalOperationId`.

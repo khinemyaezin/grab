@@ -33,6 +33,11 @@ public class SellerHttpClientsConfig {
         return createClient(builder, properties.channel());
     }
 
+    @Bean(name = "workflowWebClient")
+    public WebClient workflowWebClient(WebClient.Builder builder, SellerHttpClientsProperties properties) {
+        return createClient(builder, properties.workflow());
+    }
+
     private WebClient createClient(WebClient.Builder builder, SellerHttpClientsProperties.ClientProperties config) {
         HttpClient httpClient = HttpClient.create()
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) config.connectTimeout().toMillis())

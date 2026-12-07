@@ -4,17 +4,21 @@ import com.catalog.adapter.persistence.outbox.CatalogOutboxEvent;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.inbox.ProcessedEventRepository;
 import com.grab.framework.outbox.OutboxEventDispatcher;
+import com.grab.framework.scheduling.SingletonJob;
 import com.grab.framework.scheduling.SingletonJobExecutor;
 import com.grab.outbox.infrastructure.core.port.in.DeliverOutboxEventsUseCase;
 import com.grab.outbox.infrastructure.inbox.ObservedProcessedEventRepository;
 import com.grab.outbox.infrastructure.inbox.ProcessedEventRetention;
 import com.grab.outbox.infrastructure.module.OutboxModule;
+import com.grab.scheduling.infrastructure.ClusterSingletonTask;
 import com.grab.scheduling.infrastructure.InboxScheduledJobs;
 import com.grab.scheduling.infrastructure.ModuleJobScheduler;
 import com.grab.scheduling.infrastructure.OutboxScheduledJobs;
 import com.grab.scheduling.infrastructure.ScheduledJob;
 import com.grab.scheduling.infrastructure.ShedLockSingletonJobExecutor;
+import com.grab.workflow.infrastructure.participant.WorkflowStepReceiptRetention;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -100,11 +104,23 @@ public class CatalogModuleOutboxConfig {
                 "catalog", processedEvents, transactionManager, retention, batchSize);
     }
 
+    @Bean("catalogWorkflowStepReceiptRetention")
+    public WorkflowStepReceiptRetention catalogWorkflowStepReceiptRetention(
+            @Qualifier("catalogWorkflowStepReceiptCleaner") WorkflowStepReceiptCleaner receiptCleaner,
+            @Qualifier("catalogTransactionManager") PlatformTransactionManager transactionManager,
+            @Value("${catalog.workflow.receipt.retention-ms:1209600000}") long retentionMs,
+            @Value("${catalog.workflow.receipt.cleanup-batch-size:1000}") int batchSize
+    ) {
+        Duration retention = Duration.ofMillis(retentionMs);
+        return new WorkflowStepReceiptRetention("catalog", receiptCleaner, transactionManager, retention, batchSize);
+    }
+
     @Bean("catalogJobScheduler")
     public ModuleJobScheduler catalogJobScheduler(
             @Qualifier("catalogOutboxModule") OutboxModule<CatalogOutboxEvent> outbox,
             @Qualifier("catalogSingletonJobExecutor") SingletonJobExecutor executor,
             @Qualifier("catalogProcessedEventRetention") ProcessedEventRetention inbox,
+            @Qualifier("catalogWorkflowStepReceiptRetention") WorkflowStepReceiptRetention workflowReceipts,
             Environment environment
     ) {
         DeliverOutboxEventsUseCase<Long> delivery = outbox.delivery();
@@ -112,6 +128,19 @@ public class CatalogModuleOutboxConfig {
                 delivery::cleanupPublished, executor, environment);
         List<ScheduledJob> jobs = new ArrayList<>(outboxJobs);
         jobs.add(InboxScheduledJobs.of("catalog", inbox::purgeExpired, executor, environment));
+        SingletonJob receiptJob = new SingletonJob(
+                "catalog.workflow.receipt.cleanup",
+                Duration.ofMinutes(30),
+                Duration.ofMinutes(10)
+        );
+        ClusterSingletonTask receiptTask = new ClusterSingletonTask(
+                receiptJob,
+                executor,
+                Duration.ofMinutes(10),
+                Duration.ofHours(1),
+                workflowReceipts::purgeExpired
+        );
+        jobs.add(receiptTask);
         return ModuleJobScheduler.fromProperties("catalog", jobs, environment);
     }
 }

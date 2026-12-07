@@ -2,6 +2,7 @@ package com.grab.service.channel.saleschannel.internal.config;
 
 import com.grab.framework.id.IdGenerator;
 import com.saleschannel.application.port.inbound.ApplySalesChannelRegionBindingsUseCase;
+import com.saleschannel.application.port.inbound.AssertPublicationTargetsUseCase;
 import com.saleschannel.application.port.inbound.CheckSalesChannelUsableUseCase;
 import com.saleschannel.application.port.inbound.CreatePublishableKeyUseCase;
 import com.saleschannel.application.port.inbound.EnsureMarketplaceChannelUseCase;
@@ -22,6 +23,7 @@ import com.saleschannel.application.port.outbound.PublishableTokenGeneratorPort;
 import com.saleschannel.application.port.outbound.RegionStatusPort;
 import com.saleschannel.application.port.outbound.SalesChannelQueryPort;
 import com.saleschannel.application.service.ApplySalesChannelRegionBindingsService;
+import com.saleschannel.application.service.AssertPublicationTargetsService;
 import com.saleschannel.application.service.CheckSalesChannelUsableService;
 import com.saleschannel.application.service.CreatePublishableKeyService;
 import com.saleschannel.application.service.EnsureMarketplaceChannelService;
@@ -75,6 +77,13 @@ public class SalesChannelUseCaseConfig {
     @Bean
     public CheckSalesChannelUsableUseCase checkSalesChannelUsableUseCase(SalesChannelQueryPort salesChannelQueryPort) {
         return new CheckSalesChannelUsableService(salesChannelQueryPort);
+    }
+
+    @Bean
+    public AssertPublicationTargetsUseCase assertPublicationTargetsUseCase(
+            CheckSalesChannelUsableUseCase checkSalesChannelUsableUseCase
+    ) {
+        return new AssertPublicationTargetsService(checkSalesChannelUsableUseCase);
     }
 
     @Bean

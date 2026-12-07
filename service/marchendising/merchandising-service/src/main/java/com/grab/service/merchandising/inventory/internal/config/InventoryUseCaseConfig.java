@@ -9,9 +9,11 @@ import com.inventory.application.port.inbound.ActivateZoneUseCase;
 import com.inventory.application.port.inbound.AdjustStockUseCase;
 import com.inventory.application.port.inbound.AllocateStockUseCase;
 import com.inventory.application.port.inbound.AnnounceInTransitUseCase;
+import com.inventory.application.port.inbound.AssertChannelStockPathsUseCase;
 import com.inventory.application.port.inbound.CheckChannelStockPathUseCase;
 import com.inventory.application.port.inbound.CheckInventoryExistenceUseCase;
 import com.inventory.application.port.inbound.CreateBinUseCase;
+import com.inventory.application.port.inbound.CreateInventoryItemsBatchUseCase;
 import com.inventory.application.port.inbound.CreateInventoryUseCase;
 import com.inventory.application.port.inbound.CreateLocationUseCase;
 import com.inventory.application.port.inbound.CreateZoneUseCase;
@@ -23,6 +25,7 @@ import com.inventory.application.port.inbound.DeleteBinUseCase;
 import com.inventory.application.port.inbound.DeleteLocationUseCase;
 import com.inventory.application.port.inbound.DeleteZoneUseCase;
 import com.inventory.application.port.inbound.DiscontinueInventoryForDeletedVariantUseCase;
+import com.inventory.application.port.inbound.DiscontinueInventoryItemsBatchUseCase;
 import com.inventory.application.port.inbound.DiscontinueInventoryUseCase;
 import com.inventory.application.port.inbound.ExpireExpiredReservationsUseCase;
 import com.inventory.application.port.inbound.GetAllocationAvailabilityUseCase;
@@ -76,9 +79,11 @@ import com.inventory.application.service.ActivateZoneService;
 import com.inventory.application.service.AdjustStockService;
 import com.inventory.application.service.AllocateStockService;
 import com.inventory.application.service.AnnounceInTransitService;
+import com.inventory.application.service.AssertChannelStockPathsService;
 import com.inventory.application.service.CheckChannelStockPathService;
 import com.inventory.application.service.CheckInventoryExistenceService;
 import com.inventory.application.service.CreateBinService;
+import com.inventory.application.service.CreateInventoryItemsBatchService;
 import com.inventory.application.service.CreateInventoryService;
 import com.inventory.application.service.CreateLocationService;
 import com.inventory.application.service.CreateZoneService;
@@ -90,6 +95,7 @@ import com.inventory.application.service.DeleteBinService;
 import com.inventory.application.service.DeleteLocationService;
 import com.inventory.application.service.DeleteZoneService;
 import com.inventory.application.service.DiscontinueInventoryForDeletedVariantService;
+import com.inventory.application.service.DiscontinueInventoryItemsBatchService;
 import com.inventory.application.service.DiscontinueInventoryService;
 import com.inventory.application.service.ExpireExpiredReservationsService;
 import com.inventory.application.service.GetAllocationAvailabilityService;
@@ -484,5 +490,26 @@ public class InventoryUseCaseConfig {
     @Bean
     public WriteOffStockUseCase writeOffStockUseCase(InventoryRepository inventoryRepository, LocationRepository locationRepository, InventoryLocationAccessPolicy locationAccessPolicy, InventoryStockService inventoryStockService) {
         return new WriteOffStockService(inventoryRepository, locationRepository, locationAccessPolicy, inventoryStockService);
+    }
+
+    @Bean
+    public CreateInventoryItemsBatchUseCase createInventoryItemsBatchUseCase(
+            CreateInventoryUseCase createInventoryUseCase
+    ) {
+        return new CreateInventoryItemsBatchService(createInventoryUseCase);
+    }
+
+    @Bean
+    public DiscontinueInventoryItemsBatchUseCase discontinueInventoryItemsBatchUseCase(
+            DiscontinueInventoryUseCase discontinueInventoryUseCase
+    ) {
+        return new DiscontinueInventoryItemsBatchService(discontinueInventoryUseCase);
+    }
+
+    @Bean
+    public AssertChannelStockPathsUseCase assertChannelStockPathsUseCase(
+            CheckChannelStockPathUseCase checkChannelStockPathUseCase
+    ) {
+        return new AssertChannelStockPathsService(checkChannelStockPathUseCase);
     }
 }

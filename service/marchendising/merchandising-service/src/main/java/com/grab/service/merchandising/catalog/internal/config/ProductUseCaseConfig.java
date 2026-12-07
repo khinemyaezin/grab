@@ -10,11 +10,9 @@ import com.catalog.domain.service.impl.*;
 import com.catalog.domain.valueobject.ProductVariation;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.storage.FileStoragePort;
-import com.grab.storage.adapter.s3.StorageInfraConfig;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 
 import java.util.Comparator;
 
@@ -340,6 +338,27 @@ public class ProductUseCaseConfig {
             BuyabilityQueryPort buyabilityQueryPort
     ) {
         return new CheckProductPublishedToChannelService(buyabilityQueryPort);
+    }
+
+    @Bean
+    public PublishProductTargetsUseCase publishProductTargetsUseCase(
+            PublishProductToChannelUseCase publishProductToChannelUseCase
+    ) {
+        return new PublishProductTargetsService(publishProductToChannelUseCase);
+    }
+
+    @Bean
+    public UnpublishProductTargetsUseCase unpublishProductTargetsUseCase(
+            UnpublishProductFromChannelUseCase unpublishProductFromChannelUseCase
+    ) {
+        return new UnpublishProductTargetsService(unpublishProductFromChannelUseCase);
+    }
+
+    @Bean
+    public AssertProductPublishableUseCase assertProductPublishableUseCase(
+            CheckProductPublishableUseCase checkProductPublishableUseCase
+    ) {
+        return new AssertProductPublishableService(checkProductPublishableUseCase);
     }
 }
 

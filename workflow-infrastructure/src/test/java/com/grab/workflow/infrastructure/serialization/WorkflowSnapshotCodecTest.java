@@ -25,6 +25,7 @@ import io.workflow.domain.engine.state.WorkflowExecutionState;
 import io.workflow.domain.engine.state.WorkflowTransition;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -139,6 +140,36 @@ class WorkflowSnapshotCodecTest {
         assertEquals(new FlowResult(itemId, priceId), restoredDone.result());
     }
 
+    @Test
+    void restore_bigDecimalScaleAndAdditiveNullField_restoresWithoutFalseMismatch() {
+        WorkflowStepDescriptor<PricePayload, PricePayload, Void> priceStep =
+                WorkflowStepDescriptor.assertion("price.check", PricePayload.class, PricePayload.class);
+        WorkflowBuilder<PricePayload> wf = WorkflowBuilder.create(new Workflow("price-snap", 1, 1), PricePayload.class);
+        StepRef<PricePayload> stepRef = wf.step("check", priceStep).input(ctx -> ctx.input());
+        WorkflowDefinition<PricePayload, PricePayload> definition = wf.returns(
+                PricePayload.class,
+                ctx -> ctx.get(stepRef)
+        );
+
+        WorkflowTransition started = engine.start(
+                definition,
+                "exec-price-1",
+                "merchant-1",
+                1,
+                new PricePayload(new BigDecimal("10.00"), null),
+                NOW
+        );
+        WorkflowExecutionEntity entity = toExecutionEntity(started.state());
+        List<WorkflowNodeExecutionEntity> rows = toNodeEntities(started.state());
+        WorkflowNodeExecutionEntity checkRow = findRow(rows, "check");
+        checkRow.setInputJson("{\"amount\":10.0}");
+
+        WorkflowExecutionState restored = snapshotCodec.restore(entity, rows, definition);
+        PricePayload restoredInput = (PricePayload) restored.node("check").input();
+        assertEquals(0, new BigDecimal("10.00").compareTo(restoredInput.amount()));
+        assertNull(restoredInput.label());
+    }
+
     private WorkflowExecutionEntity toExecutionEntity(WorkflowExecutionState state) {
         WorkflowExecutionEntity entity = WorkflowExecutionEntity.empty();
         entity.setId(state.executionId());
@@ -228,5 +259,8 @@ class WorkflowSnapshotCodecTest {
     }
 
     public record FlowResult(Id itemId, Id priceId) {
+    }
+
+    public record PricePayload(BigDecimal amount, String label) {
     }
 }

@@ -64,6 +64,10 @@ grab:
         base-url: ${GRAB_HTTP_CLIENTS_CHANNEL_URL:http://localhost:8083}
         connect-timeout: ${GRAB_HTTP_CONNECT_TIMEOUT:2s}
         read-timeout: ${GRAB_HTTP_READ_TIMEOUT:5s}
+      workflow:
+        base-url: ${GRAB_HTTP_CLIENTS_WORKFLOW_URL:http://localhost:8085}
+        connect-timeout: ${GRAB_HTTP_CONNECT_TIMEOUT:2s}
+        read-timeout: ${GRAB_HTTP_READ_TIMEOUT:5s}
   seller-oidc:
     issuer: ${SELLER_OIDC_ISSUER:}
     audience: ${SELLER_OIDC_AUDIENCE:}
