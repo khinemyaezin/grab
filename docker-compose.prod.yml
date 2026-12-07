@@ -9,12 +9,16 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       API_SECURITY: "true"
       LOGGING_LEVEL_ROOT: "${LOGGING_LEVEL_ROOT:-WARN}"
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:InitialRAMPercentage=30.0 -XX:MaxRAMPercentage=70.0 -Djava.security.egd=file:/dev/./urandom"
     restart: always
     deploy:
       resources:
         limits:
-          cpus: "2.0"
-          memory: 2048M
+          cpus: "1.0"
+          memory: 768M
+        reservations:
+          cpus: "0.25"
+          memory: 384M
     logging:
       driver: "json-file"
       options:
@@ -27,12 +31,16 @@ services:
   authorization-server:
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:InitialRAMPercentage=30.0 -XX:MaxRAMPercentage=70.0 -Djava.security.egd=file:/dev/./urandom"
     restart: always
     deploy:
       resources:
         limits:
-          cpus: "1.5"
-          memory: 1536M
+          cpus: "0.75"
+          memory: 512M
+        reservations:
+          cpus: "0.20"
+          memory: 256M
     logging:
       driver: "json-file"
       options:
@@ -40,12 +48,16 @@ services:
         max-file: "5"
 
   authorization-redis:
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"]
     restart: always
     deploy:
       resources:
         limits:
-          cpus: "1.0"
-          memory: 512M
+          cpus: "0.25"
+          memory: 128M
+        reservations:
+          cpus: "0.05"
+          memory: 64M
     logging:
       driver: "json-file"
       options:
@@ -58,12 +70,16 @@ services:
   account-service:
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:InitialRAMPercentage=30.0 -XX:MaxRAMPercentage=70.0 -Djava.security.egd=file:/dev/./urandom"
     restart: always
     deploy:
       resources:
         limits:
-          cpus: "1.5"
-          memory: 1536M
+          cpus: "0.75"
+          memory: 640M
+        reservations:
+          cpus: "0.20"
+          memory: 320M
     logging:
       driver: "json-file"
       options:
@@ -73,12 +89,16 @@ services:
   merchandising-service:
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:InitialRAMPercentage=30.0 -XX:MaxRAMPercentage=70.0 -Djava.security.egd=file:/dev/./urandom"
     restart: always
     deploy:
       resources:
         limits:
-          cpus: "1.5"
-          memory: 1536M
+          cpus: "0.75"
+          memory: 640M
+        reservations:
+          cpus: "0.20"
+          memory: 320M
     logging:
       driver: "json-file"
       options:
@@ -88,12 +108,16 @@ services:
   channel-service:
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:InitialRAMPercentage=30.0 -XX:MaxRAMPercentage=70.0 -Djava.security.egd=file:/dev/./urandom"
     restart: always
     deploy:
       resources:
         limits:
-          cpus: "1.0"
-          memory: 1024M
+          cpus: "0.50"
+          memory: 512M
+        reservations:
+          cpus: "0.15"
+          memory: 256M
     logging:
       driver: "json-file"
       options:
@@ -103,12 +127,16 @@ services:
   checkout-service:
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:InitialRAMPercentage=30.0 -XX:MaxRAMPercentage=70.0 -Djava.security.egd=file:/dev/./urandom"
     restart: always
     deploy:
       resources:
         limits:
-          cpus: "1.5"
-          memory: 1536M
+          cpus: "0.75"
+          memory: 640M
+        reservations:
+          cpus: "0.20"
+          memory: 320M
     logging:
       driver: "json-file"
       options:
@@ -118,12 +146,16 @@ services:
   workflow-service:
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:InitialRAMPercentage=30.0 -XX:MaxRAMPercentage=70.0 -Djava.security.egd=file:/dev/./urandom"
     restart: always
     deploy:
       resources:
         limits:
-          cpus: "1.0"
-          memory: 1024M
+          cpus: "0.50"
+          memory: 512M
+        reservations:
+          cpus: "0.15"
+          memory: 256M
     logging:
       driver: "json-file"
       options:
@@ -131,15 +163,24 @@ services:
         max-file: "5"
 
   # ============================================================================
-  # Storage Infrastructure
+  # Storage & Streaming Infrastructure
   # ============================================================================
   postgres:
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=${POSTGRES_MAX_CONNECTIONS:-150}"
+      - "-c"
+      - "shared_buffers=${POSTGRES_SHARED_BUFFERS:-256MB}"
     restart: always
     deploy:
       resources:
         limits:
-          cpus: "4.0"
-          memory: 4096M
+          cpus: "1.50"
+          memory: 1024M
+        reservations:
+          cpus: "0.50"
+          memory: 512M
     logging:
       driver: "json-file"
       options:
@@ -151,8 +192,27 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "2.0"
-          memory: 2048M
+          cpus: "0.50"
+          memory: 512M
+        reservations:
+          cpus: "0.10"
+          memory: 192M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  redpanda:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+        reservations:
+          cpus: "0.25"
+          memory: 512M
     logging:
       driver: "json-file"
       options:
