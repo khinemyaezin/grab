@@ -63,7 +63,8 @@ class WorkflowRuntimeHttpAdapterTest {
             public <R> R dispatch(Query<R> query) {
                 assertThat(query).isInstanceOf(GetWorkflowRuntimeExecutionQuery.class);
                 return (R) Optional.of(new WorkflowExecutionSummary(
-                        new CommonId(execUuid), "order-flow", 1, "RUNNING", now, now));
+                        new CommonId(execUuid), "order-flow", 1, "COMPLETED", now, now,
+                        "{\"productId\":\"prod-1\"}", null, null));
             }
         };
 
@@ -88,6 +89,9 @@ class WorkflowRuntimeHttpAdapterTest {
         assertThat(execution.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(execution.getBody()).isNotNull();
         assertThat(execution.getBody().definitionName()).isEqualTo("order-flow");
+        assertThat(execution.getBody().resultJson()).isEqualTo("{\"productId\":\"prod-1\"}");
+        assertThat(execution.getBody().errorMessage()).isNull();
+        assertThat(execution.getBody().failureReason()).isNull();
 
         ResponseEntity<WorkflowSignalHttpResponse> signal = signalAdapter.accept(new AcceptWorkflowSignalHttpRequest(
                 "msg-1", execUuid, "node-1", "op-1", "att-1", 1,

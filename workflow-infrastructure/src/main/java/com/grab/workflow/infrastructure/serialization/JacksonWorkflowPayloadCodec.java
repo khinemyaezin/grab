@@ -2,6 +2,7 @@ package com.grab.workflow.infrastructure.serialization;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -19,15 +20,16 @@ public final class JacksonWorkflowPayloadCodec {
     }
 
     public JacksonWorkflowPayloadCodec(ObjectMapper objectMapper) {
-        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper").copy()
-                .registerModule(new WorkflowPayloadJacksonModule());
+        ObjectMapper source = Objects.requireNonNull(objectMapper, "objectMapper");
+        ObjectMapper copied = source.copy();
+        this.objectMapper = copied.registerModule(new WorkflowPayloadJacksonModule());
     }
 
     public String writeTyped(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Failed to serialize workflow payload", exception);
+            throw new WorkflowPayloadCodecException("Failed to serialize workflow payload", exception);
         }
     }
 
@@ -39,7 +41,19 @@ public final class JacksonWorkflowPayloadCodec {
             ObjectReader reader = objectMapper.readerFor(type);
             return reader.readValue(json);
         } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Failed to deserialize workflow payload", exception);
+            throw new WorkflowPayloadCodecException("Failed to deserialize workflow payload", exception);
+        }
+    }
+
+    public <T> T readTyped(String json, TypeReference<T> typeReference) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            ObjectReader reader = objectMapper.readerFor(typeReference);
+            return reader.readValue(json);
+        } catch (JsonProcessingException exception) {
+            throw new WorkflowPayloadCodecException("Failed to deserialize workflow payload", exception);
         }
     }
 

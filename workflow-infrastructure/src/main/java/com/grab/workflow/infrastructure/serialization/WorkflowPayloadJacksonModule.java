@@ -3,6 +3,7 @@ package com.grab.workflow.infrastructure.serialization;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.module.SimpleModule;
@@ -22,15 +23,20 @@ public final class WorkflowPayloadJacksonModule extends SimpleModule {
 
         @Override
         public void serialize(Id value, JsonGenerator generator, SerializerProvider serializers) throws IOException {
-            generator.writeString(value.getValue());
+            String raw = value.getValue();
+            generator.writeString(raw);
         }
     }
 
-    private static final class WorkflowIdDeserializer extends com.fasterxml.jackson.databind.JsonDeserializer<Id> {
+    private static final class WorkflowIdDeserializer extends JsonDeserializer<Id> {
 
         @Override
         public Id deserialize(JsonParser parser, DeserializationContext context) throws IOException {
-            return new CommonId(parser.getValueAsString());
+            String raw = parser.getValueAsString();
+            if (raw == null) {
+                return null;
+            }
+            return new CommonId(raw);
         }
     }
 }

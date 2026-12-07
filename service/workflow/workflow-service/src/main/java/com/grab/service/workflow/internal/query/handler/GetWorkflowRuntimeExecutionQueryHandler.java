@@ -45,7 +45,10 @@ public class GetWorkflowRuntimeExecutionQueryHandler
                 metadata.definitionVersion(),
                 metadata.status().name(),
                 metadata.createdAt(),
-                metadata.updatedAt()
+                metadata.updatedAt(),
+                metadata.resultJson(),
+                metadata.errorMessage(),
+                metadata.failureReason()
         );
     }
 

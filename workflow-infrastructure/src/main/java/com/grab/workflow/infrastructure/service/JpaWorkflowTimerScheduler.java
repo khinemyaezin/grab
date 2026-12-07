@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class JpaWorkflowTimerScheduler implements WorkflowTimerScheduler, WorkflowTimerLeaseStore {
@@ -32,11 +33,12 @@ public final class JpaWorkflowTimerScheduler implements WorkflowTimerScheduler, 
         Objects.requireNonNull(executionId, "executionId");
         Objects.requireNonNull(timers, "timers");
         for (WorkflowTimerIntent timer : timers) {
+            String purposeName = timer.purpose().name();
             boolean exists = repository.existsByExecutionIdAndNodeIdAndNodeGenerationAndPurposeAndPhase(
                     executionId,
                     timer.nodeId(),
                     timer.generation(),
-                    timer.purpose().name(),
+                    purposeName,
                     timer.phase()
             );
             if (exists) {
@@ -48,7 +50,7 @@ public final class JpaWorkflowTimerScheduler implements WorkflowTimerScheduler, 
             entity.setNodeGeneration(timer.generation());
             entity.setLogicalOperationId(timer.logicalOperationId());
             entity.setPhase(timer.phase());
-            entity.setPurpose(timer.purpose().name());
+            entity.setPurpose(purposeName);
             entity.setDueAt(timer.dueAt());
             entity.setStatus(WorkflowTimerStatus.SCHEDULED);
             repository.save(entity);
@@ -73,69 +75,109 @@ public final class JpaWorkflowTimerScheduler implements WorkflowTimerScheduler, 
                 pageRequest
         );
         List<WorkflowTimerEntity> entities = new ArrayList<>(scheduled);
-        if (entities.size() < limit) {
-            Pageable remaining = PageRequest.of(0, limit - entities.size());
-            entities.addAll(repository.findByStatusAndLeaseExpiresAtLessThanEqualOrderByDueAtAsc(
-                    WorkflowTimerStatus.CLAIMED,
-                    now,
-                    remaining
-            ));
+        int remainingCount = limit - entities.size();
+        if (remainingCount > 0) {
+            Pageable remaining = PageRequest.of(0, remainingCount);
+            List<WorkflowTimerEntity> expiredClaims = repository
+                    .findByStatusAndLeaseExpiresAtLessThanEqualOrderByDueAtAsc(
+                            WorkflowTimerStatus.CLAIMED,
+                            now,
+                            remaining
+                    );
+            entities.addAll(expiredClaims);
         }
         Instant leaseExpiresAt = now.plus(lease);
-        List<WorkflowTimerClaim> claims = entities.stream()
-                .map(entity -> {
-                    String leaseOwner = UUID.randomUUID().toString();
-                    entity.setStatus(WorkflowTimerStatus.CLAIMED);
-                    entity.setClaimedAt(now);
-                    entity.setClaimToken(leaseOwner);
-                    entity.setLeaseExpiresAt(leaseExpiresAt);
-                    int generation = Math.toIntExact(entity.getNodeGeneration());
-                    WorkflowTimer timer = new WorkflowTimer(
-                            entity.getNodeId(),
-                            entity.getLogicalOperationId(),
-                            TimerPurpose.valueOf(entity.getPurpose()),
-                            generation,
-                            entity.getDueAt(),
-                            entity.getPhase()
-                    );
-                    return new WorkflowTimerClaim(
-                            String.valueOf(entity.getId()),
-                            entity.getExecutionId(),
-                            timer,
-                            leaseOwner,
-                            leaseExpiresAt
-                    );
-                })
-                .toList();
+        List<WorkflowTimerClaim> claims = new ArrayList<>();
+        for (WorkflowTimerEntity entity : entities) {
+            WorkflowTimerClaim claim = claimEntity(entity, now, leaseExpiresAt);
+            claims.add(claim);
+        }
         repository.flush();
-        return claims;
+        return List.copyOf(claims);
     }
 
     @Override
     public boolean isCurrent(WorkflowTimerClaim claim, Instant now) {
         Objects.requireNonNull(claim, "claim");
         Objects.requireNonNull(now, "now");
-        Long timerId = Long.valueOf(claim.timerId());
-        return repository.findByIdForUpdate(timerId)
-                .map(entity -> entity.getStatus() == WorkflowTimerStatus.CLAIMED
-                        && Objects.equals(entity.getClaimToken(), claim.leaseOwner())
-                        && entity.getLeaseExpiresAt() != null
-                        && now.isBefore(entity.getLeaseExpiresAt()))
-                .orElse(false);
+        Long timerId = parseTimerId(claim.timerId());
+        if (timerId == null) {
+            return false;
+        }
+        Optional<WorkflowTimerEntity> found = repository.findByIdForUpdate(timerId);
+        if (found.isEmpty()) {
+            return false;
+        }
+        WorkflowTimerEntity entity = found.get();
+        Instant leaseExpiresAt = entity.getLeaseExpiresAt();
+        return entity.getStatus() == WorkflowTimerStatus.CLAIMED
+                && Objects.equals(entity.getClaimToken(), claim.leaseOwner())
+                && leaseExpiresAt != null
+                && now.isBefore(leaseExpiresAt);
     }
 
     @Override
     public void markFired(WorkflowTimerClaim claim) {
         Objects.requireNonNull(claim, "claim");
-        Long timerId = Long.valueOf(claim.timerId());
-        WorkflowTimerEntity entity = repository.findByIdForUpdate(timerId).orElse(null);
-        if (entity == null || entity.getStatus() != WorkflowTimerStatus.CLAIMED
-                || !Objects.equals(entity.getClaimToken(), claim.leaseOwner())) {
+        Long timerId = parseTimerId(claim.timerId());
+        if (timerId == null) {
+            return;
+        }
+        Optional<WorkflowTimerEntity> found = repository.findByIdForUpdate(timerId);
+        if (found.isEmpty()) {
+            return;
+        }
+        WorkflowTimerEntity entity = found.get();
+        boolean isOwnedClaim = entity.getStatus() == WorkflowTimerStatus.CLAIMED
+                && Objects.equals(entity.getClaimToken(), claim.leaseOwner());
+        if (!isOwnedClaim) {
             return;
         }
         entity.setStatus(WorkflowTimerStatus.FIRED);
         entity.setClaimToken(null);
         entity.setLeaseExpiresAt(null);
         repository.flush();
+    }
+
+    private static WorkflowTimerClaim claimEntity(
+            WorkflowTimerEntity entity,
+            Instant now,
+            Instant leaseExpiresAt
+    ) {
+        UUID tokenUuid = UUID.randomUUID();
+        String leaseOwner = tokenUuid.toString();
+        entity.setStatus(WorkflowTimerStatus.CLAIMED);
+        entity.setClaimedAt(now);
+        entity.setClaimToken(leaseOwner);
+        entity.setLeaseExpiresAt(leaseExpiresAt);
+        int generation = Math.toIntExact(entity.getNodeGeneration());
+        TimerPurpose purpose = TimerPurpose.valueOf(entity.getPurpose());
+        WorkflowTimer timer = new WorkflowTimer(
+                entity.getNodeId(),
+                entity.getLogicalOperationId(),
+                purpose,
+                generation,
+                entity.getDueAt(),
+                entity.getPhase()
+        );
+        String timerId = String.valueOf(entity.getId());
+        return new WorkflowTimerClaim(
+                timerId,
+                entity.getExecutionId(),
+                timer,
+                leaseOwner,
+                leaseExpiresAt
+        );
+    }
+
+    private static Long parseTimerId(String rawId) {
+        if (rawId == null || rawId.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(rawId);
+        } catch (NumberFormatException exception) {
+            return null;
+        }
     }
 }

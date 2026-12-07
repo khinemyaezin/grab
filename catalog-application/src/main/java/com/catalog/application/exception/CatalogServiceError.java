@@ -32,7 +32,8 @@ public sealed interface CatalogServiceError extends MessageSource permits
         CatalogServiceError.ProductAlreadyExisted,
         CatalogServiceError.MerchantScopeRequired,
         CatalogServiceError.EmptyVariantOverrides,
-        CatalogServiceError.InvalidEnumValue {
+        CatalogServiceError.InvalidEnumValue,
+        CatalogServiceError.ProductNotPublishable {
 
     record MerchantScopeRequired(String scopeKey, String scopeId) implements CatalogServiceError {
         @Override
@@ -491,6 +492,23 @@ public sealed interface CatalogServiceError extends MessageSource permits
         @Override
         public Map<String, Object> args() {
             return Map.of("enumName", enumName, "value", value);
+        }
+    }
+
+    record ProductNotPublishable(String productId) implements CatalogServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "cat.service.product.not_publishable";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("productId", productId);
         }
     }
 }

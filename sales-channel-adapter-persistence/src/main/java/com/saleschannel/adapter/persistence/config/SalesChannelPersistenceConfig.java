@@ -8,6 +8,7 @@ import com.grab.framework.security.SecurityManifestPublicationPort;
 import com.grab.framework.security.SecurityManifestPublicationQueryPort;
 import com.grab.framework.support.PersistenceExecutor;
 import com.grab.outbox.infrastructure.inbox.jpa.JpaProcessedEventRepository;
+import com.grab.workflow.infrastructure.participant.JpaWorkflowStepReceiptStore;
 import com.manifest.adapter.persistence.SecurityManifestEventFactory;
 import com.saleschannel.adapter.persistence.adapter.ChannelRegionQueryAdapter;
 import com.saleschannel.adapter.persistence.adapter.PublishableKeyQueryAdapter;
@@ -24,6 +25,7 @@ import com.saleschannel.adapter.persistence.mapper.PublishableKeyEntityMapper;
 import com.saleschannel.adapter.persistence.mapper.SalesChannelEntityMapper;
 import com.saleschannel.adapter.persistence.mapper.impl.SalesChannelJpaAssembler;
 import com.saleschannel.adapter.persistence.outbox.SalesChannelProcessedEvent;
+import com.saleschannel.adapter.persistence.outbox.SalesChannelWorkflowStepReceiptEntity;
 import com.saleschannel.adapter.persistence.repository.ChannelRegionJpaRepository;
 import com.saleschannel.adapter.persistence.repository.SalesChannelJpaRepository;
 import com.saleschannel.adapter.persistence.repository.jpa.PublishableKeyJpaRepository;
@@ -34,6 +36,8 @@ import com.saleschannel.application.port.outbound.PublishableKeyQueryPort;
 import com.saleschannel.application.port.outbound.SalesChannelQueryPort;
 import com.saleschannel.domain.port.outbound.PublishableKeyRepository;
 import com.saleschannel.domain.port.outbound.SalesChannelRepository;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -143,6 +147,30 @@ public class SalesChannelPersistenceConfig {
                 outbox,
                 eventFactory,
                 Duration.ofMillis(intervalMs)
+        );
+    }
+
+    @Bean("salesChannelWorkflowStepReceiptRepository")
+    public WorkflowStepReceiptRepository salesChannelWorkflowStepReceiptRepository(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(
+                SalesChannelWorkflowStepReceiptEntity.class
+        );
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                SalesChannelWorkflowStepReceiptEntity.class,
+                SalesChannelWorkflowStepReceiptEntity::from
+        );
+    }
+
+    @Bean("salesChannelWorkflowStepReceiptCleaner")
+    public WorkflowStepReceiptCleaner salesChannelWorkflowStepReceiptCleaner(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(
+                SalesChannelWorkflowStepReceiptEntity.class
+        );
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                SalesChannelWorkflowStepReceiptEntity.class,
+                SalesChannelWorkflowStepReceiptEntity::from
         );
     }
 }

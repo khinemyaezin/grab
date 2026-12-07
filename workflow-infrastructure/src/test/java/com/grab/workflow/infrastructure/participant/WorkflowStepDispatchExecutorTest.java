@@ -21,6 +21,10 @@ import io.workflow.domain.participant.handler.WorkflowStepHandler;
 import io.workflow.domain.participant.receipt.WorkflowStepReceipt;
 import io.workflow.domain.participant.receipt.WorkflowStepReceiptRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
@@ -29,18 +33,25 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class WorkflowStepDispatchExecutorTest {
 
     private static final Instant NOW = Instant.parse("2026-12-06T00:00:00Z");
@@ -61,157 +72,315 @@ class WorkflowStepDispatchExecutorTest {
 
     private final JacksonWorkflowPayloadCodec codec = new JacksonWorkflowPayloadCodec();
 
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
+    @Mock
+    private WorkflowStepReceiptRepository receiptRepository;
+
+    @Mock
+    private DomainEventProducer domainEventProducer;
+
+    @Mock
+    private CompensableStepHandler<CreateReq, CreateRes, DeleteUndo> createHandler;
+
+    @Mock
+    private WorkflowStepHandler<String, String> checkHandler;
+
+    @Mock
+    private WorkflowStepHandler<CreateReq, CreateRes> nonCompensableHandler;
+
+    @Mock
+    private CompensableStepHandler<String, String, Void> compensableCheckHandler;
+
     @Test
-    void executesForwardReplaysDuplicateAndExecutesCompactCompensation() {
-        AtomicInteger invokeCount = new AtomicInteger();
-        AtomicInteger undoCount = new AtomicInteger();
-        List<DeleteUndo> undone = new ArrayList<>();
+    void handle_forwardReplayCompensationAndForeign_routesAndPersistsExpectedOutcomes() {
+        stubSimpleTransactions();
         Id productId = new CommonId("prod-1");
         Id merchantId = new CommonId("merchant-1");
+        CreateReq request = new CreateReq(merchantId, "Shoe");
+        CreateRes response = new CreateRes(productId);
+        String responseJson = codec.writeTyped(response);
+        WorkflowStepReceipt storedReceipt = new WorkflowStepReceipt(
+                "exec-1:forward:create",
+                "catalog.create",
+                WorkflowPhase.FORWARD,
+                WorkflowSignalOutcome.SUCCEEDED,
+                responseJson,
+                WorkflowFailureClassification.UNCLASSIFIED,
+                null,
+                null,
+                NOW
+        );
 
-        CompensableStepHandler<CreateReq, CreateRes, DeleteUndo> handler = new CompensableStepHandler<>() {
-            @Override
-            public WorkflowStepDescriptor<CreateReq, CreateRes, DeleteUndo> descriptor() {
-                return CREATE_DESCRIPTOR;
-            }
+        when(createHandler.descriptor()).thenReturn(CREATE_DESCRIPTOR);
+        doReturn(CHECK_DESCRIPTOR).when(checkHandler).descriptor();
+        when(createHandler.invoke(eq(request), any(StepCall.class))).thenReturn(response);
+        when(checkHandler.invoke(eq("sku-1"), any(StepCall.class))).thenReturn("ok:sku-1");
 
-            @Override
-            public CreateRes invoke(CreateReq request, StepCall call) {
-                invokeCount.incrementAndGet();
-                return new CreateRes(productId);
-            }
+        when(receiptRepository.findByLogicalOperationId("exec-1:forward:create"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(storedReceipt));
+        when(receiptRepository.findByLogicalOperationId("exec-1:compensation:create"))
+                .thenReturn(Optional.empty());
+        when(receiptRepository.findByLogicalOperationId("exec-1:forward:check"))
+                .thenReturn(Optional.empty());
+        when(receiptRepository.saveIfAbsent(any(WorkflowStepReceipt.class))).thenReturn(true);
 
-            @Override
-            public void compensate(DeleteUndo undoPayload, StepCall call) {
-                undoCount.incrementAndGet();
-                undone.add(undoPayload);
-            }
-        };
+        WorkflowStepDispatchExecutor executor = createExecutor(List.of(createHandler, checkHandler));
 
-        WorkflowStepHandler<String, String> readOnlyHandler = new WorkflowStepHandler<>() {
-            @Override
-            public WorkflowStepDescriptor<String, String, ?> descriptor() {
-                return CHECK_DESCRIPTOR;
-            }
+        String reqJson = codec.writeTyped(request);
+        WorkflowTaskDispatchEvent first = dispatch(
+                "catalog.create", "exec-1:forward:create", "att-1", 1, WorkflowPhase.FORWARD, reqJson
+        );
+        WorkflowTaskDispatchEvent replay = dispatch(
+                "catalog.create", "exec-1:forward:create", "att-2", 2, WorkflowPhase.FORWARD, reqJson
+        );
+        DeleteUndo undoPayload = new DeleteUndo(merchantId, productId);
+        String undoJson = codec.writeTyped(undoPayload);
+        WorkflowTaskDispatchEvent undo = dispatch(
+                "catalog.delete", "exec-1:compensation:create", "catt-1", 1, WorkflowPhase.COMPENSATION, undoJson
+        );
+        String checkJson = codec.writeTyped("sku-1");
+        WorkflowTaskDispatchEvent check = dispatch(
+                "catalog.check", "exec-1:forward:check", "chk-1", 1, WorkflowPhase.FORWARD, checkJson
+        );
+        WorkflowTaskDispatchEvent foreign = dispatch(
+                "sales.assert", "exec-1:forward:sales", "s-1", 1, WorkflowPhase.FORWARD, "{}"
+        );
 
-            @Override
-            public String invoke(String request, StepCall call) {
-                return "ok:" + request;
-            }
-        };
-
-        InMemoryReceiptRepository receiptRepo = new InMemoryReceiptRepository();
-        List<WorkflowTaskOutcomeEvent> published = new ArrayList<>();
-        WorkflowStepDispatchExecutor executor = createExecutor(List.of(handler, readOnlyHandler), receiptRepo, published);
-
-        String reqJson = codec.writeTyped(new CreateReq(merchantId, "Shoe"));
-        WorkflowTaskDispatchEvent first = dispatch("catalog.create", "exec-1:forward:create", "att-1", 1, WorkflowPhase.FORWARD, reqJson);
         assertTrue(executor.handle(first));
-        assertEquals(1, invokeCount.get());
-        assertEquals(1, published.size());
-        WorkflowTaskOutcomeEvent out1 = published.get(0);
-        assertEquals(WorkflowSignalOutcome.SUCCEEDED, out1.outcome());
-        assertEquals(new CreateRes(productId), codec.readTyped(out1.payloadJson(), CreateRes.class));
-
-        WorkflowTaskDispatchEvent replay = dispatch("catalog.create", "exec-1:forward:create", "att-2", 2, WorkflowPhase.FORWARD, reqJson);
         assertTrue(executor.handle(replay));
-        assertEquals(1, invokeCount.get());
-        assertEquals(2, published.size());
+        assertTrue(executor.handle(undo));
+        assertTrue(executor.handle(check));
+        assertFalse(executor.handle(foreign));
+
+        verify(createHandler, times(1)).invoke(eq(request), any(StepCall.class));
+        verify(createHandler, times(1)).compensate(eq(undoPayload), any(StepCall.class));
+        verify(checkHandler, times(1)).invoke(eq("sku-1"), any(StepCall.class));
+
+        List<WorkflowTaskOutcomeEvent> published = capturePublishedOutcomes(4);
+        WorkflowTaskOutcomeEvent out1 = published.get(0);
         WorkflowTaskOutcomeEvent out2 = published.get(1);
+        WorkflowTaskOutcomeEvent undoOut = published.get(2);
+        WorkflowTaskOutcomeEvent checkOut = published.get(3);
+
+        assertEquals(WorkflowSignalOutcome.SUCCEEDED, out1.outcome());
+        assertEquals(response, codec.readTyped(out1.payloadJson(), CreateRes.class));
         assertEquals("att-2", out2.attemptId());
         assertEquals(2, out2.attempt());
         assertEquals(out1.payloadJson(), out2.payloadJson());
-
-        String undoJson = codec.writeTyped(new DeleteUndo(merchantId, productId));
-        WorkflowTaskDispatchEvent undo = dispatch("catalog.delete", "exec-1:compensation:create", "catt-1", 1, WorkflowPhase.COMPENSATION, undoJson);
-        assertTrue(executor.handle(undo));
-        assertEquals(1, undoCount.get());
-        assertEquals(List.of(new DeleteUndo(merchantId, productId)), undone);
-        WorkflowTaskOutcomeEvent undoOut = published.get(2);
         assertEquals(WorkflowSignalOutcome.SUCCEEDED, undoOut.outcome());
         assertEquals(WorkflowUnit.INSTANCE, codec.readTyped(undoOut.payloadJson(), WorkflowUnit.class));
-
-        WorkflowTaskDispatchEvent check = dispatch("catalog.check", "exec-1:forward:check", "chk-1", 1, WorkflowPhase.FORWARD, codec.writeTyped("sku-1"));
-        assertTrue(executor.handle(check));
-        assertEquals("ok:sku-1", codec.readTyped(published.get(3).payloadJson(), String.class));
-
-        WorkflowTaskDispatchEvent foreign = dispatch("sales.assert", "exec-1:forward:sales", "s-1", 1, WorkflowPhase.FORWARD, "{}");
-        assertFalse(executor.handle(foreign));
-        assertEquals(4, published.size());
+        assertEquals("ok:sku-1", codec.readTyped(checkOut.payloadJson(), String.class));
     }
 
     @Test
-    void classifiesDomainExceptionsAsNonRetryableAndTransientErrorsAsRetryable() {
-        AtomicBoolean failTransient = new AtomicBoolean(true);
+    void handle_domainAndTransientErrors_classifiesNonRetryableAndRetryable() {
+        stubSimpleTransactions();
         Id productId = new CommonId("prod-2");
         Id merchantId = new CommonId("merchant-1");
+        CreateReq badReq = new CreateReq(merchantId, "BAD");
+        CreateReq goodReq = new CreateReq(merchantId, "GOOD");
 
-        CompensableStepHandler<CreateReq, CreateRes, DeleteUndo> handler = new CompensableStepHandler<>() {
-            @Override
-            public WorkflowStepDescriptor<CreateReq, CreateRes, DeleteUndo> descriptor() {
-                return CREATE_DESCRIPTOR;
-            }
+        when(createHandler.descriptor()).thenReturn(CREATE_DESCRIPTOR);
+        when(createHandler.invoke(eq(badReq), any(StepCall.class))).thenThrow(new SampleDomainException());
+        when(createHandler.invoke(eq(goodReq), any(StepCall.class)))
+                .thenThrow(new IllegalStateException("db lock timeout"))
+                .thenReturn(new CreateRes(productId));
+        when(receiptRepository.findByLogicalOperationId(any())).thenReturn(Optional.empty());
+        when(receiptRepository.saveIfAbsent(any(WorkflowStepReceipt.class))).thenReturn(true);
 
-            @Override
-            public CreateRes invoke(CreateReq request, StepCall call) {
-                if ("BAD".equals(request.name())) {
-                    throw new SampleDomainException();
-                }
-                if (failTransient.getAndSet(false)) {
-                    throw new IllegalStateException("db lock timeout");
-                }
-                return new CreateRes(productId);
-            }
+        WorkflowStepDispatchExecutor executor = createExecutor(List.of(createHandler));
 
-            @Override
-            public void compensate(DeleteUndo undoPayload, StepCall call) {
-            }
-        };
-
-        InMemoryReceiptRepository receiptRepo = new InMemoryReceiptRepository();
-        List<WorkflowTaskOutcomeEvent> published = new ArrayList<>();
-        WorkflowStepDispatchExecutor executor = createExecutor(List.of(handler), receiptRepo, published);
-
-        String badJson = codec.writeTyped(new CreateReq(merchantId, "BAD"));
+        String badJson = codec.writeTyped(badReq);
+        String goodJson = codec.writeTyped(goodReq);
         executor.handle(dispatch("catalog.create", "op-bad", "att-1", 1, WorkflowPhase.FORWARD, badJson));
+        executor.handle(dispatch("catalog.create", "op-retry", "att-1", 1, WorkflowPhase.FORWARD, goodJson));
+        executor.handle(dispatch("catalog.create", "op-retry", "att-2", 2, WorkflowPhase.FORWARD, goodJson));
+
+        List<WorkflowTaskOutcomeEvent> published = capturePublishedOutcomes(3);
         WorkflowTaskOutcomeEvent badOut = published.get(0);
+        WorkflowTaskOutcomeEvent retryOut = published.get(1);
+        WorkflowTaskOutcomeEvent recoveredOut = published.get(2);
+
         assertEquals(WorkflowSignalOutcome.FAILED, badOut.outcome());
         assertEquals(WorkflowFailureClassification.NON_RETRYABLE, badOut.failureClassification());
         assertEquals("catalog.invalid_name", badOut.errorCode());
-        assertTrue(receiptRepo.findByLogicalOperationId("op-bad").isPresent());
-
-        String okJson = codec.writeTyped(new CreateReq(merchantId, "GOOD"));
-        executor.handle(dispatch("catalog.create", "op-retry", "att-1", 1, WorkflowPhase.FORWARD, okJson));
-        WorkflowTaskOutcomeEvent retryOut = published.get(1);
         assertEquals(WorkflowSignalOutcome.FAILED, retryOut.outcome());
         assertEquals(WorkflowFailureClassification.RETRYABLE, retryOut.failureClassification());
-        assertTrue(receiptRepo.findByLogicalOperationId("op-retry").isEmpty());
-
-        executor.handle(dispatch("catalog.create", "op-retry", "att-2", 2, WorkflowPhase.FORWARD, okJson));
-        WorkflowTaskOutcomeEvent recoveredOut = published.get(2);
         assertEquals(WorkflowSignalOutcome.SUCCEEDED, recoveredOut.outcome());
-        assertTrue(receiptRepo.findByLogicalOperationId("op-retry").isPresent());
+        verify(receiptRepository, times(2)).saveIfAbsent(any(WorkflowStepReceipt.class));
     }
 
-    private WorkflowStepDispatchExecutor createExecutor(
-            List<WorkflowStepHandler<?, ?>> handlers,
-            WorkflowStepReceiptRepository receiptRepository,
-            List<WorkflowTaskOutcomeEvent> published
-    ) {
-        DomainEventProducer producer = (aggregateType, aggregateId, events) -> {
-            for (Event event : events) {
-                published.add((WorkflowTaskOutcomeEvent) event);
+    @Test
+    void handle_domainExceptionInternalCategory_classifiesAsRetryableWithoutReceipt() {
+        stubSimpleTransactions();
+        Id productId = new CommonId("prod-3");
+        Id merchantId = new CommonId("merchant-1");
+        CreateReq request = new CreateReq(merchantId, "Retryable");
+
+        when(createHandler.descriptor()).thenReturn(CREATE_DESCRIPTOR);
+        when(createHandler.invoke(eq(request), any(StepCall.class)))
+                .thenThrow(new SampleInternalDomainException())
+                .thenReturn(new CreateRes(productId));
+        when(receiptRepository.findByLogicalOperationId("op-internal")).thenReturn(Optional.empty());
+        when(receiptRepository.saveIfAbsent(any(WorkflowStepReceipt.class))).thenReturn(true);
+
+        WorkflowStepDispatchExecutor executor = createExecutor(List.of(createHandler));
+
+        String reqJson = codec.writeTyped(request);
+        executor.handle(dispatch("catalog.create", "op-internal", "att-1", 1, WorkflowPhase.FORWARD, reqJson));
+        executor.handle(dispatch("catalog.create", "op-internal", "att-2", 2, WorkflowPhase.FORWARD, reqJson));
+
+        List<WorkflowTaskOutcomeEvent> published = capturePublishedOutcomes(2);
+        WorkflowTaskOutcomeEvent firstOut = published.get(0);
+        WorkflowTaskOutcomeEvent secondOut = published.get(1);
+
+        assertEquals(WorkflowSignalOutcome.FAILED, firstOut.outcome());
+        assertEquals(WorkflowFailureClassification.RETRYABLE, firstOut.failureClassification());
+        assertEquals("catalog.infra.persistence_internal", firstOut.errorCode());
+        assertEquals(WorkflowSignalOutcome.SUCCEEDED, secondOut.outcome());
+        verify(receiptRepository, times(1)).saveIfAbsent(any(WorkflowStepReceipt.class));
+    }
+
+    @Test
+    void handle_malformedPayloadJson_classifiesAsNonRetryableWithReceipt() {
+        stubSimpleTransactions();
+        doReturn(CHECK_DESCRIPTOR).when(checkHandler).descriptor();
+        when(receiptRepository.findByLogicalOperationId("op-corrupt")).thenReturn(Optional.empty());
+        when(receiptRepository.saveIfAbsent(any(WorkflowStepReceipt.class))).thenReturn(true);
+
+        WorkflowStepDispatchExecutor executor = createExecutor(List.of(checkHandler));
+
+        WorkflowTaskDispatchEvent badEvent = dispatch(
+                "catalog.check",
+                "op-corrupt",
+                "att-1",
+                1,
+                WorkflowPhase.FORWARD,
+                "{not-valid-json"
+        );
+        executor.handle(badEvent);
+
+        List<WorkflowTaskOutcomeEvent> published = capturePublishedOutcomes(1);
+        WorkflowTaskOutcomeEvent outcome = published.get(0);
+        assertEquals(WorkflowSignalOutcome.FAILED, outcome.outcome());
+        assertEquals(WorkflowFailureClassification.NON_RETRYABLE, outcome.failureClassification());
+        assertEquals("workflow.participant.invalid_payload", outcome.errorCode());
+        verify(checkHandler, never()).invoke(any(), any());
+        verify(receiptRepository, times(1)).saveIfAbsent(any(WorkflowStepReceipt.class));
+    }
+
+    @Test
+    void handle_nonRetryableConcurrentReceiptRace_rollsBackAndReplaysInFreshTransaction() {
+        String winnerJson = codec.writeTyped("winner-result");
+        WorkflowStepReceipt winnerReceipt = new WorkflowStepReceipt(
+                "op-race-fail",
+                "catalog.check",
+                WorkflowPhase.FORWARD,
+                WorkflowSignalOutcome.SUCCEEDED,
+                winnerJson,
+                WorkflowFailureClassification.UNCLASSIFIED,
+                null,
+                null,
+                NOW
+        );
+        AtomicBoolean txAborted = new AtomicBoolean(false);
+
+        when(transactionManager.getTransaction(any(TransactionDefinition.class))).thenAnswer(invocation -> {
+            txAborted.set(false);
+            return new SimpleTransactionStatus();
+        });
+        doAnswer(invocation -> {
+            if (txAborted.get()) {
+                throw new IllegalStateException("Attempted commit on aborted PostgreSQL transaction");
             }
-        };
+            return null;
+        }).when(transactionManager).commit(any(TransactionStatus.class));
+        doAnswer(invocation -> {
+            txAborted.set(false);
+            return null;
+        }).when(transactionManager).rollback(any(TransactionStatus.class));
+
+        doReturn(CHECK_DESCRIPTOR).when(checkHandler).descriptor();
+        when(checkHandler.invoke(eq("sku-race"), any(StepCall.class))).thenThrow(new SampleDomainException());
+        when(receiptRepository.findByLogicalOperationId("op-race-fail"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.empty())
+                .thenAnswer(invocation -> {
+                    if (txAborted.get()) {
+                        throw new IllegalStateException("PostgreSQL 25P02: current transaction is aborted");
+                    }
+                    return Optional.of(winnerReceipt);
+                });
+        when(receiptRepository.saveIfAbsent(any(WorkflowStepReceipt.class))).thenAnswer(invocation -> {
+            txAborted.set(true);
+            return false;
+        });
+
+        WorkflowStepDispatchExecutor executor = createExecutor(List.of(checkHandler));
+
+        String reqJson = codec.writeTyped("sku-race");
+        WorkflowTaskDispatchEvent event = dispatch(
+                "catalog.check",
+                "op-race-fail",
+                "att-1",
+                1,
+                WorkflowPhase.FORWARD,
+                reqJson
+        );
+        assertTrue(executor.handle(event));
+
+        List<WorkflowTaskOutcomeEvent> published = capturePublishedOutcomes(1);
+        WorkflowTaskOutcomeEvent replayed = published.get(0);
+        assertEquals(WorkflowSignalOutcome.SUCCEEDED, replayed.outcome());
+        assertEquals("winner-result", codec.readTyped(replayed.payloadJson(), String.class));
+        verify(transactionManager, times(2)).rollback(any(TransactionStatus.class));
+        verify(transactionManager, times(1)).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void constructor_mismatchedCompensableDescriptorAndHandler_throwsIllegalArgument() {
+        doReturn(CREATE_DESCRIPTOR).when(nonCompensableHandler).descriptor();
+        when(compensableCheckHandler.descriptor()).thenReturn(CHECK_DESCRIPTOR);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> createExecutor(List.of(nonCompensableHandler))
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> createExecutor(List.of(compensableCheckHandler))
+        );
+    }
+
+    private void stubSimpleTransactions() {
+        when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                .thenAnswer(invocation -> new SimpleTransactionStatus());
+    }
+
+    private WorkflowStepDispatchExecutor createExecutor(List<WorkflowStepHandler<?, ?>> handlers) {
         return new WorkflowStepDispatchExecutor(
                 "catalog",
                 handlers,
-                new NoOpTransactionManager(),
+                transactionManager,
                 receiptRepository,
-                producer,
+                domainEventProducer,
                 codec,
                 CLOCK
         );
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<WorkflowTaskOutcomeEvent> capturePublishedOutcomes(int expectedInvocations) {
+        ArgumentCaptor<List<Event>> captor = ArgumentCaptor.forClass(List.class);
+        verify(domainEventProducer, times(expectedInvocations))
+                .produce(eq("catalog"), eq("exec-1"), captor.capture());
+        return captor.getAllValues().stream()
+                .flatMap(List::stream)
+                .map(WorkflowTaskOutcomeEvent.class::cast)
+                .toList();
     }
 
     private static WorkflowTaskDispatchEvent dispatch(
@@ -268,34 +437,24 @@ class WorkflowStepDispatchExecutorTest {
         }
     }
 
-    private static final class InMemoryReceiptRepository implements WorkflowStepReceiptRepository {
+    private static final class SampleInternalDomainException extends DomainException {
+        private SampleInternalDomainException() {
+            super(new MessageSource() {
+                @Override
+                public ErrorCategory kind() {
+                    return ErrorCategory.INTERNAL;
+                }
 
-        private final Map<String, WorkflowStepReceipt> receipts = new LinkedHashMap<>();
+                @Override
+                public String code() {
+                    return "catalog.infra.persistence_internal";
+                }
 
-        @Override
-        public Optional<WorkflowStepReceipt> findByLogicalOperationId(String logicalOperationId) {
-            return Optional.ofNullable(receipts.get(logicalOperationId));
-        }
-
-        @Override
-        public boolean saveIfAbsent(WorkflowStepReceipt receipt) {
-            return receipts.putIfAbsent(receipt.logicalOperationId(), receipt) == null;
-        }
-    }
-
-    private static final class NoOpTransactionManager implements PlatformTransactionManager {
-
-        @Override
-        public TransactionStatus getTransaction(TransactionDefinition definition) {
-            return new SimpleTransactionStatus();
-        }
-
-        @Override
-        public void commit(TransactionStatus status) {
-        }
-
-        @Override
-        public void rollback(TransactionStatus status) {
+                @Override
+                public Map<String, Object> args() {
+                    return Map.of();
+                }
+            }, "Database lock timeout");
         }
     }
 }

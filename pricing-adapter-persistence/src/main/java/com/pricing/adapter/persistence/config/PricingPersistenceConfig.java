@@ -17,6 +17,10 @@ import com.pricing.adapter.persistence.mapper.jpa.VariantPriceSetLinkJpaAssemble
 import com.pricing.adapter.persistence.mapper.jpa.impl.PricingJpaAssembler;
 import com.pricing.adapter.persistence.mapper.jpa.impl.VariantPriceSetLinkJpaAssemblerImpl;
 import com.pricing.adapter.persistence.outbox.PricingProcessedEvent;
+import com.pricing.adapter.persistence.outbox.PricingWorkflowStepReceiptEntity;
+import com.grab.workflow.infrastructure.participant.JpaWorkflowStepReceiptStore;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptRepository;
 import com.pricing.adapter.persistence.repository.jpa.PriceJpaRepository;
 import com.pricing.adapter.persistence.repository.jpa.PriceListJpaRepository;
 import com.pricing.adapter.persistence.repository.jpa.PricePreferenceJpaRepository;
@@ -33,7 +37,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.JpaContext;
 
 import java.util.function.UnaryOperator;
@@ -50,6 +53,26 @@ public class PricingPersistenceConfig {
         ProcessedEventRepository repository = new JpaProcessedEventRepository<>(entityManager, PricingProcessedEvent.class, PricingProcessedEvent::of);
         UnaryOperator<ProcessedEventRepository> observe = decorator.getIfAvailable(UnaryOperator::identity);
         return observe.apply(repository);
+    }
+
+    @Bean("pricingWorkflowStepReceiptRepository")
+    public WorkflowStepReceiptRepository pricingWorkflowStepReceiptRepository(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(PricingWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                PricingWorkflowStepReceiptEntity.class,
+                PricingWorkflowStepReceiptEntity::from
+        );
+    }
+
+    @Bean("pricingWorkflowStepReceiptCleaner")
+    public WorkflowStepReceiptCleaner pricingWorkflowStepReceiptCleaner(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(PricingWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                PricingWorkflowStepReceiptEntity.class,
+                PricingWorkflowStepReceiptEntity::from
+        );
     }
 
     @Bean("pricingPersistenceExecutor")

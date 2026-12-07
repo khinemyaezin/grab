@@ -12,6 +12,14 @@
 
     <artifactId>workflow-event-contract</artifactId>
 
+    <dependencies>
+        <dependency>
+            <groupId>io.workflow.domain</groupId>
+            <artifactId>workflow-core</artifactId>
+            <version>${workflow-domain.version}</version>
+        </dependency>
+    </dependencies>
+
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>

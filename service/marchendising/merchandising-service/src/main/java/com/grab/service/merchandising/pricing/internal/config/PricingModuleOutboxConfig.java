@@ -3,18 +3,22 @@ package com.grab.service.merchandising.pricing.internal.config;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.inbox.ProcessedEventRepository;
 import com.grab.framework.outbox.OutboxEventDispatcher;
+import com.grab.framework.scheduling.SingletonJob;
 import com.grab.framework.scheduling.SingletonJobExecutor;
 import com.grab.outbox.infrastructure.core.port.in.DeliverOutboxEventsUseCase;
 import com.grab.outbox.infrastructure.inbox.ObservedProcessedEventRepository;
 import com.grab.outbox.infrastructure.inbox.ProcessedEventRetention;
 import com.grab.outbox.infrastructure.module.OutboxModule;
+import com.grab.scheduling.infrastructure.ClusterSingletonTask;
 import com.grab.scheduling.infrastructure.InboxScheduledJobs;
 import com.grab.scheduling.infrastructure.ModuleJobScheduler;
 import com.grab.scheduling.infrastructure.OutboxScheduledJobs;
 import com.grab.scheduling.infrastructure.ScheduledJob;
 import com.grab.scheduling.infrastructure.ShedLockSingletonJobExecutor;
+import com.grab.workflow.infrastructure.participant.WorkflowStepReceiptRetention;
 import com.pricing.adapter.persistence.outbox.PricingOutboxEvent;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -88,11 +92,23 @@ public class PricingModuleOutboxConfig {
                 "pricing", processedEvents, transactionManager, retention, batchSize);
     }
 
+    @Bean("pricingWorkflowStepReceiptRetention")
+    public WorkflowStepReceiptRetention pricingWorkflowStepReceiptRetention(
+            @Qualifier("pricingWorkflowStepReceiptCleaner") WorkflowStepReceiptCleaner receiptCleaner,
+            @Qualifier("pricingTransactionManager") PlatformTransactionManager transactionManager,
+            @Value("${pricing.workflow.receipt.retention-ms:1209600000}") long retentionMs,
+            @Value("${pricing.workflow.receipt.cleanup-batch-size:1000}") int batchSize
+    ) {
+        Duration retention = Duration.ofMillis(retentionMs);
+        return new WorkflowStepReceiptRetention("pricing", receiptCleaner, transactionManager, retention, batchSize);
+    }
+
     @Bean("pricingJobScheduler")
     public ModuleJobScheduler pricingJobScheduler(
             @Qualifier("pricingOutboxModule") OutboxModule<PricingOutboxEvent> outbox,
             @Qualifier("pricingSingletonJobExecutor") SingletonJobExecutor executor,
             @Qualifier("pricingProcessedEventRetention") ProcessedEventRetention inbox,
+            @Qualifier("pricingWorkflowStepReceiptRetention") WorkflowStepReceiptRetention workflowReceipts,
             Environment environment
     ) {
         DeliverOutboxEventsUseCase<Long> delivery = outbox.delivery();
@@ -100,6 +116,19 @@ public class PricingModuleOutboxConfig {
                 delivery::cleanupPublished, executor, environment);
         List<ScheduledJob> jobs = new ArrayList<>(outboxJobs);
         jobs.add(InboxScheduledJobs.of("pricing", inbox::purgeExpired, executor, environment));
+        SingletonJob receiptJob = new SingletonJob(
+                "pricing.workflow.receipt.cleanup",
+                Duration.ofMinutes(30),
+                Duration.ofMinutes(10)
+        );
+        ClusterSingletonTask receiptTask = new ClusterSingletonTask(
+                receiptJob,
+                executor,
+                Duration.ofMinutes(10),
+                Duration.ofHours(1),
+                workflowReceipts::purgeExpired
+        );
+        jobs.add(receiptTask);
         return ModuleJobScheduler.fromProperties("pricing", jobs, environment);
     }
 }

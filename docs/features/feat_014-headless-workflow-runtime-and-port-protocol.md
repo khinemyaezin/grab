@@ -89,3 +89,7 @@ flowchart LR
 ### Tech Specs (Technology Decisions & Rules)
 - Dedicated Runtime Tech Spec: [Workflow Headless Runtime & Protocol Tech Spec](../spec/system/workflow-headless-runtime-and-protocol-tech-spec.md)
 - Platform Communication Tech Spec: [Workflow Service Communication Protocol Tech Spec](../spec/system/workflow-service-communication-protocol-tech-spec.md)
+- Core Primitives Tech Spec (`io.workflow.domain.core`): [Workflow Core Primitives, Statuses & Retry Policies](../spec/system/workflow-domain-core-primitives-tech-spec.md)
+- Definition DSL Tech Spec (`io.workflow.domain.definition`): [Workflow Definition DSL, Nodes & Graph Validation](../spec/system/workflow-domain-definition-dsl-tech-spec.md)
+- Transition Engine Tech Spec (`io.workflow.domain.engine`): [Workflow Deterministic Transition Engine & Compensation Planner](../spec/system/workflow-domain-engine-tech-spec.md)
+- Runtime & SPI Tech Spec (`io.workflow.domain.runtime`): [Workflow Runtime Coordinator, Registry & SPI Ports](../spec/system/workflow-domain-runtime-spi-tech-spec.md)

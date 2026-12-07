@@ -8,7 +8,10 @@ import com.grab.workflow.infrastructure.repository.jpa.WorkflowStartReceiptJpaRe
 import com.grab.workflow.infrastructure.repository.jpa.WorkflowTimerJpaRepository;
 import io.workflow.domain.core.status.ExecutionStatus;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -23,23 +26,37 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class WorkflowRetentionCleanerTest {
 
+    @Mock
+    private WorkflowExecutionJpaRepository executionRepository;
+
+    @Mock
+    private WorkflowNodeExecutionJpaRepository nodeRepository;
+
+    @Mock
+    private WorkflowTimerJpaRepository timerRepository;
+
+    @Mock
+    private WorkflowSignalReceiptJpaRepository signalReceiptRepository;
+
+    @Mock
+    private WorkflowStartReceiptJpaRepository startReceiptRepository;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     @Test
-    void purgesOnlySafeTerminalStatusesInStrictForeignKeyOrder() {
+    void purgeExpired_terminalExecutions_deletesInStrictForeignKeyOrder() {
         assertFalse(WorkflowRetentionCleaner.PURGEABLE_STATUSES.contains(ExecutionStatus.NEEDS_ATTENTION));
         assertFalse(WorkflowRetentionCleaner.PURGEABLE_STATUSES.contains(ExecutionStatus.RUNNING));
         assertFalse(WorkflowRetentionCleaner.PURGEABLE_STATUSES.contains(ExecutionStatus.COMPENSATING));
-
-        WorkflowExecutionJpaRepository execRepo = mock(WorkflowExecutionJpaRepository.class);
-        WorkflowNodeExecutionJpaRepository nodeRepo = mock(WorkflowNodeExecutionJpaRepository.class);
-        WorkflowTimerJpaRepository timerRepo = mock(WorkflowTimerJpaRepository.class);
-        WorkflowSignalReceiptJpaRepository signalRepo = mock(WorkflowSignalReceiptJpaRepository.class);
-        WorkflowStartReceiptJpaRepository startRepo = mock(WorkflowStartReceiptJpaRepository.class);
 
         Instant now = Instant.parse("2026-12-31T00:00:00Z");
         Duration ttl = Duration.ofDays(30);
@@ -48,19 +65,22 @@ class WorkflowRetentionCleanerTest {
         WorkflowExecutionEntity entity = WorkflowExecutionEntity.empty();
         entity.setId("exec-old-1");
         entity.setStatus(ExecutionStatus.COMPLETED);
-        when(execRepo.findByStatusInAndUpdatedAtBeforeOrderByUpdatedAtAsc(
+
+        when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                .thenReturn(new SimpleTransactionStatus());
+        when(executionRepository.findByStatusInAndUpdatedAtBeforeOrderByUpdatedAtAsc(
                 WorkflowRetentionCleaner.PURGEABLE_STATUSES,
                 cutoff,
                 PageRequest.of(0, 100)
         )).thenReturn(List.of(entity));
 
         WorkflowRetentionCleaner cleaner = new WorkflowRetentionCleaner(
-                execRepo,
-                nodeRepo,
-                timerRepo,
-                signalRepo,
-                startRepo,
-                new NoOpTxManager(),
+                executionRepository,
+                nodeRepository,
+                timerRepository,
+                signalReceiptRepository,
+                startReceiptRepository,
+                transactionManager,
                 ttl,
                 100,
                 Clock.fixed(now, ZoneOffset.UTC)
@@ -70,26 +90,18 @@ class WorkflowRetentionCleanerTest {
         assertEquals(1, purged);
 
         List<String> expectedIds = List.of("exec-old-1");
-        InOrder order = inOrder(timerRepo, signalRepo, startRepo, nodeRepo, execRepo);
-        order.verify(timerRepo).deleteByExecutionIdIn(expectedIds);
-        order.verify(signalRepo).deleteByExecutionIdIn(expectedIds);
-        order.verify(startRepo).deleteByExecutionIdIn(expectedIds);
-        order.verify(nodeRepo).deleteByExecutionIdIn(expectedIds);
-        order.verify(execRepo).deleteAllByIdInBatch(expectedIds);
-    }
-
-    private static final class NoOpTxManager implements PlatformTransactionManager {
-        @Override
-        public TransactionStatus getTransaction(TransactionDefinition definition) {
-            return new SimpleTransactionStatus();
-        }
-
-        @Override
-        public void commit(TransactionStatus status) {
-        }
-
-        @Override
-        public void rollback(TransactionStatus status) {
-        }
+        InOrder order = inOrder(
+                timerRepository,
+                signalReceiptRepository,
+                startReceiptRepository,
+                nodeRepository,
+                executionRepository
+        );
+        order.verify(timerRepository).deleteByExecutionIdIn(expectedIds);
+        order.verify(signalReceiptRepository).deleteByExecutionIdIn(expectedIds);
+        order.verify(startReceiptRepository).deleteByExecutionIdIn(expectedIds);
+        order.verify(nodeRepository).deleteByExecutionIdIn(expectedIds);
+        order.verify(executionRepository).deleteAllByIdInBatch(expectedIds);
+        verify(transactionManager).commit(any(TransactionStatus.class));
     }
 }

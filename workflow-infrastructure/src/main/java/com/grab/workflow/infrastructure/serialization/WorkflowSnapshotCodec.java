@@ -1,9 +1,7 @@
 package com.grab.workflow.infrastructure.serialization;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.grab.workflow.infrastructure.entity.WorkflowExecutionEntity;
 import com.grab.workflow.infrastructure.entity.WorkflowNodeExecutionEntity;
 import io.workflow.domain.core.exception.WorkflowCorrelationException;
@@ -25,7 +23,10 @@ import io.workflow.domain.engine.state.NodeAttempt;
 import io.workflow.domain.engine.state.NodeExecution;
 import io.workflow.domain.engine.state.WorkflowExecutionState;
 
+import java.math.BigDecimal;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,11 +34,11 @@ import java.util.Set;
 
 public final class WorkflowSnapshotCodec {
 
-    private static final JsonMapper JSON = new JsonMapper();
     private static final TypeReference<Map<String, Boolean>> BOOLEAN_MAP = new TypeReference<>() {
     };
     private static final TypeReference<Set<String>> STRING_SET = new TypeReference<>() {
     };
+
     private final JacksonWorkflowPayloadCodec payloadCodec;
 
     public WorkflowSnapshotCodec(JacksonWorkflowPayloadCodec payloadCodec) {
@@ -55,7 +56,9 @@ public final class WorkflowSnapshotCodec {
         if (metadataMismatch) {
             throw new WorkflowCorrelationException("Snapshot does not match the pinned definition");
         }
-        Object input = payloadCodec.readTyped(execution.getInputJson(), definition.inputType());
+        String inputJson = execution.getInputJson();
+        Class<?> inputType = definition.inputType();
+        Object input = payloadCodec.readTyped(inputJson, inputType);
         Map<String, Boolean> choices = readBooleanMap(execution.getChoicesJson());
         Set<String> acceptedSignals = readStringSet(execution.getAcceptedSignalsJson());
         Map<String, WorkflowNodeExecutionEntity> forward = new LinkedHashMap<>();
@@ -216,29 +219,83 @@ public final class WorkflowSnapshotCodec {
         String restored = value == null ? null : payloadCodec.writeTyped(value);
         JsonNode expected = payloadCodec.readTyped(json, JsonNode.class);
         JsonNode actual = payloadCodec.readTyped(restored, JsonNode.class);
-        if (!Objects.equals(expected, actual)) {
+        if (!jsonEquivalent(expected, actual)) {
             throw new IllegalStateException("Stored workflow value does not match its definition and upstream values");
         }
     }
 
+    private static boolean jsonEquivalent(JsonNode expected, JsonNode actual) {
+        if (isNullOrMissing(expected) && isNullOrMissing(actual)) {
+            return true;
+        }
+        if (isNullOrMissing(expected) || isNullOrMissing(actual)) {
+            return false;
+        }
+        if (expected.isNumber() && actual.isNumber()) {
+            BigDecimal expectedDecimal = expected.decimalValue();
+            BigDecimal actualDecimal = actual.decimalValue();
+            return expectedDecimal.compareTo(actualDecimal) == 0;
+        }
+        if (expected.isObject() && actual.isObject()) {
+            Set<String> allFields = new LinkedHashSet<>();
+            Iterator<String> expectedNames = expected.fieldNames();
+            while (expectedNames.hasNext()) {
+                allFields.add(expectedNames.next());
+            }
+            Iterator<String> actualNames = actual.fieldNames();
+            while (actualNames.hasNext()) {
+                allFields.add(actualNames.next());
+            }
+            for (String field : allFields) {
+                JsonNode expectedChild = expected.get(field);
+                JsonNode actualChild = actual.get(field);
+                if (!jsonEquivalent(expectedChild, actualChild)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (expected.isArray() && actual.isArray()) {
+            int size = expected.size();
+            if (size != actual.size()) {
+                return false;
+            }
+            for (int index = 0; index < size; index++) {
+                JsonNode expectedItem = expected.get(index);
+                JsonNode actualItem = actual.get(index);
+                if (!jsonEquivalent(expectedItem, actualItem)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return Objects.equals(expected, actual);
+    }
+
+    private static boolean isNullOrMissing(JsonNode node) {
+        return node == null || node.isNull() || node.isMissingNode();
+    }
+
     private Map<String, Boolean> readBooleanMap(String value) {
-        if (value == null) {
+        if (value == null || value.isBlank()) {
             return Map.of();
         }
         try {
-            return JSON.readValue(value, BOOLEAN_MAP);
-        } catch (JsonProcessingException exception) {
+            Map<String, Boolean> parsed = payloadCodec.readTyped(value, BOOLEAN_MAP);
+            return parsed == null ? Map.of() : parsed;
+        } catch (WorkflowPayloadCodecException exception) {
             throw new IllegalStateException("Invalid workflow choices snapshot", exception);
         }
     }
 
     private Set<String> readStringSet(String value) {
-        if (value == null) {
+        if (value == null || value.isBlank()) {
             return Set.of();
         }
         try {
-            return JSON.readValue(value, STRING_SET);
-        } catch (JsonProcessingException exception) {
+            Set<String> parsed = payloadCodec.readTyped(value, STRING_SET);
+            return parsed == null ? Set.of() : parsed;
+        } catch (WorkflowPayloadCodecException exception) {
             throw new IllegalStateException("Invalid workflow accepted signals snapshot", exception);
         }
     }

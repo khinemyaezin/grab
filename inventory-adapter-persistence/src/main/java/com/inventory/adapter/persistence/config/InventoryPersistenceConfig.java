@@ -26,6 +26,10 @@ import com.inventory.adapter.persistence.mapper.jpa.impl.LocationJpaAssemblerImp
 import com.inventory.adapter.persistence.mapper.jpa.impl.StockMovementJpaAssemblerImpl;
 import com.inventory.adapter.persistence.mapper.jpa.impl.ZoneJpaAssemblerImpl;
 import com.inventory.adapter.persistence.outbox.InventoryProcessedEvent;
+import com.inventory.adapter.persistence.outbox.InventoryWorkflowStepReceiptEntity;
+import com.grab.workflow.infrastructure.participant.JpaWorkflowStepReceiptStore;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptRepository;
 import com.inventory.adapter.persistence.repository.jpa.BinJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.ChannelFulfillmentRouteJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.InventoryItemJpaRepository;
@@ -87,6 +91,26 @@ public class InventoryPersistenceConfig {
         ProcessedEventRepository repository = new JpaProcessedEventRepository<>(entityManager, InventoryProcessedEvent.class, InventoryProcessedEvent::of);
         UnaryOperator<ProcessedEventRepository> observe = decorator.getIfAvailable(UnaryOperator::identity);
         return observe.apply(repository);
+    }
+
+    @Bean("inventoryWorkflowStepReceiptRepository")
+    public WorkflowStepReceiptRepository inventoryWorkflowStepReceiptRepository(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(InventoryWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                InventoryWorkflowStepReceiptEntity.class,
+                InventoryWorkflowStepReceiptEntity::from
+        );
+    }
+
+    @Bean("inventoryWorkflowStepReceiptCleaner")
+    public WorkflowStepReceiptCleaner inventoryWorkflowStepReceiptCleaner(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(InventoryWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                InventoryWorkflowStepReceiptEntity.class,
+                InventoryWorkflowStepReceiptEntity::from
+        );
     }
 
 
