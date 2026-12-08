@@ -4,7 +4,7 @@ import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.service.channel.internal.error.ChannelWorkflowException;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.workflow.mapper.AssertPublicationTargetsWorkflowMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.workflow.mapper.AssertPublicationTargetsWorkflowMapperImpl;
-import com.grab.service.contract.event.workflow.sellableproduct.AssertPublicationTargetsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertPublicationTargetsStepRequest;
 import com.saleschannel.application.model.read.AssertPublicationTargetsQuery;
 import io.workflow.domain.core.identity.WorkflowUnit;
 import io.workflow.domain.core.status.WorkflowPhase;

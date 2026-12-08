@@ -6,10 +6,10 @@ import com.catalog.application.model.write.UnpublishProductTargetsCommand;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.PublishTargetsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.PublishTargetsStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
-import com.grab.service.contract.event.workflow.sellableproduct.UnpublishTargetsUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishTargetsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishTargetsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsUndo;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.PublishTargetsWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsWorkflowMapper;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
@@ -44,7 +44,7 @@ public final class PublishTargetsStepHandler
 
     @Override
     public WorkflowStepDescriptor<PublishTargetsStepRequest, PublishTargetsStepResult, UnpublishTargetsUndo> descriptor() {
-        return SellableProductStepDescriptors.PUBLISH_TARGETS;
+        return SharedSellableProductStepDescriptors.PUBLISH_TARGETS;
     }
 
     @Override

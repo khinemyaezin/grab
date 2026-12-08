@@ -3,9 +3,9 @@ package com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow
 import com.catalog.application.model.write.PublishProductTargetsCommand;
 import com.catalog.application.model.write.PublishProductTargetsResult;
 import com.grab.framework.mapper.IdMapper;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateSellableProductResult;
-import com.grab.service.contract.event.workflow.sellableproduct.PublishTargetsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.PublishTargetsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishTargetsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishTargetsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishedTarget;
 import com.grab.service.merchandising.internal.config.CentralMapperConfig;
 import org.mapstruct.Mapper;
 
@@ -17,10 +17,10 @@ public abstract class PublishTargetsWorkflowMapper {
     public abstract PublishTargetsStepResult toResponse(PublishProductTargetsResult result);
 
     protected abstract PublishProductTargetsCommand.Target toCommandTarget(
-            CreateSellableProductResult.PublishedTarget target
+            PublishedTarget target
     );
 
-    protected abstract CreateSellableProductResult.PublishedTarget toResponseTarget(
+    protected abstract PublishedTarget toResponseTarget(
             PublishProductTargetsResult.PublishedTarget target
     );
 }

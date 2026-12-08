@@ -7,13 +7,18 @@ import com.grab.framework.exception.ErrorCategory;
 import com.grab.service.contract.http.merchandising.pricing.CalculatePriceHttpRequest;
 import com.grab.service.contract.http.merchandising.pricing.CalculatedPriceHttpResponse;
 import com.grab.service.contract.http.merchandising.pricing.CreatePricePreferenceHttpRequest;
+import com.grab.service.contract.http.merchandising.pricing.ListVariantPriceSetLinksHttpRequest;
 import com.grab.service.contract.http.merchandising.pricing.PricePreferenceHttpResponse;
 import com.grab.service.contract.http.merchandising.pricing.PriceSetHttpResponse;
+import com.grab.service.contract.http.merchandising.pricing.VariantPriceSetLinkHttpResponse;
+import com.grab.service.merchandising.pricing.internal.adapter.inbound.http.mapper.ListVariantPriceSetLinksHttpMapper;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.http.mapper.PriceSetHttpMapper;
 import com.pricing.application.model.read.CalculatePricesQuery;
 import com.pricing.application.model.read.CalculatedPriceSetResult;
 import com.pricing.application.model.read.GetPricePreferenceQuery;
 import com.pricing.application.model.read.GetPriceSetQuery;
+import com.pricing.application.model.read.ListVariantPriceSetLinksQuery;
+import com.pricing.application.model.read.VariantPriceSetLinkResult;
 import com.pricing.application.model.write.CreatePricePreferenceCommand;
 import com.pricing.application.model.write.CreatePriceSetCommand;
 import com.pricing.application.model.write.CreatePriceSetResult;
@@ -39,14 +44,29 @@ public class PriceSetHttpAdapter {
     private final CommandBus commandBus;
     private final QueryBus queryBus;
     private final PriceSetHttpMapper mapper;
+    private final ListVariantPriceSetLinksHttpMapper listVariantPriceSetLinksMapper;
 
     public PriceSetHttpAdapter(
             @Qualifier("merchandisingCommandBus") CommandBus commandBus,
             @Qualifier("merchandisingQueryBus") QueryBus queryBus,
-            PriceSetHttpMapper mapper) {
+            PriceSetHttpMapper mapper,
+            ListVariantPriceSetLinksHttpMapper listVariantPriceSetLinksMapper) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
         this.mapper = mapper;
+        this.listVariantPriceSetLinksMapper = listVariantPriceSetLinksMapper;
+    }
+
+    @PostMapping("/variant-price-links")
+    public ResponseEntity<List<VariantPriceSetLinkHttpResponse>> listVariantPriceLinks(
+            @RequestBody ListVariantPriceSetLinksHttpRequest request) {
+        ListVariantPriceSetLinksQuery query = listVariantPriceSetLinksMapper.toQuery(request);
+        List<VariantPriceSetLinkResult> results = queryBus.dispatch(query);
+        if (results == null || results.isEmpty()) {
+            return ResponseEntity.ok(Collections.emptyList());
+        }
+        List<VariantPriceSetLinkHttpResponse> response = listVariantPriceSetLinksMapper.toResponse(results);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/price-sets")

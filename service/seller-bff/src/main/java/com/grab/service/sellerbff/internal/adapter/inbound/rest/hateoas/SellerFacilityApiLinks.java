@@ -77,4 +77,9 @@ public final class SellerFacilityApiLinks {
         return linkTo(methodOn(SellerFacilityLocationController.class).createLocation(null, null))
                 .withRel("create-location");
     }
+
+    public static Link searchLocations(String query, String type, Boolean active, Integer page, Integer size) {
+        return linkTo(methodOn(SellerFacilityLocationController.class).searchLocations(null, query, type, active, page, size))
+                .withRel("search-locations");
+    }
 }

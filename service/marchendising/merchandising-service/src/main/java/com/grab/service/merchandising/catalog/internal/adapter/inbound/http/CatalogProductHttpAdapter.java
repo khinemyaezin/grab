@@ -11,6 +11,12 @@ import com.catalog.application.model.read.ProductSearchResult;
 import com.catalog.application.model.write.CreateProductSetCommand;
 import com.catalog.application.model.write.CreateProductSetResult;
 import com.catalog.application.model.write.DeleteProductCommand;
+import com.catalog.application.model.write.DeleteVariantCommand;
+import com.catalog.application.model.write.ModerateProductCommand;
+import com.catalog.application.model.write.ModerateProductResult;
+import com.catalog.application.model.write.ProductDescriptionsResult;
+import com.catalog.application.model.write.ReplaceProductDescriptionsCommand;
+import com.catalog.application.model.write.RestoreVariantCommand;
 import com.catalog.application.model.write.UpdateProductCommand;
 import com.catalog.application.model.write.UpdateProductResult;
 import com.catalog.application.model.write.UpdateProductStatusCommand;
@@ -22,13 +28,21 @@ import com.grab.framework.exception.ErrorCategory;
 import com.grab.service.contract.http.merchandising.catalog.CatalogProductHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.CatalogVariantHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.CreateProductHttpRequest;
-import com.grab.service.contract.http.merchandising.catalog.ProductSummaryHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.ModerateProductHttpRequest;
+import com.grab.service.contract.http.merchandising.catalog.ModerateProductHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.ProductDescriptionsHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.ProductSummaryPageHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.ReplaceProductDescriptionsHttpRequest;
 import com.grab.service.contract.http.merchandising.catalog.UpdateProductHttpRequest;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.CreateProductHttpMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.DeleteProductHttpMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.DeleteVariantHttpMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.GetProductBySlugHttpMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.GetProductHttpMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.GetVariantHttpMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.ModerateProductHttpMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.ReplaceProductDescriptionsHttpMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.RestoreVariantHttpMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.SearchProductsHttpMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.UpdateProductHttpMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.UpdateProductStatusHttpMapper;
@@ -47,9 +61,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Collections;
-import java.util.List;
-
 @RestController
 @RequestMapping("/internal/v1/catalog/products")
 public class CatalogProductHttpAdapter {
@@ -64,6 +75,10 @@ public class CatalogProductHttpAdapter {
     private final GetProductBySlugHttpMapper getProductBySlugMapper;
     private final SearchProductsHttpMapper searchProductsMapper;
     private final GetVariantHttpMapper getVariantMapper;
+    private final ReplaceProductDescriptionsHttpMapper replaceDescriptionsMapper;
+    private final ModerateProductHttpMapper moderateProductMapper;
+    private final DeleteVariantHttpMapper deleteVariantMapper;
+    private final RestoreVariantHttpMapper restoreVariantMapper;
 
     public CatalogProductHttpAdapter(
             @Qualifier("merchandisingCommandBus") CommandBus commandBus,
@@ -75,7 +90,11 @@ public class CatalogProductHttpAdapter {
             GetProductHttpMapper getProductMapper,
             GetProductBySlugHttpMapper getProductBySlugMapper,
             SearchProductsHttpMapper searchProductsMapper,
-            GetVariantHttpMapper getVariantMapper) {
+            GetVariantHttpMapper getVariantMapper,
+            ReplaceProductDescriptionsHttpMapper replaceDescriptionsMapper,
+            ModerateProductHttpMapper moderateProductMapper,
+            DeleteVariantHttpMapper deleteVariantMapper,
+            RestoreVariantHttpMapper restoreVariantMapper) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
         this.createProductMapper = createProductMapper;
@@ -86,6 +105,10 @@ public class CatalogProductHttpAdapter {
         this.getProductBySlugMapper = getProductBySlugMapper;
         this.searchProductsMapper = searchProductsMapper;
         this.getVariantMapper = getVariantMapper;
+        this.replaceDescriptionsMapper = replaceDescriptionsMapper;
+        this.moderateProductMapper = moderateProductMapper;
+        this.deleteVariantMapper = deleteVariantMapper;
+        this.restoreVariantMapper = restoreVariantMapper;
     }
 
     @PostMapping
@@ -167,7 +190,7 @@ public class CatalogProductHttpAdapter {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<ProductSummaryHttpResponse>> searchProducts(
+    public ResponseEntity<ProductSummaryPageHttpResponse> searchProducts(
             @RequestParam(required = false) String merchantId,
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String variantStatus,
@@ -179,10 +202,53 @@ public class CatalogProductHttpAdapter {
                 merchantId, query, variantStatus, categoryId, productStatus, page, size
         );
         Page<ProductSearchResult> results = queryBus.dispatch(searchQuery);
-        if (results == null || results.isEmpty()) {
-            return ResponseEntity.ok(Collections.emptyList());
-        }
-        return ResponseEntity.ok(results.map(searchProductsMapper::toResponse).toList());
+        ProductSummaryPageHttpResponse response = searchProductsMapper.toPageResponse(results, page, size);
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/{productId}/descriptions")
+    public ResponseEntity<ProductDescriptionsHttpResponse> replaceDescriptions(
+            @PathVariable String productId,
+            @RequestBody ReplaceProductDescriptionsHttpRequest request) {
+        ReplaceProductDescriptionsHttpRequest normalized = new ReplaceProductDescriptionsHttpRequest(
+                request.merchantId(),
+                productId,
+                request.descriptions()
+        );
+        ReplaceProductDescriptionsCommand command = replaceDescriptionsMapper.toCommand(normalized);
+        ProductDescriptionsResult result = commandBus.dispatch(command);
+        ProductDescriptionsHttpResponse response = replaceDescriptionsMapper.toResponse(result);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{productId}/moderate")
+    public ResponseEntity<ModerateProductHttpResponse> moderateProduct(
+            @PathVariable String productId,
+            @RequestBody ModerateProductHttpRequest request) {
+        ModerateProductCommand command = moderateProductMapper.toCommand(productId, request);
+        ModerateProductResult result = commandBus.dispatch(command);
+        ModerateProductHttpResponse response = moderateProductMapper.toResponse(result);
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{productId}/variants/{variantId}")
+    public ResponseEntity<Void> deleteVariant(
+            @PathVariable String productId,
+            @PathVariable String variantId,
+            @RequestParam String merchantId) {
+        DeleteVariantCommand command = deleteVariantMapper.toCommand(merchantId, productId, variantId);
+        commandBus.dispatch(command);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{productId}/variants/{variantId}/restore")
+    public ResponseEntity<Void> restoreVariant(
+            @PathVariable String productId,
+            @PathVariable String variantId,
+            @RequestParam String merchantId) {
+        RestoreVariantCommand command = restoreVariantMapper.toCommand(merchantId, productId, variantId);
+        commandBus.dispatch(command);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{productId}/variants/{variantId}")

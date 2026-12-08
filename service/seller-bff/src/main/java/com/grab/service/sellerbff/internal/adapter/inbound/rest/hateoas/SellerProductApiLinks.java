@@ -1,6 +1,7 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas;
 
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerProductController;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerProductMediaController;
 import org.springframework.hateoas.Link;
 
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
@@ -41,9 +42,17 @@ public final class SellerProductApiLinks {
                 .withRel("get-product-by-slug");
     }
 
-    public static Link searchProducts(String query, int page, int size) {
-        return linkTo(methodOn(SellerProductController.class).searchProducts(null, query, page, size))
-                .withRel("search-products");
+    public static Link searchProducts(
+            String query,
+            String variantStatus,
+            String categoryId,
+            String productStatus,
+            Integer page,
+            Integer size
+    ) {
+        return linkTo(methodOn(SellerProductController.class).searchProducts(
+                null, query, variantStatus, categoryId, productStatus, page, size
+        )).withRel("search-products");
     }
 
     public static Link createProduct() {
@@ -52,6 +61,56 @@ public final class SellerProductApiLinks {
     }
 
     public static Link listProducts() {
-        return searchProducts(null, 0, 20).expand().withRel("list-products");
+        return searchProducts(null, null, null, null, 0, 20).expand().withRel("list-products");
+    }
+
+    public static Link createStagedMediaUpload() {
+        return linkTo(methodOn(SellerProductMediaController.class).createStagedMediaUpload(null, null))
+                .withRel("create-staged-media-upload");
+    }
+
+    public static Link createProductMediaUpload(String productId) {
+        return linkTo(methodOn(SellerProductMediaController.class).createProductMediaUpload(productId, null, null))
+                .withRel("create-product-media-upload");
+    }
+
+    public static Link replaceProductMedia(String productId) {
+        return linkTo(methodOn(SellerProductMediaController.class).replaceProductMedia(productId, null, null))
+                .withRel("replace-product-media");
+    }
+
+    public static Link replaceProductDescriptions(String productId) {
+        return linkTo(methodOn(SellerProductController.class).replaceProductDescriptions(productId, null, null))
+                .withRel("replace-product-descriptions");
+    }
+
+    public static Link batchVariantImages(String productId, String variantId) {
+        return linkTo(methodOn(SellerProductMediaController.class).batchVariantImages(productId, variantId, null, null))
+                .withRel("batch-variant-images");
+    }
+
+    public static Link publishProduct(String productId) {
+        return linkTo(methodOn(SellerProductController.class).publishProduct(productId))
+                .withRel("publish-product");
+    }
+
+    public static Link suspendProduct(String productId) {
+        return linkTo(methodOn(SellerProductController.class).suspendProduct(productId))
+                .withRel("suspend-product");
+    }
+
+    public static Link restoreProduct(String productId) {
+        return linkTo(methodOn(SellerProductController.class).restoreProduct(productId))
+                .withRel("restore-product");
+    }
+
+    public static Link deleteVariant(String productId, String variantId) {
+        return linkTo(methodOn(SellerProductController.class).deleteVariant(productId, variantId, null))
+                .withRel("delete-variant");
+    }
+
+    public static Link restoreVariant(String productId, String variantId) {
+        return linkTo(methodOn(SellerProductController.class).restoreVariant(productId, variantId, null))
+                .withRel("restore-variant");
     }
 }

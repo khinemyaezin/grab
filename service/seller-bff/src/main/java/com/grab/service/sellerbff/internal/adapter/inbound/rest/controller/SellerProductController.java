@@ -4,11 +4,15 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.Produc
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.ProductSummaryModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.VariantModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateProductRequest;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.ReplaceProductDescriptionsRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.UpdateProductRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.UpdateProductStatusRequest;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.ProductModerationResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.ProductResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.ProductSummaryResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.ReplaceProductDescriptionsResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.VariantResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerProductApiLinks;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerProductCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerProductQueryService;
@@ -16,17 +20,23 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
-
 
 @RestController
 @RequestMapping("/api/v1/products")
@@ -76,11 +86,17 @@ public class SellerProductController {
     public ResponseEntity<PagedModel<EntityModel<ProductSummaryResponse>>> searchProducts(
             @AuthenticationPrincipal SellerSecurityPrincipal principal,
             @RequestParam(required = false) String query,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(required = false) String variantStatus,
+            @RequestParam(required = false) String categoryId,
+            @RequestParam(required = false) String productStatus,
+            @RequestParam(required = false, defaultValue = "0") Integer page,
+            @RequestParam(required = false, defaultValue = "20") Integer size) {
+        int resolvedPage = page != null ? page : 0;
+        int resolvedSize = size != null ? size : 20;
         Page<ProductSummaryResponse> productPage = productQueryService.searchProducts(
-                principal.requiredScopeId(), query, page, size);
-        return ResponseEntity.ok(productSummaryModelAssembler.toPageModel(productPage, query, page, size));
+                principal.requiredScopeId(), query, variantStatus, categoryId, productStatus, resolvedPage, resolvedSize);
+        return ResponseEntity.ok(productSummaryModelAssembler.toPageModel(
+                productPage, query, variantStatus, categoryId, productStatus, resolvedPage, resolvedSize));
     }
 
     @PutMapping("/{productId}")
@@ -111,6 +127,54 @@ public class SellerProductController {
         return ResponseEntity.ok(productModelAssembler.toCommandModel(response));
     }
 
+    @PutMapping("/{productId}/descriptions")
+    public ResponseEntity<EntityModel<ReplaceProductDescriptionsResponse>> replaceProductDescriptions(
+            @PathVariable String productId,
+            @Valid @RequestBody ReplaceProductDescriptionsRequest request,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal) {
+        ReplaceProductDescriptionsResponse response = productCommandService.replaceProductDescriptions(
+                principal.requiredScopeId(), productId, request);
+        EntityModel<ReplaceProductDescriptionsResponse> model = EntityModel.of(
+                response,
+                SellerProductApiLinks.getProduct(productId),
+                SellerProductApiLinks.replaceProductDescriptions(productId)
+        );
+        return ResponseEntity.ok(model);
+    }
+
+    @PostMapping("/{productId}/publish")
+    public ResponseEntity<EntityModel<ProductModerationResponse>> publishProduct(
+            @PathVariable String productId) {
+        ProductModerationResponse response = productCommandService.moderateProduct(productId, "PUBLISH", null);
+        EntityModel<ProductModerationResponse> model = EntityModel.of(
+                response,
+                SellerProductApiLinks.getProduct(productId)
+        );
+        return ResponseEntity.ok(model);
+    }
+
+    @PostMapping("/{productId}/suspend")
+    public ResponseEntity<EntityModel<ProductModerationResponse>> suspendProduct(
+            @PathVariable String productId) {
+        ProductModerationResponse response = productCommandService.moderateProduct(productId, "SUSPEND", null);
+        EntityModel<ProductModerationResponse> model = EntityModel.of(
+                response,
+                SellerProductApiLinks.getProduct(productId)
+        );
+        return ResponseEntity.ok(model);
+    }
+
+    @PostMapping("/{productId}/restore")
+    public ResponseEntity<EntityModel<ProductModerationResponse>> restoreProduct(
+            @PathVariable String productId) {
+        ProductModerationResponse response = productCommandService.moderateProduct(productId, "RESTORE", null);
+        EntityModel<ProductModerationResponse> model = EntityModel.of(
+                response,
+                SellerProductApiLinks.getProduct(productId)
+        );
+        return ResponseEntity.ok(model);
+    }
+
     @GetMapping("/{productId}/variants/{variantId}")
     public ResponseEntity<EntityModel<VariantResponse>> getVariant(
             @PathVariable String productId,
@@ -120,5 +184,23 @@ public class SellerProductController {
                 .map(v -> variantModelAssembler.toModel(v, productId))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/{productId}/variants/{variantId}")
+    public ResponseEntity<Void> deleteVariant(
+            @PathVariable String productId,
+            @PathVariable String variantId,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal) {
+        productCommandService.deleteVariant(principal.requiredScopeId(), productId, variantId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{productId}/variants/{variantId}/restore")
+    public ResponseEntity<Void> restoreVariant(
+            @PathVariable String productId,
+            @PathVariable String variantId,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal) {
+        productCommandService.restoreVariant(principal.requiredScopeId(), productId, variantId);
+        return ResponseEntity.noContent().build();
     }
 }

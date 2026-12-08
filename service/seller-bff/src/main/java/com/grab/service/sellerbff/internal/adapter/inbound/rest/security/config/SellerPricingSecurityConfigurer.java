@@ -25,6 +25,8 @@ final class SellerPricingSecurityConfigurer implements SellerModuleSecurityConfi
                         "/api/v1/pricing/price-lists/{priceListId}",
                         "/api/v1/pricing/price-sets/{priceSetId}")
                 .hasAuthority(CatalogAuthorityManifest.READ);
+        access.requestMatchers(POST, "/api/v1/pricing/price-sets/variant-links")
+                .hasAuthority(CatalogAuthorityManifest.READ);
         access.requestMatchers(POST, "/api/v1/pricing/preferences",
                         "/api/v1/pricing/price-lists",
                         "/api/v1/pricing/price-sets",

@@ -21,6 +21,7 @@ public class SellerPricingRootController {
 
         model.add(SellerPricingApiLinks.createPriceSet());
         model.add(SellerPricingApiLinks.calculatePrices());
+        model.add(SellerPricingApiLinks.listVariantPriceLinks());
 
         model.add(SellerPricingApiLinks.createPreference());
         model.add(SellerPricingApiLinks.getPreference(null));

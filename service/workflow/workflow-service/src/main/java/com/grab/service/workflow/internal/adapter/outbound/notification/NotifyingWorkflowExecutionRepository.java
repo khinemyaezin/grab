@@ -1,6 +1,6 @@
 package com.grab.service.workflow.internal.adapter.outbound.notification;
 
-import com.grab.service.contract.event.workflow.sellableproduct.CreateSellableProductInput;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductInput;
 import io.workflow.domain.core.status.ExecutionStatus;
 import io.workflow.domain.definition.model.WorkflowDefinition;
 import io.workflow.domain.engine.state.WorkflowExecutionState;

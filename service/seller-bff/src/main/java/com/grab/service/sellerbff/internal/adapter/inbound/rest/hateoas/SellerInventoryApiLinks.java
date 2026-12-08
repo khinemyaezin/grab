@@ -25,4 +25,17 @@ public final class SellerInventoryApiLinks {
         return linkTo(methodOn(SellerInventoryController.class).createItem(null, null))
                 .withRel("create-inventory-item");
     }
+
+    public static Link searchItems(
+            String sku,
+            String locationId,
+            String status,
+            String variantId,
+            Integer page,
+            Integer size
+    ) {
+        return linkTo(methodOn(SellerInventoryController.class).searchItems(
+                null, sku, locationId, status, variantId, page, size
+        )).withRel("search-inventory-items");
+    }
 }

@@ -22,5 +22,19 @@ final class SellerWorkflowSecurityConfigurer implements SellerModuleSecurityConf
                 .hasAuthority(CatalogAuthorityManifest.READ);
         access.requestMatchers(HEAD, "/api/v1/workflows/create-sellable-product/{workflowId}")
                 .hasAuthority(CatalogAuthorityManifest.READ);
+
+        access.requestMatchers(POST, "/api/v1/workflows/update-sellable-product")
+                .hasAuthority(CatalogAuthorityManifest.WRITE);
+        access.requestMatchers(GET, "/api/v1/workflows/update-sellable-product/{workflowId}")
+                .hasAuthority(CatalogAuthorityManifest.READ);
+        access.requestMatchers(HEAD, "/api/v1/workflows/update-sellable-product/{workflowId}")
+                .hasAuthority(CatalogAuthorityManifest.READ);
+
+        access.requestMatchers(POST, "/api/v1/workflows/update-product-variant")
+                .hasAuthority(CatalogAuthorityManifest.WRITE);
+        access.requestMatchers(GET, "/api/v1/workflows/update-product-variant/{workflowId}")
+                .hasAuthority(CatalogAuthorityManifest.READ);
+        access.requestMatchers(HEAD, "/api/v1/workflows/update-product-variant/{workflowId}")
+                .hasAuthority(CatalogAuthorityManifest.READ);
     }
 }

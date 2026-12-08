@@ -20,4 +20,24 @@ public final class SellerWorkflowApiLinks {
         return linkTo(methodOn(SellerWorkflowController.class).getCreateSellableProduct(workflowId, null))
                 .withRel("get-create-sellable-product");
     }
+
+    public static Link updateSellableProduct() {
+        return linkTo(methodOn(SellerWorkflowController.class).updateSellableProduct(null, null))
+                .withRel("update-sellable-product");
+    }
+
+    public static Link getUpdateSellableProduct(String workflowId) {
+        return linkTo(methodOn(SellerWorkflowController.class).getUpdateSellableProduct(workflowId, null))
+                .withRel("get-update-sellable-product");
+    }
+
+    public static Link updateProductVariant() {
+        return linkTo(methodOn(SellerWorkflowController.class).updateProductVariant(null, null))
+                .withRel("update-product-variant");
+    }
+
+    public static Link getUpdateProductVariant(String workflowId) {
+        return linkTo(methodOn(SellerWorkflowController.class).getUpdateProductVariant(workflowId, null))
+                .withRel("get-update-product-variant");
+    }
 }

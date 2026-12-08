@@ -2,7 +2,7 @@ package com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow
 
 import com.catalog.application.model.write.ReplaceProductMediaCommand;
 import com.grab.framework.mapper.IdMapper;
-import com.grab.service.contract.event.workflow.sellableproduct.ReplaceMediaStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceMediaStepRequest;
 import com.grab.service.merchandising.internal.config.CentralMapperConfig;
 import org.mapstruct.Mapper;
 

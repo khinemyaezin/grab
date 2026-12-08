@@ -1,0 +1,30 @@
+package com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public record UpdateProductVariantRequest(
+        @NotBlank String productId,
+        @NotBlank String variantId,
+        @NotBlank String sku,
+        Boolean manageInventory,
+        @Valid PricePayload price,
+        @Valid List<UpdateSellableProductRequest.InventoryLinePayload> inventoryLines,
+        String idempotencyKey
+) {
+
+    public record PricePayload(
+            String title,
+            @NotBlank String currencyCode,
+            @NotNull @DecimalMin("0") BigDecimal amount,
+            @Min(1) Integer minQuantity,
+            @Min(1) Integer maxQuantity,
+            @Valid List<CreateSellableProductRequest.PriceRulePayload> rules
+    ) {}
+}

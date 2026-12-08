@@ -3,10 +3,10 @@ package com.grab.service.merchandising.inventory.internal.adapter.inbound.workfl
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateInventoryItemsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateInventoryItemsStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.DiscontinueInventoryUndo;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.DiscontinueInventoryUndo;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.CreateInventoryItemsWorkflowMapper;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.DiscontinueInventoryItemsWorkflowMapper;
@@ -44,7 +44,7 @@ public final class CreateInventoryItemsStepHandler
 
     @Override
     public WorkflowStepDescriptor<CreateInventoryItemsStepRequest, CreateInventoryItemsStepResult, DiscontinueInventoryUndo> descriptor() {
-        return SellableProductStepDescriptors.CREATE_INVENTORY_ITEMS;
+        return CreateSellableProductStepDescriptors.CREATE_INVENTORY_ITEMS;
     }
 
     @Override

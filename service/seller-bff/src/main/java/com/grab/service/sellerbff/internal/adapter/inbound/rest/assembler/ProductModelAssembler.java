@@ -26,11 +26,27 @@ public class ProductModelAssembler implements RepresentationModelAssembler<Produ
         }
         EntityModel<ProductResponse> model = EntityModel.of(response);
         if (response.id() != null) {
-            Link retrieval = SellerProductApiLinks.getProduct(response.id());
+            String productId = response.id();
+            Link retrieval = SellerProductApiLinks.getProduct(productId);
             model.add(canonicalRead ? retrieval.withSelfRel() : retrieval);
-            model.add(SellerProductApiLinks.updateProduct(response.id()));
-            model.add(SellerProductApiLinks.deleteProduct(response.id()));
-            model.add(SellerProductApiLinks.updateProductStatus(response.id()));
+            model.add(SellerProductApiLinks.updateProduct(productId));
+            model.add(SellerProductApiLinks.updateProductStatus(productId));
+            model.add(SellerProductApiLinks.createProductMediaUpload(productId));
+            model.add(SellerProductApiLinks.replaceProductMedia(productId));
+            model.add(SellerProductApiLinks.replaceProductDescriptions(productId));
+            String status = response.status();
+            if ("ARCHIVED".equalsIgnoreCase(status)) {
+                model.add(SellerProductApiLinks.restoreProduct(productId));
+            } else {
+                model.add(SellerProductApiLinks.deleteProduct(productId));
+            }
+            if ("DRAFT".equalsIgnoreCase(status)) {
+                model.add(SellerProductApiLinks.publishProduct(productId));
+            } else if ("ACTIVE".equalsIgnoreCase(status)) {
+                model.add(SellerProductApiLinks.suspendProduct(productId));
+            } else if ("SUSPENDED".equalsIgnoreCase(status)) {
+                model.add(SellerProductApiLinks.restoreProduct(productId));
+            }
         }
         if (response.slug() != null) {
             model.add(SellerProductApiLinks.getProductBySlug(response.slug()));
@@ -39,7 +55,7 @@ public class ProductModelAssembler implements RepresentationModelAssembler<Produ
             model.add(SellerCategoryApiLinks.getCategory(response.categoryId()));
         }
         model.add(SellerProductApiLinks.listProducts());
-        model.add(SellerProductApiLinks.searchProducts(null, 0, 20));
+        model.add(SellerProductApiLinks.searchProducts(null, null, null, null, null, null));
         return model;
     }
 }

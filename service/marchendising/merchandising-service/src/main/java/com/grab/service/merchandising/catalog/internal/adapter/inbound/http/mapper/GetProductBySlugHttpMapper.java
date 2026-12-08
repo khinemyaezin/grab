@@ -17,8 +17,20 @@ public abstract class GetProductBySlugHttpMapper {
     }
 
     @Mapping(target = "categoryName", ignore = true)
+    @Mapping(target = "category", expression = "java(toCategory(result.categoryId()))")
     public abstract CatalogProductHttpResponse toResponse(GetProductBySlugResult result);
 
+    @Mapping(target = "variantId", source = "id")
+    @Mapping(target = "productId", ignore = true)
+    @Mapping(target = "productName", ignore = true)
     @Mapping(target = "matrixKey", ignore = true)
+    @Mapping(target = "publications", expression = "java(java.util.List.of())")
     protected abstract CatalogVariantHttpResponse toVariantResponse(GetProductBySlugResult.Variant variant);
+
+    protected CatalogProductHttpResponse.Category toCategory(String categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        return new CatalogProductHttpResponse.Category(categoryId, null);
+    }
 }

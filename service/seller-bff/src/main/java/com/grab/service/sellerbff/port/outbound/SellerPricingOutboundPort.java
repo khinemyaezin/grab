@@ -23,6 +23,8 @@ public interface SellerPricingOutboundPort {
 
     List<CalculatedPriceOutboundResult> calculatePrices(CalculatePriceRecord record);
 
+    List<VariantPriceSetLinkOutboundResult> listVariantPriceLinks(List<String> variantIds);
+
     PricePreferenceOutboundResult createPricePreference(CreatePricePreferenceRecord record);
 
     Optional<PricePreferenceOutboundResult> findPricePreference(String preferenceId);
@@ -98,5 +100,13 @@ public interface SellerPricingOutboundPort {
             String attribute,
             String value,
             boolean taxInclusive
+    ) {}
+
+    record VariantPriceSetLinkOutboundResult(
+            String variantId,
+            String priceSetId,
+            String productId,
+            String sku,
+            String merchantId
     ) {}
 }

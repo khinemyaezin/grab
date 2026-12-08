@@ -1,6 +1,7 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas;
 
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerVariantOptionController;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerVariationMatrixController;
 import org.springframework.hateoas.Link;
 
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
@@ -19,5 +20,10 @@ public final class SellerVariantOptionApiLinks {
     public static Link listVariantTypes(String name) {
         return linkTo(methodOn(SellerVariantOptionController.class).listVariantTypes(name))
                 .withRel("search-variant-types");
+    }
+
+    public static Link generateVariationMatrix() {
+        return linkTo(methodOn(SellerVariationMatrixController.class).generateVariationMatrix(null))
+                .withRel("generate-variation-matrix");
     }
 }

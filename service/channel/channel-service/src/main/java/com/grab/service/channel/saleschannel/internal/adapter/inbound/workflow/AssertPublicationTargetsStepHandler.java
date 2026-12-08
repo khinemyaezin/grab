@@ -5,8 +5,8 @@ import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.service.channel.internal.error.ChannelWorkflowException;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.workflow.mapper.AssertPublicationTargetsWorkflowMapper;
-import com.grab.service.contract.event.workflow.sellableproduct.AssertPublicationTargetsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertPublicationTargetsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
 import com.saleschannel.application.model.read.AssertPublicationTargetsQuery;
 import io.workflow.domain.core.identity.WorkflowUnit;
 import io.workflow.domain.definition.model.WorkflowStepDescriptor;
@@ -37,7 +37,7 @@ public final class AssertPublicationTargetsStepHandler
 
     @Override
     public WorkflowStepDescriptor<AssertPublicationTargetsStepRequest, WorkflowUnit, ?> descriptor() {
-        return SellableProductStepDescriptors.ASSERT_PUBLICATION_TARGETS;
+        return SharedSellableProductStepDescriptors.ASSERT_PUBLICATION_TARGETS;
     }
 
     @Override

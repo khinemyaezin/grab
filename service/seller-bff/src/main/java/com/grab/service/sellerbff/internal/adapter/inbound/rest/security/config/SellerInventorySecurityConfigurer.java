@@ -16,17 +16,21 @@ final class SellerInventorySecurityConfigurer implements SellerModuleSecurityCon
     @Override
     public void configure(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry access) {
         access.requestMatchers(GET, "/api/v1/inventory",
+                        "/api/v1/inventory/items",
                         "/api/v1/inventory/reorder-suggestions",
                         "/api/v1/inventory/items/{itemId}",
                         "/api/v1/inventory/items/{itemId}/movements/latest",
+                        "/api/v1/facilities/locations",
                         "/api/v1/facilities/locations/{locationId}",
                         "/api/v1/facilities/zones/{zoneId}",
                         "/api/v1/facilities/bins/{binId}")
                 .hasAuthority(InventoryAuthorityManifest.READ);
         access.requestMatchers(HEAD, "/api/v1/inventory",
+                        "/api/v1/inventory/items",
                         "/api/v1/inventory/reorder-suggestions",
                         "/api/v1/inventory/items/{itemId}",
                         "/api/v1/inventory/items/{itemId}/movements/latest",
+                        "/api/v1/facilities/locations",
                         "/api/v1/facilities/locations/{locationId}",
                         "/api/v1/facilities/zones/{zoneId}",
                         "/api/v1/facilities/bins/{binId}")

@@ -7,6 +7,11 @@ import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.PublishTargetsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductDescriptionsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductMediaStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UnpublishTargetsForwardStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductDescriptionsStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductMediaStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateVariantStepHandler;
 import com.grab.workflow.infrastructure.participant.WorkflowStepDispatchExecutor;
 import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
 import io.workflow.domain.participant.handler.WorkflowStepHandler;
@@ -30,6 +35,11 @@ public class CatalogWorkflowParticipantConfig {
             ApplyProductStatusStepHandler applyStatus,
             AssertProductPublishableStepHandler assertPublishable,
             PublishTargetsStepHandler publishTargets,
+            UpdateProductStepHandler updateProduct,
+            UpdateProductMediaStepHandler updateMedia,
+            UpdateProductDescriptionsStepHandler updateDescriptions,
+            UnpublishTargetsForwardStepHandler unpublishTargetsForward,
+            UpdateVariantStepHandler updateVariant,
             @Qualifier("catalogTransactionManager") PlatformTransactionManager transactionManager,
             @Qualifier("catalogWorkflowStepReceiptRepository") WorkflowStepReceiptRepository receiptRepository,
             @Qualifier("catalogDomainEventProducer") DomainEventProducer domainEventProducer,
@@ -42,7 +52,12 @@ public class CatalogWorkflowParticipantConfig {
                 replaceDescriptions,
                 applyStatus,
                 assertPublishable,
-                publishTargets
+                publishTargets,
+                updateProduct,
+                updateMedia,
+                updateDescriptions,
+                unpublishTargetsForward,
+                updateVariant
         );
         return new WorkflowStepDispatchExecutor(
                 "catalog",

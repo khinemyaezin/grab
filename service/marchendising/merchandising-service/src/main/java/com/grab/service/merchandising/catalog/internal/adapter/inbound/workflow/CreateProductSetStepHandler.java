@@ -6,10 +6,10 @@ import com.catalog.application.model.write.DeleteProductCommand;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateProductSetStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateProductSetStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.DeleteProductUndo;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateProductSetStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateProductSetStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.DeleteProductUndo;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.CreateProductSetWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.DeleteProductWorkflowMapper;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
@@ -44,7 +44,7 @@ public final class CreateProductSetStepHandler
 
     @Override
     public WorkflowStepDescriptor<CreateProductSetStepRequest, CreateProductSetStepResult, DeleteProductUndo> descriptor() {
-        return SellableProductStepDescriptors.CREATE_PRODUCT_SET;
+        return CreateSellableProductStepDescriptors.CREATE_PRODUCT_SET;
     }
 
     @Override

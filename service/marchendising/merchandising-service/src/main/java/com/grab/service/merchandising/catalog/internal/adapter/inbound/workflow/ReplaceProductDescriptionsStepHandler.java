@@ -4,8 +4,8 @@ import com.catalog.application.model.write.ReplaceProductDescriptionsCommand;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.ReplaceDescriptionsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceDescriptionsStepRequest;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductDescriptionsWorkflowMapper;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
 import io.workflow.domain.core.identity.WorkflowUnit;
@@ -37,7 +37,7 @@ public final class ReplaceProductDescriptionsStepHandler
 
     @Override
     public WorkflowStepDescriptor<ReplaceDescriptionsStepRequest, WorkflowUnit, ?> descriptor() {
-        return SellableProductStepDescriptors.REPLACE_DESCRIPTIONS;
+        return CreateSellableProductStepDescriptors.REPLACE_DESCRIPTIONS;
     }
 
     @Override

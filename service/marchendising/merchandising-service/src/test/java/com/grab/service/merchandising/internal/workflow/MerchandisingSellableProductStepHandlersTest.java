@@ -16,25 +16,29 @@ import com.grab.framework.cqrs.query.Query;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.id.impl.UuidGenerator;
 import com.grab.framework.mapper.IdMapper;
-import com.grab.service.contract.event.workflow.sellableproduct.ApplyStatusStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.AssertProductPublishableStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.AssertStockPathsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateInventoryItemsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateInventoryItemsStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateProductSetStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateProductSetStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateSellableProductInput;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateSellableProductResult;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateVariantPriceSetsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateVariantPriceSetsStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.DeletePriceSetsUndo;
-import com.grab.service.contract.event.workflow.sellableproduct.DeleteProductUndo;
-import com.grab.service.contract.event.workflow.sellableproduct.DiscontinueInventoryUndo;
-import com.grab.service.contract.event.workflow.sellableproduct.PublishTargetsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.PublishTargetsStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.ReplaceDescriptionsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.ReplaceMediaStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.UnpublishTargetsUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.create.ApplyStatusStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateProductSetStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateProductSetStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductInput;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateVariantPriceSetsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateVariantPriceSetsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.create.DeletePriceSetsUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.create.DeleteProductUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.create.DiscontinueInventoryUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertProductPublishableStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertStockPathsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.DescriptionInput;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.MediaInput;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PricePair;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishTargetsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishTargetsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishedTarget;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceDescriptionsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceMediaStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.ResolvedVariant;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsUndo;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ApplyProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductPublishableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.CreateProductSetStepHandler;
@@ -134,7 +138,7 @@ class MerchandisingSellableProductStepHandlersTest {
         CreateProductSetStepResult created = createProductHandler.invoke(createReq, forwardCall);
         assertThat(created.productId()).isEqualTo("prod-1");
         assertThat(created.variants()).containsExactly(
-                new CreateSellableProductResult.ResolvedVariant("var-1", "SKU-1")
+                new ResolvedVariant("var-1", "SKU-1")
         );
 
         ReplaceProductMediaStepHandler mediaHandler = new ReplaceProductMediaStepHandler(
@@ -143,7 +147,7 @@ class MerchandisingSellableProductStepHandlersTest {
         );
         WorkflowUnit mediaAck = mediaHandler.invoke(
                 new ReplaceMediaStepRequest(MERCHANT_ID, "prod-1",
-                        List.of(new CreateSellableProductInput.MediaInput(null, "k1", "image/png", 0))),
+                        List.of(new MediaInput(null, "k1", "image/png", 0))),
                 forwardCall
         );
         assertThat(mediaAck).isEqualTo(WorkflowUnit.INSTANCE);
@@ -154,7 +158,7 @@ class MerchandisingSellableProductStepHandlersTest {
         );
         descHandler.invoke(
                 new ReplaceDescriptionsStepRequest(MERCHANT_ID, "prod-1",
-                        List.of(new CreateSellableProductInput.DescriptionInput(null, "main", "Main", "Body"))),
+                        List.of(new DescriptionInput(null, "main", "Main", "Body"))),
                 forwardCall
         );
 
@@ -179,7 +183,7 @@ class MerchandisingSellableProductStepHandlersTest {
                 forwardCall
         );
         assertThat(priceResult.pricePairs()).containsExactly(
-                new CreateSellableProductResult.PricePair("var-1", "SKU-1", "ps-1")
+                new PricePair("var-1", "SKU-1", "ps-1")
         );
 
         CreateInventoryItemsStepHandler inventoryHandler = new CreateInventoryItemsStepHandler(
@@ -203,8 +207,8 @@ class MerchandisingSellableProductStepHandlersTest {
                 injectIdMapper(new PublishTargetsWorkflowMapperImpl()),
                 injectIdMapper(new UnpublishTargetsWorkflowMapperImpl())
         );
-        CreateSellableProductResult.PublishedTarget target =
-                new CreateSellableProductResult.PublishedTarget("var-1", "ch-1");
+        PublishedTarget target =
+                new PublishedTarget("var-1", "ch-1");
         PublishTargetsStepResult pubResult = publishHandler.invoke(
                 new PublishTargetsStepRequest(MERCHANT_ID, "prod-1", List.of(target)),
                 forwardCall

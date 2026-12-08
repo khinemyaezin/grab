@@ -9,14 +9,18 @@ import com.grab.service.contract.http.merchandising.inventory.CreateFacilityLoca
 import com.grab.service.contract.http.merchandising.inventory.CreateFacilityZoneHttpRequest;
 import com.grab.service.contract.http.merchandising.inventory.FacilityBinHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.FacilityLocationHttpResponse;
+import com.grab.service.contract.http.merchandising.inventory.FacilityLocationPageHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.FacilityZoneHttpResponse;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.http.mapper.InventoryFacilityHttpMapper;
+import com.grab.service.merchandising.inventory.internal.adapter.inbound.http.mapper.SearchLocationsHttpMapper;
 import com.inventory.application.model.read.GetBinQuery;
 import com.inventory.application.model.read.GetBinResult;
 import com.inventory.application.model.read.GetLocationQuery;
 import com.inventory.application.model.read.GetLocationResult;
 import com.inventory.application.model.read.GetZoneQuery;
 import com.inventory.application.model.read.GetZoneResult;
+import com.inventory.application.model.read.SearchLocationsQuery;
+import com.inventory.application.model.read.SearchLocationsResult;
 import com.inventory.application.model.write.BinResult;
 import com.inventory.application.model.write.CreateBinCommand;
 import com.inventory.application.model.write.CreateLocationCommand;
@@ -24,6 +28,7 @@ import com.inventory.application.model.write.CreateZoneCommand;
 import com.inventory.application.model.write.LocationResult;
 import com.inventory.application.model.write.ZoneResult;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,6 +37,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -41,14 +47,33 @@ public class InventoryFacilityHttpAdapter {
     private final CommandBus commandBus;
     private final QueryBus queryBus;
     private final InventoryFacilityHttpMapper mapper;
+    private final SearchLocationsHttpMapper searchLocationsMapper;
 
     public InventoryFacilityHttpAdapter(
             @Qualifier("merchandisingCommandBus") CommandBus commandBus,
             @Qualifier("merchandisingQueryBus") QueryBus queryBus,
-            InventoryFacilityHttpMapper mapper) {
+            InventoryFacilityHttpMapper mapper,
+            SearchLocationsHttpMapper searchLocationsMapper) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
         this.mapper = mapper;
+        this.searchLocationsMapper = searchLocationsMapper;
+    }
+
+    @GetMapping("/locations")
+    public ResponseEntity<FacilityLocationPageHttpResponse> searchLocations(
+            @RequestParam(required = false) String merchantId,
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        SearchLocationsQuery searchQuery = searchLocationsMapper.toQuery(
+                merchantId, query, type, active, page, size);
+        Page<SearchLocationsResult> results = queryBus.dispatch(searchQuery);
+        FacilityLocationPageHttpResponse response = searchLocationsMapper.toResponse(
+                results, merchantId, page, size);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/locations")

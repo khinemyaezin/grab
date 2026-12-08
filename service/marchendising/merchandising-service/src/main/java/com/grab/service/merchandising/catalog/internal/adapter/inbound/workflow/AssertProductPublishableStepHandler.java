@@ -4,8 +4,8 @@ import com.catalog.application.model.read.AssertProductPublishableQuery;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.AssertProductPublishableStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertProductPublishableStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductPublishableWorkflowMapper;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
 import io.workflow.domain.core.identity.WorkflowUnit;
@@ -37,7 +37,7 @@ public final class AssertProductPublishableStepHandler
 
     @Override
     public WorkflowStepDescriptor<AssertProductPublishableStepRequest, WorkflowUnit, ?> descriptor() {
-        return SellableProductStepDescriptors.ASSERT_PRODUCT_PUBLISHABLE;
+        return SharedSellableProductStepDescriptors.ASSERT_PRODUCT_PUBLISHABLE;
     }
 
     @Override

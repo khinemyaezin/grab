@@ -35,22 +35,38 @@ public abstract class CreateProductHttpMapper {
         List<CatalogVariantHttpResponse> variants = result.variants() != null
                 ? result.variants().stream().map(v -> new CatalogVariantHttpResponse(
                         v.variantId(),
+                        v.variantId(),
+                        result.productId(),
+                        request != null ? request.name() : null,
                         v.sku(),
                         result.status(),
                         null,
-                        false
+                        false,
+                        List.of(),
+                        List.of(),
+                        null,
+                        List.of()
                 )).toList()
                 : List.of();
+
+        String categoryId = request != null ? request.categoryId() : null;
+        CatalogProductHttpResponse.Category category = categoryId != null
+                ? new CatalogProductHttpResponse.Category(categoryId, null)
+                : null;
 
         return new CatalogProductHttpResponse(
                 result.productId(),
                 request != null ? request.name() : null,
-                request != null ? request.categoryId() : null,
+                categoryId,
                 null,
+                category,
                 request != null ? request.condition() : null,
                 result.status(),
                 request != null ? request.slug() : null,
-                variants
+                List.of(),
+                List.of(),
+                variants,
+                List.of()
         );
     }
 }

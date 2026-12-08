@@ -1,9 +1,11 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
 import com.grab.service.contract.http.merchandising.pricing.CalculatedPriceHttpResponse;
+import com.grab.service.contract.http.merchandising.pricing.ListVariantPriceSetLinksHttpRequest;
 import com.grab.service.contract.http.merchandising.pricing.PriceListHttpResponse;
 import com.grab.service.contract.http.merchandising.pricing.PricePreferenceHttpResponse;
 import com.grab.service.contract.http.merchandising.pricing.PriceSetHttpResponse;
+import com.grab.service.contract.http.merchandising.pricing.VariantPriceSetLinkHttpResponse;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.PricingHttpClientMapper;
 import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -93,6 +95,19 @@ public class PricingHttpClientAdapter implements SellerPricingOutboundPort {
                         .retrieve()
                         .bodyToMono(new ParameterizedTypeReference<List<CalculatedPriceHttpResponse>>() {}));
         return responses == null ? Collections.emptyList() : mapper.toCalculatedResultList(responses);
+    }
+
+    @Override
+    public List<VariantPriceSetLinkOutboundResult> listVariantPriceLinks(List<String> variantIds) {
+        List<String> safeIds = variantIds != null ? List.copyOf(variantIds) : List.of();
+        ListVariantPriceSetLinksHttpRequest request = new ListVariantPriceSetLinksHttpRequest(safeIds);
+        List<VariantPriceSetLinkHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.post()
+                        .uri("/internal/v1/pricing/variant-price-links")
+                        .bodyValue(request)
+                        .retrieve()
+                        .bodyToMono(new ParameterizedTypeReference<List<VariantPriceSetLinkHttpResponse>>() {}));
+        return responses == null ? Collections.emptyList() : mapper.toVariantPriceSetLinkList(responses);
     }
 
     @Override

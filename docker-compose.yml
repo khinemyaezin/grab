@@ -17,6 +17,8 @@ services:
         condition: service_healthy
       channel-service:
         condition: service_healthy
+      workflow-service:
+        condition: service_healthy
       redpanda:
         condition: service_healthy
     networks:
@@ -34,6 +36,7 @@ services:
       GRAB_HTTP_CLIENTS_ACCOUNT_URL: "${GRAB_HTTP_CLIENTS_ACCOUNT_URL:-http://account-service:8081}"
       GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
       GRAB_HTTP_CLIENTS_CHANNEL_URL: "${GRAB_HTTP_CLIENTS_CHANNEL_URL:-http://channel-service:8083}"
+      GRAB_HTTP_CLIENTS_WORKFLOW_URL: "${GRAB_HTTP_CLIENTS_WORKFLOW_URL:-http://workflow-service:8085}"
       LOGGING_LEVEL_ROOT: "${LOGGING_LEVEL_ROOT:-INFO}"
       GRAB_SELLER_OIDC_METADATA_URI: "${AUTHORIZATION_METADATA_URI:-http://authorization-server:9000/.well-known/openid-configuration}"
       GRAB_SELLER_OIDC_TOKEN_ENDPOINT: "${AUTHORIZATION_TOKEN_ENDPOINT:-http://authorization-server:9000/oauth2/token}"
@@ -215,7 +218,9 @@ services:
       REDPANDA_ENABLED: "${MERCHANDISING_REDPANDA_ENABLED:-true}"
       REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
-      REDPANDA_CONSUMER_ENABLED: "${MERCHANDISING_REDPANDA_CONSUMER_ENABLED:-false}"
+      REDPANDA_CONSUMER_ENABLED: "${MERCHANDISING_REDPANDA_CONSUMER_ENABLED:-true}"
+      REDPANDA_CONSUMER_GROUP_ID: "${MERCHANDISING_REDPANDA_CONSUMER_GROUP_ID:-grab.merchandising.events.v1}"
+      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${MERCHANDISING_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8082/actuator/health/readiness || exit 1"]
       interval: 10s
@@ -254,7 +259,9 @@ services:
       REDPANDA_ENABLED: "${CHANNEL_REDPANDA_ENABLED:-true}"
       REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
-      REDPANDA_CONSUMER_ENABLED: "${CHANNEL_REDPANDA_CONSUMER_ENABLED:-false}"
+      REDPANDA_CONSUMER_ENABLED: "${CHANNEL_REDPANDA_CONSUMER_ENABLED:-true}"
+      REDPANDA_CONSUMER_GROUP_ID: "${CHANNEL_REDPANDA_CONSUMER_GROUP_ID:-grab.channel.events.v1}"
+      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${CHANNEL_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8083/actuator/health/readiness || exit 1"]
       interval: 10s
@@ -307,6 +314,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
     networks:
       - app-network
     env_file:
@@ -322,8 +333,9 @@ services:
       REDPANDA_ENABLED: "${WORKFLOW_REDPANDA_ENABLED:-true}"
       REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
-      REDPANDA_CONSUMER_ENABLED: "${WORKFLOW_REDPANDA_CONSUMER_ENABLED:-false}"
+      REDPANDA_CONSUMER_ENABLED: "${WORKFLOW_REDPANDA_CONSUMER_ENABLED:-true}"
       REDPANDA_CONSUMER_GROUP_ID: "${WORKFLOW_REDPANDA_CONSUMER_GROUP_ID:-grab.workflow.events.v1}"
+      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${WORKFLOW_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.outcome}"
       NOTIFICATION_TOPIC: "${NOTIFICATION_TOPIC:-grab.notifications.v1}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8085/actuator/health/readiness || exit 1"]
@@ -460,6 +472,8 @@ services:
       - |
         rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}" -X brokers=redpanda:9092 -p 3 -r 1 || true
         rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.account.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.merchandising.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.channel.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
         rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.workflow.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
         rpk topic create "$${NOTIFICATION_TOPIC:-grab.notifications.v1}" -X brokers=redpanda:9092 -p 3 -r 1 -c retention.ms=86400000 || true
     environment:

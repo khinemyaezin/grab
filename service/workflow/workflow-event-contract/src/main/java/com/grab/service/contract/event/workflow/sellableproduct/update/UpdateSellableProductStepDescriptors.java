@@ -1,0 +1,51 @@
+package com.grab.service.contract.event.workflow.sellableproduct.update;
+
+import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceDescriptionsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceMediaStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsUndo;
+import io.workflow.domain.core.identity.WorkflowUnit;
+import io.workflow.domain.definition.model.WorkflowStepDescriptor;
+
+public final class UpdateSellableProductStepDescriptors {
+
+    public static final String WORKFLOW_NAME = "update-sellable-product";
+    public static final int WORKFLOW_VERSION = SharedSellableProductStepDescriptors.WORKFLOW_VERSION;
+    public static final int PAYLOAD_VERSION = SharedSellableProductStepDescriptors.PAYLOAD_VERSION;
+
+    public static final String OP_UPDATE_PRODUCT = "catalog.update-product";
+    public static final String OP_UPDATE_MEDIA = "catalog.update-media";
+    public static final String OP_UPDATE_DESCRIPTIONS = "catalog.update-descriptions";
+    public static final String OP_UNPUBLISH_TARGETS_FORWARD = "catalog.unpublish-targets-forward";
+
+    public static final WorkflowStepDescriptor<UpdateProductStepRequest, UpdateProductStepResult, Void> UPDATE_PRODUCT =
+            WorkflowStepDescriptor.irreversible(
+                    OP_UPDATE_PRODUCT,
+                    UpdateProductStepRequest.class,
+                    UpdateProductStepResult.class
+            );
+
+    public static final WorkflowStepDescriptor<ReplaceMediaStepRequest, WorkflowUnit, Void> UPDATE_MEDIA =
+            WorkflowStepDescriptor.irreversible(
+                    OP_UPDATE_MEDIA,
+                    ReplaceMediaStepRequest.class,
+                    WorkflowUnit.class
+            );
+
+    public static final WorkflowStepDescriptor<ReplaceDescriptionsStepRequest, WorkflowUnit, Void> UPDATE_DESCRIPTIONS =
+            WorkflowStepDescriptor.irreversible(
+                    OP_UPDATE_DESCRIPTIONS,
+                    ReplaceDescriptionsStepRequest.class,
+                    WorkflowUnit.class
+            );
+
+    public static final WorkflowStepDescriptor<UnpublishTargetsUndo, WorkflowUnit, Void> UNPUBLISH_TARGETS_FORWARD =
+            WorkflowStepDescriptor.irreversible(
+                    OP_UNPUBLISH_TARGETS_FORWARD,
+                    UnpublishTargetsUndo.class,
+                    WorkflowUnit.class
+            );
+
+    private UpdateSellableProductStepDescriptors() {
+    }
+}

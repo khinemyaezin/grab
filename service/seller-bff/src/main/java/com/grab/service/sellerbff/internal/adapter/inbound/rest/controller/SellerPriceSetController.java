@@ -1,9 +1,12 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.controller;
 
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.PriceSetModelAssembler;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.VariantPriceSetLinkModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CalculatePriceRequest;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.ListVariantPriceSetLinksRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.CalculatedPriceResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.PriceSetResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.VariantPriceSetLinkResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerPricingCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerPricingQueryService;
 import jakarta.validation.Valid;
@@ -26,6 +29,7 @@ public class SellerPriceSetController {
     private final SellerPricingCommandService commandService;
     private final SellerPricingQueryService queryService;
     private final PriceSetModelAssembler modelAssembler;
+    private final VariantPriceSetLinkModelAssembler variantPriceSetLinkModelAssembler;
 
     @PostMapping
     public ResponseEntity<EntityModel<PriceSetResponse>> createPriceSet() {
@@ -50,5 +54,12 @@ public class SellerPriceSetController {
             @Valid @RequestBody CalculatePriceRequest request) {
         List<CalculatedPriceResponse> results = queryService.calculatePrices(request);
         return ResponseEntity.ok(results);
+    }
+
+    @PostMapping("/variant-links")
+    public ResponseEntity<CollectionModel<EntityModel<VariantPriceSetLinkResponse>>> listVariantPriceLinks(
+            @Valid @RequestBody ListVariantPriceSetLinksRequest request) {
+        List<VariantPriceSetLinkResponse> links = queryService.listVariantPriceLinks(request);
+        return ResponseEntity.ok(variantPriceSetLinkModelAssembler.toCollectionModel(links));
     }
 }

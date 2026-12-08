@@ -1,7 +1,7 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper;
 
 import com.grab.framework.mapper.IdMapper;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateSellableProductInput;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductInput;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateSellableProductRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.CreateSellableProductResponse;
 import com.grab.service.sellerbff.internal.command.model.SellerWorkflowCommands.CreateSellableProductWorkflowResult;

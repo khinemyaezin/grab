@@ -21,28 +21,44 @@ public class ProductSummaryModelAssembler implements RepresentationModelAssemble
         }
         EntityModel<ProductSummaryResponse> model = EntityModel.of(summary);
         if (summary.productId() != null) {
-            model.add(SellerProductApiLinks.getProduct(summary.productId()));
+            String productId = summary.productId();
+            model.add(SellerProductApiLinks.getProduct(productId));
+            if ("ARCHIVED".equalsIgnoreCase(summary.status())) {
+                model.add(SellerProductApiLinks.restoreProduct(productId));
+            } else {
+                model.add(SellerProductApiLinks.deleteProduct(productId));
+            }
         }
         return model;
     }
 
     public PagedModel<EntityModel<ProductSummaryResponse>> toPageModel(
-            Page<ProductSummaryResponse> products, String query, int page, int size) {
+            Page<ProductSummaryResponse> products,
+            String query,
+            String variantStatus,
+            String categoryId,
+            String productStatus,
+            int page,
+            int size) {
         List<EntityModel<ProductSummaryResponse>> items = products.getContent().stream()
                 .map(this::toModel)
                 .toList();
         PagedModel.PageMetadata metadata = new PagedModel.PageMetadata(size, page, products.getTotalElements());
         PagedModel<EntityModel<ProductSummaryResponse>> model = PagedModel.of(items, metadata);
-        model.add(SellerProductApiLinks.searchProducts(query, page, size).expand().withSelfRel());
+        model.add(SellerProductApiLinks.searchProducts(query, variantStatus, categoryId, productStatus, page, size)
+                .expand()
+                .withSelfRel());
         model.add(SellerProductApiLinks.listProducts());
-        model.add(SellerProductApiLinks.searchProducts(null, 0, size));
+        model.add(SellerProductApiLinks.searchProducts(null, null, null, null, null, null));
         model.add(SellerProductApiLinks.createProduct());
         if (products.hasPrevious()) {
-            model.add(SellerProductApiLinks.searchProducts(query, page - 1, size).expand()
+            model.add(SellerProductApiLinks.searchProducts(query, variantStatus, categoryId, productStatus, page - 1, size)
+                    .expand()
                     .withRel(IanaLinkRelations.PREV));
         }
         if (products.hasNext()) {
-            model.add(SellerProductApiLinks.searchProducts(query, page + 1, size).expand()
+            model.add(SellerProductApiLinks.searchProducts(query, variantStatus, categoryId, productStatus, page + 1, size)
+                    .expand()
                     .withRel(IanaLinkRelations.NEXT));
         }
         return model;

@@ -3,9 +3,22 @@ package com.grab.service.sellerbff.internal.adapter.outbound.http;
 import com.grab.framework.id.Id;
 import com.grab.service.contract.http.merchandising.catalog.CatalogProductHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.CatalogVariantHttpResponse;
-import com.grab.service.contract.http.merchandising.catalog.ProductSummaryHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.CreateProductMediaUploadHttpRequest;
+import com.grab.service.contract.http.merchandising.catalog.CreateStagedMediaUploadHttpRequest;
+import com.grab.service.contract.http.merchandising.catalog.ModerateProductHttpRequest;
+import com.grab.service.contract.http.merchandising.catalog.ModerateProductHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.ProductDescriptionsHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.ProductMediaHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.ProductMediaUploadHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.ProductSummaryPageHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.ReplaceProductDescriptionsHttpRequest;
+import com.grab.service.contract.http.merchandising.catalog.ReplaceProductMediaHttpRequest;
+import com.grab.service.contract.http.merchandising.catalog.SetVariantMediaHttpRequest;
+import com.grab.service.contract.http.merchandising.catalog.SetVariantMediaHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.VariantOptionHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.VariantTypeHttpResponse;
+import com.grab.service.contract.http.merchandising.catalog.VariationMatrixHttpRequest;
+import com.grab.service.contract.http.merchandising.catalog.VariationMatrixHttpResponse;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.CatalogProductHttpClientMapper;
 import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -116,8 +129,8 @@ public class CatalogProductHttpClientAdapter implements SellerProductCatalogOutb
     }
 
     @Override
-    public List<ProductSummaryOutboundResult> searchProducts(ProductSearchCriteriaRecord criteria) {
-        List<ProductSummaryHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+    public ProductSummaryPageOutboundResult searchProducts(ProductSearchCriteriaRecord criteria) {
+        ProductSummaryPageHttpResponse response = executor.call(SERVICE_NAME, () ->
                 merchandisingWebClient.get()
                         .uri(uriBuilder -> {
                             var b = uriBuilder.path("/internal/v1/catalog/products/search")
@@ -141,8 +154,11 @@ public class CatalogProductHttpClientAdapter implements SellerProductCatalogOutb
                             return b.build();
                         })
                         .retrieve()
-                        .bodyToMono(new ParameterizedTypeReference<List<ProductSummaryHttpResponse>>() {}));
-        return responses == null ? Collections.emptyList() : mapper.toSummaryList(responses);
+                        .bodyToMono(ProductSummaryPageHttpResponse.class));
+        if (response == null) {
+            return new ProductSummaryPageOutboundResult(Collections.emptyList(), criteria.page(), criteria.size(), 0L);
+        }
+        return mapper.toSummaryPageResult(response);
     }
 
     @Override
@@ -194,5 +210,121 @@ public class CatalogProductHttpClientAdapter implements SellerProductCatalogOutb
                         .retrieve()
                         .bodyToMono(new ParameterizedTypeReference<List<VariantOptionHttpResponse>>() {}));
         return responses == null ? Collections.emptyList() : mapper.toVariantOptionList(responses);
+    }
+
+    @Override
+    public ProductMediaUploadOutboundResult createStagedMediaUpload(CreateStagedMediaUploadRecord record) {
+        CreateStagedMediaUploadHttpRequest httpRequest = mapper.toCreateStagedMediaUploadRequest(record);
+        ProductMediaUploadHttpResponse response = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.post()
+                        .uri("/internal/v1/catalog/media/staged-uploads")
+                        .bodyValue(httpRequest)
+                        .retrieve()
+                        .bodyToMono(ProductMediaUploadHttpResponse.class));
+        return mapper.toMediaUploadResult(response);
+    }
+
+    @Override
+    public ProductMediaUploadOutboundResult createProductMediaUpload(CreateProductMediaUploadRecord record) {
+        CreateProductMediaUploadHttpRequest httpRequest = mapper.toCreateProductMediaUploadRequest(record);
+        ProductMediaUploadHttpResponse response = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.post()
+                        .uri("/internal/v1/catalog/media/product-uploads")
+                        .bodyValue(httpRequest)
+                        .retrieve()
+                        .bodyToMono(ProductMediaUploadHttpResponse.class));
+        return mapper.toMediaUploadResult(response);
+    }
+
+    @Override
+    public ProductMediaOutboundResult replaceProductMedia(ReplaceProductMediaRecord record) {
+        ReplaceProductMediaHttpRequest httpRequest = mapper.toReplaceProductMediaRequest(record);
+        ProductMediaHttpResponse response = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.put()
+                        .uri("/internal/v1/catalog/media/products")
+                        .bodyValue(httpRequest)
+                        .retrieve()
+                        .bodyToMono(ProductMediaHttpResponse.class));
+        return mapper.toProductMediaResult(response);
+    }
+
+    @Override
+    public ProductDescriptionsOutboundResult replaceProductDescriptions(ReplaceProductDescriptionsRecord record) {
+        ReplaceProductDescriptionsHttpRequest httpRequest = mapper.toReplaceDescriptionsRequest(record);
+        String productId = record.productId() != null ? record.productId().getValue() : null;
+        ProductDescriptionsHttpResponse response = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.put()
+                        .uri("/internal/v1/catalog/products/{productId}/descriptions", productId)
+                        .bodyValue(httpRequest)
+                        .retrieve()
+                        .bodyToMono(ProductDescriptionsHttpResponse.class));
+        return mapper.toProductDescriptionsResult(response);
+    }
+
+    @Override
+    public SetVariantMediaOutboundResult setVariantMedia(SetVariantMediaRecord record) {
+        SetVariantMediaHttpRequest httpRequest = mapper.toSetVariantMediaRequest(record);
+        SetVariantMediaHttpResponse response = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.post()
+                        .uri("/internal/v1/catalog/media/variants/batch")
+                        .bodyValue(httpRequest)
+                        .retrieve()
+                        .bodyToMono(SetVariantMediaHttpResponse.class));
+        return mapper.toSetVariantMediaResult(response);
+    }
+
+    @Override
+    public ProductModerationOutboundResult moderateProduct(ModerateProductRecord record) {
+        ModerateProductHttpRequest httpRequest = mapper.toModerateProductRequest(record);
+        String productId = record.productId() != null ? record.productId().getValue() : null;
+        ModerateProductHttpResponse response = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.post()
+                        .uri("/internal/v1/catalog/products/{productId}/moderate", productId)
+                        .bodyValue(httpRequest)
+                        .retrieve()
+                        .bodyToMono(ModerateProductHttpResponse.class));
+        return mapper.toProductModerationResult(response);
+    }
+
+    @Override
+    public void deleteVariant(Id merchantId, Id productId, Id variantId) {
+        executor.run(SERVICE_NAME, () ->
+                merchandisingWebClient.delete()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/internal/v1/catalog/products/{productId}/variants/{variantId}")
+                                .queryParam("merchantId", merchantId != null ? merchantId.getValue() : null)
+                                .build(
+                                        productId != null ? productId.getValue() : null,
+                                        variantId != null ? variantId.getValue() : null
+                                ))
+                        .retrieve()
+                        .bodyToMono(Void.class));
+    }
+
+    @Override
+    public void restoreVariant(Id merchantId, Id productId, Id variantId) {
+        executor.run(SERVICE_NAME, () ->
+                merchandisingWebClient.post()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/internal/v1/catalog/products/{productId}/variants/{variantId}/restore")
+                                .queryParam("merchantId", merchantId != null ? merchantId.getValue() : null)
+                                .build(
+                                        productId != null ? productId.getValue() : null,
+                                        variantId != null ? variantId.getValue() : null
+                                ))
+                        .retrieve()
+                        .bodyToMono(Void.class));
+    }
+
+    @Override
+    public VariationMatrixOutboundResult generateVariationMatrix(VariationMatrixRequestRecord request) {
+        VariationMatrixHttpRequest httpRequest = mapper.toVariationMatrixRequest(request);
+        VariationMatrixHttpResponse response = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.post()
+                        .uri("/internal/v1/catalog/variation-matrix")
+                        .bodyValue(httpRequest)
+                        .retrieve()
+                        .bodyToMono(VariationMatrixHttpResponse.class));
+        return mapper.toVariationMatrixResult(response);
     }
 }
