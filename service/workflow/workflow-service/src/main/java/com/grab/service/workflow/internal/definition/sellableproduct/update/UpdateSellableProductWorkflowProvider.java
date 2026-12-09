@@ -26,6 +26,7 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVar
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.update.AssertProductUpdatableStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.update.AssertProductUpdatableStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.update.FinalizeRemovedVariantsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateProductStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateProductStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateSellableProductInput;
@@ -44,6 +45,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -74,9 +76,11 @@ public final class UpdateSellableProductWorkflowProvider
     public static final String STEP_CREATE_INVENTORY = "create-inventory";
     public static final String STEP_APPLY_STATUS = "apply-status";
     public static final String STEP_ASSERT_PRODUCT_PUBLISHABLE = "assert-product-publishable";
+    public static final String GROUP_CHANNEL_SYNC = "channel-sync";
     public static final String STEP_PUBLISH_TARGETS = "publish-targets";
     public static final String STEP_UNPUBLISH_TARGETS = "unpublish-targets";
     public static final String STEP_ADJUST_INVENTORY = "adjust-inventory";
+    public static final String STEP_FINALIZE_REMOVED_VARIANTS = "finalize-removed-variants";
 
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String OP_CREATE = "CREATE";
@@ -130,12 +134,14 @@ public final class UpdateSellableProductWorkflowProvider
         ParallelScope<UpdateSellableProductInput> syncWave = builder.parallel(WAVE_SYNC_RESOURCES);
         SequentialScope<UpdateSellableProductInput> catalogMetadataGroup = syncWave.group(GROUP_CATALOG_METADATA);
         catalogMetadataGroup
-                .step(STEP_UPDATE_MEDIA, UpdateSellableProductStepDescriptors.UPDATE_MEDIA)
+                .step(STEP_UPDATE_MEDIA, SharedSellableProductStepDescriptors.REPLACE_MEDIA)
                 .when(UpdateSellableProductWorkflowProvider::hasMedias)
+                .undoneBy(updateProductRef)
                 .input(UpdateSellableProductWorkflowProvider::toReplaceMediaRequest);
         catalogMetadataGroup
-                .step(STEP_UPDATE_DESCRIPTIONS, UpdateSellableProductStepDescriptors.UPDATE_DESCRIPTIONS)
+                .step(STEP_UPDATE_DESCRIPTIONS, SharedSellableProductStepDescriptors.REPLACE_DESCRIPTIONS)
                 .when(UpdateSellableProductWorkflowProvider::hasDescriptions)
+                .undoneBy(updateProductRef)
                 .input(UpdateSellableProductWorkflowProvider::toReplaceDescriptionsRequest);
 
         StepRef<UpsertVariantPricesStepResult> upsertPricingRef = syncWave
@@ -149,8 +155,9 @@ public final class UpdateSellableProductWorkflowProvider
                 .input(ctx -> toCreateInventoryRequest(ctx, updateProductRef));
 
         builder
-                .step(STEP_APPLY_STATUS, UpdateSellableProductStepDescriptors.UPDATE_STATUS)
+                .step(STEP_APPLY_STATUS, SharedSellableProductStepDescriptors.APPLY_STATUS)
                 .when(ctx -> hasStatusChange(ctx, assertProductUpdatableRef))
+                .undoneBy(updateProductRef)
                 .input(UpdateSellableProductWorkflowProvider::toApplyStatusRequest);
 
         builder
@@ -158,20 +165,27 @@ public final class UpdateSellableProductWorkflowProvider
                 .when(UpdateSellableProductWorkflowProvider::shouldPublish)
                 .input(UpdateSellableProductWorkflowProvider::toAssertProductPublishableRequest);
 
-        StepRef<PublishTargetsStepResult> publishTargetsRef = builder
+        SequentialScope<UpdateSellableProductInput> channelSyncGroup = builder
+                .group(GROUP_CHANNEL_SYNC)
+                .when(UpdateSellableProductWorkflowProvider::hasSalesChannelAssertions);
+        StepRef<PublishTargetsStepResult> publishTargetsRef = channelSyncGroup
                 .step(STEP_PUBLISH_TARGETS, SharedSellableProductStepDescriptors.PUBLISH_TARGETS)
                 .when(UpdateSellableProductWorkflowProvider::shouldPublish)
                 .input(ctx -> toPublishTargetsRequest(ctx, updateProductRef));
-
-        builder
-                .step(STEP_UNPUBLISH_TARGETS, UpdateSellableProductStepDescriptors.UNPUBLISH_TARGETS_FORWARD)
+        channelSyncGroup
+                .step(STEP_UNPUBLISH_TARGETS, UpdateSellableProductStepDescriptors.UNPUBLISH_TARGETS)
                 .when(UpdateSellableProductWorkflowProvider::hasUnpublishLines)
-                .input(ctx -> toUnpublishTargetsRequest(ctx, updateProductRef));
+                .input(ctx -> toUnpublishTargetsRequest(ctx, updateProductRef, assertProductUpdatableRef));
 
         StepRef<AdjustInventoryItemsStepResult> adjustInventoryRef = builder
                 .step(STEP_ADJUST_INVENTORY, SharedSellableProductStepDescriptors.ADJUST_INVENTORY_ITEMS)
                 .when(UpdateSellableProductWorkflowProvider::hasAdjustInventoryLines)
                 .input(UpdateSellableProductWorkflowProvider::toAdjustInventoryRequest);
+
+        builder
+                .step(STEP_FINALIZE_REMOVED_VARIANTS, UpdateSellableProductStepDescriptors.FINALIZE_REMOVED_VARIANTS)
+                .when(ctx -> hasPendingRemovedVariants(ctx, updateProductRef))
+                .input(ctx -> toFinalizeRemovedVariantsRequest(ctx, updateProductRef));
 
         return builder.returns(
                 UpdateSellableProductResult.class,
@@ -239,6 +253,18 @@ public final class UpdateSellableProductWorkflowProvider
             }
         }
         return false;
+    }
+
+    private static boolean hasPendingRemovedVariants(
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<UpdateProductStepResult> updateProductRef
+    ) {
+        Optional<UpdateProductStepResult> updatedOpt = ctx.find(updateProductRef);
+        if (updatedOpt.isEmpty()) {
+            return false;
+        }
+        List<String> removedIds = updatedOpt.get().pendingRemovedVariantIds();
+        return removedIds != null && !removedIds.isEmpty();
     }
 
     private static boolean hasStatusChange(
@@ -374,7 +400,8 @@ public final class UpdateSellableProductWorkflowProvider
 
     private static ReplaceMediaStepRequest toReplaceMediaRequest(StepContext<UpdateSellableProductInput> ctx) {
         UpdateSellableProductInput input = ctx.input();
-        List<MediaInput> copiedMedias = List.copyOf(input.medias());
+        List<MediaInput> rawMedias = input.medias();
+        List<MediaInput> copiedMedias = rawMedias == null ? List.of() : List.copyOf(rawMedias);
         return new ReplaceMediaStepRequest(input.merchantId(), input.productId(), copiedMedias);
     }
 
@@ -382,7 +409,10 @@ public final class UpdateSellableProductWorkflowProvider
             StepContext<UpdateSellableProductInput> ctx
     ) {
         UpdateSellableProductInput input = ctx.input();
-        List<DescriptionInput> copiedDescriptions = List.copyOf(input.descriptions());
+        List<DescriptionInput> rawDescriptions = input.descriptions();
+        List<DescriptionInput> copiedDescriptions = rawDescriptions == null
+                ? List.of()
+                : List.copyOf(rawDescriptions);
         return new ReplaceDescriptionsStepRequest(
                 input.merchantId(),
                 input.productId(),
@@ -473,6 +503,21 @@ public final class UpdateSellableProductWorkflowProvider
         return new AdjustInventoryItemsStepRequest(input.merchantId(), input.actorId(), List.copyOf(mapped));
     }
 
+    private static FinalizeRemovedVariantsStepRequest toFinalizeRemovedVariantsRequest(
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<UpdateProductStepResult> updateProductRef
+    ) {
+        UpdateSellableProductInput input = ctx.input();
+        UpdateProductStepResult updated = ctx.get(updateProductRef);
+        List<String> rawIds = updated.pendingRemovedVariantIds();
+        List<String> immutableIds = rawIds == null ? List.of() : List.copyOf(rawIds);
+        return new FinalizeRemovedVariantsStepRequest(
+                input.merchantId(),
+                input.productId(),
+                immutableIds
+        );
+    }
+
     private static ApplyStatusStepRequest toApplyStatusRequest(StepContext<UpdateSellableProductInput> ctx) {
         UpdateSellableProductInput input = ctx.input();
         UpdateSellableProductInput.ProductInput product = input.product();
@@ -504,11 +549,18 @@ public final class UpdateSellableProductWorkflowProvider
 
     private static UnpublishTargetsStepRequest toUnpublishTargetsRequest(
             StepContext<UpdateSellableProductInput> ctx,
-            StepRef<UpdateProductStepResult> updateProductRef
+            StepRef<UpdateProductStepResult> updateProductRef,
+            StepRef<AssertProductUpdatableStepResult> assertProductUpdatableRef
     ) {
         UpdateSellableProductInput input = ctx.input();
+        AssertProductUpdatableStepResult asserted = ctx.get(assertProductUpdatableRef);
+        List<ResolvedVariant> preUpdateResolved = toResolvedVariants(asserted.variants());
+        Map<String, String> variantIdsBySku = new LinkedHashMap<>(
+                VariantSkuResolver.indexVariantIdsBySku(preUpdateResolved)
+        );
         UpdateProductStepResult updated = ctx.get(updateProductRef);
-        Map<String, String> variantIdsBySku = VariantSkuResolver.indexVariantIdsBySku(updated.variants());
+        Map<String, String> updatedVariantIdsBySku = VariantSkuResolver.indexVariantIdsBySku(updated.variants());
+        variantIdsBySku.putAll(updatedVariantIdsBySku);
         List<PublishedTarget> targets = new ArrayList<>();
         for (PublicationLineInput line : input.unpublishLines()) {
             String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
@@ -516,6 +568,20 @@ public final class UpdateSellableProductWorkflowProvider
             targets.add(target);
         }
         return new UnpublishTargetsStepRequest(input.merchantId(), input.productId(), List.copyOf(targets));
+    }
+
+    private static List<ResolvedVariant> toResolvedVariants(
+            List<AssertProductUpdatableStepResult.VariantTrackingInfo> variants
+    ) {
+        if (variants == null || variants.isEmpty()) {
+            return List.of();
+        }
+        List<ResolvedVariant> resolved = new ArrayList<>();
+        for (AssertProductUpdatableStepResult.VariantTrackingInfo variant : variants) {
+            ResolvedVariant mapped = new ResolvedVariant(variant.variantId(), variant.sku());
+            resolved.add(mapped);
+        }
+        return resolved;
     }
 
     private static UpdateSellableProductResult toWorkflowResult(

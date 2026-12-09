@@ -105,6 +105,30 @@ class PublishProductToChannelServiceTest {
         verify(productPublicationRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void handle_whenBypassStatusCheckAndArchivedProduct_publishesAnyway() {
+        when(productRepository.find(new CommonId("prod-1"), new CommonId("merchant-1")))
+                .thenReturn(Optional.of(product(ProductStatus.ARCHIVED)));
+        when(productPublicationRepository.exists(new CommonId("var-1"), new CommonId("channel-1")))
+                .thenReturn(false);
+
+        PublishProductToChannelCommand compensationCommand = new PublishProductToChannelCommand(
+                new CommonId("merchant-1"),
+                new CommonId("prod-1"),
+                new CommonId("var-1"),
+                new CommonId("channel-1"),
+                true
+        );
+
+        PublishProductToChannelResult result = service.execute(compensationCommand);
+
+        assertThat(result.written()).isTrue();
+        ArgumentCaptor<ProductPublication> captor = ArgumentCaptor.forClass(ProductPublication.class);
+        verify(productPublicationRepository).save(captor.capture());
+        assertThat(captor.getValue().getVariantId().getValue()).isEqualTo("var-1");
+        assertThat(captor.getValue().getSalesChannelId().getValue()).isEqualTo("channel-1");
+    }
+
     private PublishProductToChannelCommand command() {
         return new PublishProductToChannelCommand(
                 new CommonId("merchant-1"),

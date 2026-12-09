@@ -13,7 +13,8 @@ public record UpdateProductCommand(
         String condition,
         String slug,
         VariantSync variantSync,
-        String status
+        String status,
+        boolean deferVariantDeletion
 ) implements Command<UpdateProductResult> {
 
     public UpdateProductCommand(
@@ -25,7 +26,20 @@ public record UpdateProductCommand(
             String slug,
             VariantSync variantSync
     ) {
-        this(merchantId, productId, name, categoryId, condition, slug, variantSync, null);
+        this(merchantId, productId, name, categoryId, condition, slug, variantSync, null, false);
+    }
+
+    public UpdateProductCommand(
+            Id merchantId,
+            Id productId,
+            String name,
+            Id categoryId,
+            String condition,
+            String slug,
+            VariantSync variantSync,
+            String status
+    ) {
+        this(merchantId, productId, name, categoryId, condition, slug, variantSync, status, false);
     }
 
     public enum VariantSyncIntent {

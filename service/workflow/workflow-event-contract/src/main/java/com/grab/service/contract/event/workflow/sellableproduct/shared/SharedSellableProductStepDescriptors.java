@@ -22,7 +22,6 @@ public final class SharedSellableProductStepDescriptors {
     public static final String OP_ADJUST_INVENTORY_ITEMS = "inventory.adjust-items";
     public static final String OP_UPSERT_VARIANT_PRICES = "pricing.upsert-variant-prices";
     public static final String OP_REVERT_VARIANT_PRICES = "pricing.revert-variant-prices";
-    public static final String OP_SYNC_INVENTORY_ITEMS = "inventory.sync-items";
     public static final String OP_ASSERT_PUBLICATION_TARGETS = "saleschannel.assert-publication-targets";
     public static final String OP_ASSERT_PRODUCT_PUBLISHABLE = "catalog.assert-product-publishable";
     public static final String OP_ASSERT_STOCK_PATHS = "inventory.assert-stock-paths";
@@ -75,13 +74,6 @@ public final class SharedSellableProductStepDescriptors {
                     OP_REVERT_VARIANT_PRICES,
                     RevertVariantPricesUndo.class,
                     SharedSellableProductStepDescriptors::toRevertVariantPricesUndo
-            );
-
-    public static final WorkflowStepDescriptor<SyncInventoryItemsStepRequest, SyncInventoryItemsStepResult, Void> SYNC_INVENTORY_ITEMS =
-            WorkflowStepDescriptor.irreversible(
-                    OP_SYNC_INVENTORY_ITEMS,
-                    SyncInventoryItemsStepRequest.class,
-                    SyncInventoryItemsStepResult.class
             );
 
     public static final WorkflowStepDescriptor<AssertPublicationTargetsStepRequest, WorkflowUnit, Void> ASSERT_PUBLICATION_TARGETS =

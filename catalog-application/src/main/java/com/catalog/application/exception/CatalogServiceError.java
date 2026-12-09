@@ -33,7 +33,8 @@ public sealed interface CatalogServiceError extends MessageSource permits
         CatalogServiceError.MerchantScopeRequired,
         CatalogServiceError.EmptyVariantOverrides,
         CatalogServiceError.InvalidEnumValue,
-        CatalogServiceError.ProductNotPublishable {
+        CatalogServiceError.ProductNotPublishable,
+        CatalogServiceError.ProductUpdateConflict {
 
     record MerchantScopeRequired(String scopeKey, String scopeId) implements CatalogServiceError {
         @Override
@@ -504,6 +505,23 @@ public sealed interface CatalogServiceError extends MessageSource permits
         @Override
         public String code() {
             return "cat.service.product.not_publishable";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("productId", productId);
+        }
+    }
+
+    record ProductUpdateConflict(String productId) implements CatalogServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.CONFLICT;
+        }
+
+        @Override
+        public String code() {
+            return "cat.service.product.update_conflict";
         }
 
         @Override

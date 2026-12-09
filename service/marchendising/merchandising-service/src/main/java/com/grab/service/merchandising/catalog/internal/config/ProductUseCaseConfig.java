@@ -373,5 +373,15 @@ public class ProductUseCaseConfig {
     ) {
         return new AssertProductUpdatableService(productQueryPort, categoryQueryPort);
     }
+
+    @Bean
+    public RestoreProductSnapshotUseCase restoreProductSnapshotUseCase(ProductRepository productRepository) {
+        return new RestoreProductSnapshotService(productRepository);
+    }
+
+    @Bean
+    public FinalizeRemovedVariantsUseCase finalizeRemovedVariantsUseCase(ProductRepository productRepository) {
+        return new FinalizeRemovedVariantsService(productRepository);
+    }
 }
 

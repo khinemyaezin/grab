@@ -18,6 +18,7 @@ import com.grab.framework.id.impl.CommonId;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.catalog.application.model.write.GetProductPayload;
+import com.catalog.application.model.write.ProductBeforeSnapshot;
 import com.catalog.application.model.write.UpdateProductCommand;
 import com.catalog.application.model.write.UpdateProductResult;
 import com.catalog.application.exception.CatalogCommandHandlerError;
@@ -48,16 +49,18 @@ public class UpdateProductService implements UpdateProductUseCase {
         Product product = findProductOrElseThrow(command.productId(), command.merchantId());
         Category category = findCategoryOrElseThrow(command.categoryId());
 
+        ProductBeforeSnapshot beforeSnapshot = captureBeforeSnapshot(product);
         ProductMetadata next = getProductMetadata(command, product, category);
 
         product.updateMetadata(next);
-        applyVariantSync(product, command);
+        List<String> pendingRemovedVariantIds = applyVariantSync(product, command);
 
         CatalogPolicyValidator.validateCategoryPolicy(category);
 
         productRepository.save(product);
 
         List<UpdateProductResult.VariantRef> variants = product.getVariants().stream()
+                .filter(ProductVariant::isActive)
                 .map(variant -> new UpdateProductResult.VariantRef(
                         variant.getId().getValue(),
                         variant.getSku()
@@ -73,7 +76,9 @@ public class UpdateProductService implements UpdateProductUseCase {
                 product.getSlug(),
                 mapPayloadDescriptions(product.getDescriptions()),
                 mapPayloadMedias(product.getMedias()),
-                variants
+                variants,
+                beforeSnapshot,
+                pendingRemovedVariantIds
         );
     }
 
@@ -100,21 +105,25 @@ public class UpdateProductService implements UpdateProductUseCase {
         );
     }
 
-    private void applyVariantSync(Product product, UpdateProductCommand command) {
+    private List<String> applyVariantSync(Product product, UpdateProductCommand command) {
         UpdateProductCommand.VariantSync variantSync = command.variantSync();
         UpdateProductCommand.VariantSyncIntent intent =
                 Objects.isNull(variantSync) || Objects.isNull(variantSync.intent())
                         ? UpdateProductCommand.VariantSyncIntent.LEAVE_AS_IS
                         : variantSync.intent();
 
-        switch (intent) {
-            case COLLAPSE_TO_STANDALONE -> syncProductVariants(product, List.of(resolveStandaloneVariant(product, command)));
+        return switch (intent) {
+            case COLLAPSE_TO_STANDALONE -> syncProductVariants(
+                    product,
+                    List.of(resolveStandaloneVariant(product, command)),
+                    command.deferVariantDeletion()
+            );
             case FULL_SYNC -> handleFullSync(product, command);
-        }
-
+            case LEAVE_AS_IS -> List.of();
+        };
     }
 
-    private void handleFullSync(Product product, UpdateProductCommand command) {
+    private List<String> handleFullSync(Product product, UpdateProductCommand command) {
         UpdateProductCommand.VariantSync variantSync = command.variantSync();
         if (variantSync.overrides() == null || variantSync.overrides().isEmpty()) {
             throw new CatalogServiceException(
@@ -123,8 +132,11 @@ public class UpdateProductService implements UpdateProductUseCase {
         }
 
         if (isStandaloneFullSync(variantSync)) {
-            syncProductVariants(product, List.of(resolveStandaloneVariant(product, command)));
-            return;
+            return syncProductVariants(
+                    product,
+                    List.of(resolveStandaloneVariant(product, command)),
+                    command.deferVariantDeletion()
+            );
         }
 
         List<VariantTypeSelection> variantTypes = resolveVariantTypes(variantSync);
@@ -133,7 +145,7 @@ public class UpdateProductService implements UpdateProductUseCase {
                 buildCombinationResultMap(product, variantCombinations);
 
         List<ProductVariant> resultVariants = buildTargetVariants(product, variantSync.overrides(), combinationResultMap);
-        syncProductVariants(product, resultVariants);
+        return syncProductVariants(product, resultVariants, command.deferVariantDeletion());
     }
 
     private List<VariantTypeSelection> resolveVariantTypes(UpdateProductCommand.VariantSync variantSync) {
@@ -194,7 +206,7 @@ public class UpdateProductService implements UpdateProductUseCase {
             return new ProductVariant(
                     existingVariant.getId(),
                     overrideVariant.sku(),
-                    existingVariant.getStatus(),
+                    ProductVariantStatus.ACTIVE,
                     new ArrayList<>(existingVariant.getVariations()),
                     Boolean.TRUE.equals(overrideVariant.manageInventory()),
                     existingVariant.getMediaIds(),
@@ -295,7 +307,7 @@ public class UpdateProductService implements UpdateProductUseCase {
             return new ProductVariant(
                     existing.getId(),
                     sku,
-                    existing.getStatus(),
+                    ProductVariantStatus.ACTIVE,
                     new ArrayList<>(existing.getVariations()),
                     Boolean.TRUE.equals(override == null ? null : override.manageInventory()),
                     existing.getMediaIds(),
@@ -344,29 +356,112 @@ public class UpdateProductService implements UpdateProductUseCase {
         return skuGenerator.generate(new SkuGenerator.Context(productName, variations));
     }
 
-    private void syncProductVariants(Product product, List<ProductVariant> targetVariants) {
-        for (ProductVariant targetVariant : targetVariants) {
+    private List<String> syncProductVariants(
+            Product product,
+            List<ProductVariant> targetVariants,
+            boolean deferVariantDeletion
+    ) {
+        Set<Id> claimedExistingIds = new LinkedHashSet<>();
+        Map<Integer, ProductVariant> matchedByVariation = new LinkedHashMap<>();
+        for (int i = 0; i < targetVariants.size(); i++) {
+            ProductVariant targetVariant = targetVariants.get(i);
             Optional<ProductVariant> existing = product.findVariantByVariation(targetVariant.getVariations());
             if (existing.isPresent()) {
-                updateVariant(product, existing.get(), targetVariant);
-            } else {
-                product.addVariant(targetVariant);
+                ProductVariant matched = existing.get();
+                claimedExistingIds.add(matched.getId());
+                matchedByVariation.put(i, matched);
             }
         }
 
-        Set<Id> targetVariantIds = targetVariants.stream()
-                .map(ProductVariant::getId)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Integer, ProductVariant> matchedBySku = new LinkedHashMap<>();
+        for (int i = 0; i < targetVariants.size(); i++) {
+            if (matchedByVariation.containsKey(i)) {
+                continue;
+            }
+            ProductVariant targetVariant = targetVariants.get(i);
+            Optional<ProductVariant> unclaimedSkuMatch = findUnclaimedVariantBySku(
+                    product,
+                    targetVariant.getSku(),
+                    claimedExistingIds
+            );
+            if (unclaimedSkuMatch.isPresent()) {
+                ProductVariant matched = unclaimedSkuMatch.get();
+                claimedExistingIds.add(matched.getId());
+                matchedBySku.put(i, matched);
+            }
+        }
 
-        List<Id> existingVariantIds = product.getVariants().stream()
+        Set<Id> targetVariantIds = applySyncedVariants(
+                product,
+                targetVariants,
+                matchedByVariation,
+                matchedBySku
+        );
+
+        List<Id> removedVariantIds = product.getVariants().stream()
                 .map(ProductVariant::getId)
+                .filter(existingId -> !targetVariantIds.contains(existingId))
                 .toList();
 
-        for (Id existingVariantId : existingVariantIds) {
-            if (!targetVariantIds.contains(existingVariantId)) {
-                product.removeVariant(existingVariantId);
+        if (removedVariantIds.isEmpty()) {
+            return List.of();
+        }
+        if (deferVariantDeletion) {
+            List<Id> markedIds = product.markVariantsDeletedSilently(removedVariantIds);
+            return markedIds.stream().map(Id::getValue).toList();
+        }
+        for (Id existingVariantId : removedVariantIds) {
+            product.removeVariant(existingVariantId);
+        }
+        return List.of();
+    }
+
+    private Optional<ProductVariant> findUnclaimedVariantBySku(
+            Product product,
+            String sku,
+            Set<Id> claimedExistingIds
+    ) {
+        if (!hasText(sku)) {
+            return Optional.empty();
+        }
+        return product.getVariants().stream()
+                .filter(existing -> !claimedExistingIds.contains(existing.getId()))
+                .filter(existing -> existing.getSku() != null && existing.getSku().equalsIgnoreCase(sku))
+                .findFirst();
+    }
+
+    private Set<Id> applySyncedVariants(
+            Product product,
+            List<ProductVariant> targetVariants,
+            Map<Integer, ProductVariant> matchedByVariation,
+            Map<Integer, ProductVariant> matchedBySku
+    ) {
+        Set<Id> finalTargetVariantIds = new LinkedHashSet<>();
+        for (int i = 0; i < targetVariants.size(); i++) {
+            ProductVariant targetVariant = targetVariants.get(i);
+            if (matchedByVariation.containsKey(i)) {
+                ProductVariant existing = matchedByVariation.get(i);
+                updateVariant(product, existing, targetVariant);
+                finalTargetVariantIds.add(existing.getId());
+            } else if (matchedBySku.containsKey(i)) {
+                ProductVariant existing = matchedBySku.get(i);
+                ProductVariant syncedVariant = new ProductVariant(
+                        existing.getId(),
+                        targetVariant.getSku(),
+                        ProductVariantStatus.ACTIVE,
+                        new ArrayList<>(targetVariant.getVariations()),
+                        targetVariant.isManageInventory(),
+                        existing.getMediaIds(),
+                        existing.getThumbnailMediaId()
+                );
+                updateVariant(product, existing, syncedVariant);
+                finalTargetVariantIds.add(existing.getId());
+            } else {
+                product.addVariant(targetVariant);
+                finalTargetVariantIds.add(targetVariant.getId());
             }
         }
+        return finalTargetVariantIds;
     }
 
     private void updateVariant(Product product, ProductVariant existing, ProductVariant target) {
@@ -453,6 +548,52 @@ public class UpdateProductService implements UpdateProductUseCase {
 
         String name = nameProvided ? command.name() : product.getName();
         return uniqueSlugResolver.resolve(command.merchantId(), command.slug(), name, product.getId().getValue());
+    }
+
+    private static ProductBeforeSnapshot captureBeforeSnapshot(Product product) {
+        List<ProductBeforeSnapshot.DescriptionSnapshot> descriptions = product.getDescriptions().stream()
+                .map(d -> new ProductBeforeSnapshot.DescriptionSnapshot(
+                        d.getId() == null ? null : d.getId().getValue(),
+                        d.getName(),
+                        d.getTitle(),
+                        d.getDescription()
+                ))
+                .toList();
+        List<ProductBeforeSnapshot.MediaSnapshot> medias = product.getMedias().stream()
+                .map(m -> new ProductBeforeSnapshot.MediaSnapshot(
+                        m.getId() == null ? null : m.getId().getValue(),
+                        m.getStorageKey(),
+                        m.getUrl(),
+                        m.getContentType(),
+                        m.getRank()
+                ))
+                .toList();
+        List<ProductBeforeSnapshot.VariantSnapshot> variants = product.getVariants().stream()
+                .map(v -> new ProductBeforeSnapshot.VariantSnapshot(
+                        v.getId().getValue(),
+                        v.getSku(),
+                        v.getStatus() == null ? null : v.getStatus().name(),
+                        v.isManageInventory(),
+                        v.getVariations().stream()
+                                .map(variation -> new ProductBeforeSnapshot.VariationSnapshot(
+                                        variation.getTypeId().getValue(),
+                                        variation.getOptionId().getValue()
+                                ))
+                                .toList(),
+                        v.getMediaIds().stream().map(Id::getValue).toList(),
+                        v.getThumbnailMediaId() == null ? null : v.getThumbnailMediaId().getValue()
+                ))
+                .toList();
+        return new ProductBeforeSnapshot(
+                product.getName(),
+                product.getCategoryId() == null ? null : product.getCategoryId().getValue(),
+                product.getListingCondition() == null ? null : product.getListingCondition().name(),
+                product.getStatus() == null ? null : product.getStatus().name(),
+                product.getSlug(),
+                descriptions,
+                medias,
+                variants
+        );
     }
 
     private static boolean hasText(String value) {

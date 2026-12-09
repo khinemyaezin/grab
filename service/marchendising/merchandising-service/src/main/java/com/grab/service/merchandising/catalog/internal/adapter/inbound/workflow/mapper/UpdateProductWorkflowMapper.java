@@ -24,6 +24,7 @@ public abstract class UpdateProductWorkflowMapper {
     @Mapping(target = "slug", source = "product.slug")
     @Mapping(target = "variantSync", source = "product.variantSync")
     @Mapping(target = "status", source = "product.status")
+    @Mapping(target = "deferVariantDeletion", constant = "true")
     public abstract UpdateProductCommand toCommand(UpdateProductStepRequest request);
 
     public abstract UpdateProductStepResult toResponse(UpdateProductResult result);
