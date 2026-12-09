@@ -3,14 +3,14 @@ package com.grab.service.merchandising.catalog.internal.config;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ApplyProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductPublishableStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertVariantUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.CreateProductSetStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.FinalizeRemovedVariantsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.PublishTargetsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductDescriptionsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductMediaStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UnpublishTargetsForwardStepHandler;
-import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductDescriptionsStepHandler;
-import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductMediaStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateVariantStepHandler;
 import com.grab.workflow.infrastructure.participant.WorkflowStepDispatchExecutor;
@@ -37,9 +37,9 @@ public class CatalogWorkflowParticipantConfig {
             AssertProductPublishableStepHandler assertPublishable,
             PublishTargetsStepHandler publishTargets,
             UpdateProductStepHandler updateProduct,
-            UpdateProductMediaStepHandler updateMedia,
-            UpdateProductDescriptionsStepHandler updateDescriptions,
             UnpublishTargetsForwardStepHandler unpublishTargetsForward,
+            AssertProductUpdatableStepHandler assertProductUpdatable,
+            FinalizeRemovedVariantsStepHandler finalizeRemovedVariants,
             AssertVariantUpdatableStepHandler assertVariantUpdatable,
             UpdateVariantStepHandler updateVariant,
             @Qualifier("catalogTransactionManager") PlatformTransactionManager transactionManager,
@@ -56,9 +56,9 @@ public class CatalogWorkflowParticipantConfig {
                 assertPublishable,
                 publishTargets,
                 updateProduct,
-                updateMedia,
-                updateDescriptions,
                 unpublishTargetsForward,
+                assertProductUpdatable,
+                finalizeRemovedVariants,
                 assertVariantUpdatable,
                 updateVariant
         );

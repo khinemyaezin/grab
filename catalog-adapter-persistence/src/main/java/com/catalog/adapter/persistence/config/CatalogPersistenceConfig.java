@@ -112,9 +112,17 @@ public class CatalogPersistenceConfig {
             ProductVariantEntityMapper variantEntityMapper,
             ProductMapper productMapper,
             ProductVariantMapper productVariantMapper,
-            ProductVariationMapper productVariationMapper
+            ProductVariationMapper productVariationMapper,
+            MediaJpaRepo mediaJpaRepo
     ) {
-        return new ProductJpaAssemblerImpl(productEntityMapper,variantEntityMapper,productMapper,productVariantMapper,productVariationMapper);
+        return new ProductJpaAssemblerImpl(
+                productEntityMapper,
+                variantEntityMapper,
+                productMapper,
+                productVariantMapper,
+                productVariationMapper,
+                mediaJpaRepo
+        );
     }
 
     @Bean

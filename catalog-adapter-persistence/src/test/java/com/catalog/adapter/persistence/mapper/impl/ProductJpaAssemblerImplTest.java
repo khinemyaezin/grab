@@ -16,6 +16,7 @@ import com.catalog.adapter.persistence.mapper.ProductMapper;
 import com.catalog.adapter.persistence.mapper.ProductVariationMapper;
 import com.catalog.adapter.persistence.mapper.ProductVariantEntityMapper;
 import com.catalog.adapter.persistence.mapper.ProductVariantMapper;
+import com.catalog.adapter.persistence.repository.MediaJpaRepo;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.CommonId;
@@ -24,11 +25,14 @@ import com.grab.framework.mapper.IdMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
+import org.mockito.Mockito;
 
 import java.lang.reflect.Field;
+import java.util.Collection;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 class ProductJpaAssemblerImplTest {
 
@@ -137,6 +141,63 @@ class ProductJpaAssemblerImplTest {
         assertThat(mergedMedia.getType()).isEqualTo("image/jpeg");
         assertThat(mergedMedia.getStorageKey()).isEqualTo("/images/camera/main.jpg");
         assertThat(mergedMedia.getPath()).isEqualTo("/images/camera/main.jpg");
+    }
+
+    @Test
+    void buildFullEntityGraph_reattachesDetachedMediaFromRepository_insteadOfInsertingDuplicate() {
+        ProductEntityMapper productEntityMapper = Mappers.getMapper(ProductEntityMapper.class);
+        ProductVariantEntityMapper productVariantEntityMapper = Mappers.getMapper(ProductVariantEntityMapper.class);
+        ProductMapper productMapper = Mappers.getMapper(ProductMapper.class);
+        ProductVariantMapper productVariantMapper = Mappers.getMapper(ProductVariantMapper.class);
+        ProductVariationMapper productVariationMapper = Mappers.getMapper(ProductVariationMapper.class);
+        IdGenerator idGenerator = new UuidGenerator();
+        IdMapper idMapper = new IdMapper(idGenerator);
+        inject(productEntityMapper, "idMapper", idMapper);
+        inject(productVariantEntityMapper, "idMapper", idMapper);
+        inject(productMapper, "idGenerator", idGenerator);
+        inject(productVariantMapper, "idGenerator", idGenerator);
+        inject(productVariationMapper, "idGenerator", idGenerator);
+
+        MediaJpaRepo mediaJpaRepo = Mockito.mock(MediaJpaRepo.class);
+        MediaEntity detachedExisting = mediaRow(91L, "m-restored", "image/jpeg", "merchants/m/products/p/restored.jpg");
+        when(mediaJpaRepo.findByUuidIn(Mockito.any(Collection.class))).thenReturn(List.of(detachedExisting));
+
+        ProductJpaAssemblerImpl repoAssembler = new ProductJpaAssemblerImpl(
+                productEntityMapper,
+                productVariantEntityMapper,
+                productMapper,
+                productVariantMapper,
+                productVariationMapper,
+                mediaJpaRepo
+        );
+
+        Product product = Product.create(
+                id("p1"),
+                "Camera",
+                id("electronics"),
+                null,
+                null,
+                List.of(),
+                List.of(new ProductMedia(
+                        id("m-restored"),
+                        "merchants/m/products/p/restored.jpg",
+                        "http://minio/restored.jpg",
+                        "image/jpeg",
+                        0
+                ))
+        );
+
+        ProductEntity existingEntity = new ProductEntity();
+        existingEntity.setUuid("p1");
+        existingEntity.setCategoryId("electronics");
+
+        ProductEntity result = repoAssembler.buildFullEntityGraph(product, existingEntity);
+
+        assertThat(result.getMedias()).hasSize(1);
+        MediaEntity mergedMedia = result.getMedias().iterator().next();
+        assertThat(mergedMedia).isSameAs(detachedExisting);
+        assertThat(mergedMedia.getId()).isEqualTo(91L);
+        assertThat(mergedMedia.getUrl()).isEqualTo("http://minio/restored.jpg");
     }
 
     @Test

@@ -43,7 +43,8 @@ class AssertPublicationTargetsStepHandlerTest {
         StepCall call = stepCall("merchant-1");
         AssertPublicationTargetsStepRequest request = new AssertPublicationTargetsStepRequest(
                 "merchant-1",
-                List.of("ch-enabled", "ch-web")
+                List.of("ch-enabled", "ch-web"),
+                List.of("ch-legacy")
         );
 
         WorkflowUnit result = handler.invoke(request, call);
@@ -55,6 +56,7 @@ class AssertPublicationTargetsStepHandlerTest {
         AssertPublicationTargetsQuery dispatched = captor.getValue();
         assertThat(dispatched.merchantId()).isEqualTo("merchant-1");
         assertThat(dispatched.salesChannelIds()).containsExactly("ch-enabled", "ch-web");
+        assertThat(dispatched.unpublishChannelIds()).containsExactly("ch-legacy");
     }
 
     @Test

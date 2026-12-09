@@ -9,24 +9,28 @@ import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateSel
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateProductVariantStepDescriptors;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ApplyProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductPublishableStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertVariantUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.CreateProductSetStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.FinalizeRemovedVariantsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.PublishTargetsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductDescriptionsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductMediaStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UnpublishTargetsForwardStepHandler;
-import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductDescriptionsStepHandler;
-import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductMediaStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateVariantStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ApplyProductStatusWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductPublishableWorkflowMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductUpdatableWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertVariantUpdatableWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.CreateProductSetWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.DeleteProductWorkflowMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.FinalizeRemovedVariantsWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.PublishTargetsWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductDescriptionsWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductMediaWorkflowMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.RepublishTargetsWorkflowMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.RestoreProductSnapshotWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.RestoreVariantWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsForwardWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsWorkflowMapper;
@@ -36,12 +40,10 @@ import com.grab.service.merchandising.catalog.internal.config.CatalogWorkflowPar
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.AdjustInventoryItemsStepHandler;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.AssertStockPathsStepHandler;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.CreateInventoryItemsStepHandler;
-import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.SyncInventoryItemsStepHandler;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.AdjustInventoryItemsWorkflowMapper;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.AssertStockPathsWorkflowMapper;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.CreateInventoryItemsWorkflowMapper;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.DiscontinueInventoryItemsWorkflowMapper;
-import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.SyncInventoryItemsWorkflowMapper;
 import com.grab.service.merchandising.inventory.internal.config.InventoryWorkflowParticipantConfig;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.CreateVariantPriceSetsStepHandler;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.UpsertVariantPricesStepHandler;
@@ -112,19 +114,21 @@ class MerchandisingWorkflowParticipantWiringTest {
         );
         UpdateProductStepHandler updateProduct = new UpdateProductStepHandler(
                 commandBus,
-                mock(UpdateProductWorkflowMapper.class)
-        );
-        UpdateProductMediaStepHandler updateMedia = new UpdateProductMediaStepHandler(
-                commandBus,
-                mock(ReplaceProductMediaWorkflowMapper.class)
-        );
-        UpdateProductDescriptionsStepHandler updateDescriptions = new UpdateProductDescriptionsStepHandler(
-                commandBus,
-                mock(ReplaceProductDescriptionsWorkflowMapper.class)
+                mock(UpdateProductWorkflowMapper.class),
+                mock(RestoreProductSnapshotWorkflowMapper.class)
         );
         UnpublishTargetsForwardStepHandler unpublishTargetsForward = new UnpublishTargetsForwardStepHandler(
                 commandBus,
-                mock(UnpublishTargetsForwardWorkflowMapper.class)
+                mock(UnpublishTargetsForwardWorkflowMapper.class),
+                mock(RepublishTargetsWorkflowMapper.class)
+        );
+        AssertProductUpdatableStepHandler assertProductUpdatable = new AssertProductUpdatableStepHandler(
+                queryBus,
+                mock(AssertProductUpdatableWorkflowMapper.class)
+        );
+        FinalizeRemovedVariantsStepHandler finalizeRemovedVariants = new FinalizeRemovedVariantsStepHandler(
+                commandBus,
+                mock(FinalizeRemovedVariantsWorkflowMapper.class)
         );
         AssertVariantUpdatableStepHandler assertVariantUpdatable = new AssertVariantUpdatableStepHandler(
                 queryBus,
@@ -145,9 +149,9 @@ class MerchandisingWorkflowParticipantWiringTest {
                 assertPublishable,
                 publishTargets,
                 updateProduct,
-                updateMedia,
-                updateDescriptions,
                 unpublishTargetsForward,
+                assertProductUpdatable,
+                finalizeRemovedVariants,
                 assertVariantUpdatable,
                 updateVariant,
                 txManager,
@@ -191,16 +195,11 @@ class MerchandisingWorkflowParticipantWiringTest {
                 commandBus,
                 mock(AdjustInventoryItemsWorkflowMapper.class)
         );
-        SyncInventoryItemsStepHandler syncItems = new SyncInventoryItemsStepHandler(
-                commandBus,
-                mock(SyncInventoryItemsWorkflowMapper.class)
-        );
         InventoryWorkflowParticipantConfig inventoryConfig = new InventoryWorkflowParticipantConfig();
         WorkflowStepDispatchExecutor inventoryExecutor = inventoryConfig.inventoryWorkflowStepDispatchExecutor(
                 createItems,
                 assertStockPaths,
                 adjustItems,
-                syncItems,
                 txManager,
                 receiptRepository,
                 eventProducer,
@@ -225,9 +224,11 @@ class MerchandisingWorkflowParticipantWiringTest {
         assertThat(catalogExecutor.owns(SharedSellableProductStepDescriptors.OP_PUBLISH_TARGETS, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(SharedSellableProductStepDescriptors.OP_UNPUBLISH_TARGETS, WorkflowPhase.COMPENSATION)).isTrue();
         assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_UPDATE_PRODUCT, WorkflowPhase.FORWARD)).isTrue();
-        assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_UPDATE_MEDIA, WorkflowPhase.FORWARD)).isTrue();
-        assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_UPDATE_DESCRIPTIONS, WorkflowPhase.FORWARD)).isTrue();
+        assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_RESTORE_PRODUCT_SNAPSHOT, WorkflowPhase.COMPENSATION)).isTrue();
         assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_UNPUBLISH_TARGETS_FORWARD, WorkflowPhase.FORWARD)).isTrue();
+        assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_REPUBLISH_TARGETS, WorkflowPhase.COMPENSATION)).isTrue();
+        assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_ASSERT_PRODUCT_UPDATABLE, WorkflowPhase.FORWARD)).isTrue();
+        assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_FINALIZE_REMOVED_VARIANTS, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(UpdateProductVariantStepDescriptors.OP_ASSERT_VARIANT_UPDATABLE, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(UpdateProductVariantStepDescriptors.OP_UPDATE_VARIANT, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(UpdateProductVariantStepDescriptors.OP_RESTORE_VARIANT, WorkflowPhase.COMPENSATION)).isTrue();
@@ -241,7 +242,6 @@ class MerchandisingWorkflowParticipantWiringTest {
         assertThat(inventoryExecutor.owns(CreateSellableProductStepDescriptors.OP_DISCONTINUE_INVENTORY_ITEMS, WorkflowPhase.COMPENSATION)).isTrue();
         assertThat(inventoryExecutor.owns(SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS, WorkflowPhase.FORWARD)).isTrue();
         assertThat(inventoryExecutor.owns(SharedSellableProductStepDescriptors.OP_ADJUST_INVENTORY_ITEMS, WorkflowPhase.FORWARD)).isTrue();
-        assertThat(inventoryExecutor.owns(SharedSellableProductStepDescriptors.OP_SYNC_INVENTORY_ITEMS, WorkflowPhase.FORWARD)).isTrue();
 
         Set<String> registeredForwardOps = new HashSet<>();
         registeredForwardOps.addAll(catalogExecutor.forwardOperations());

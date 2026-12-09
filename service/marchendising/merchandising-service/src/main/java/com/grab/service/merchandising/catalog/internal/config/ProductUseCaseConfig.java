@@ -365,5 +365,23 @@ public class ProductUseCaseConfig {
     public AssertVariantUpdatableUseCase assertVariantUpdatableUseCase(ProductQueryPort productQueryPort) {
         return new AssertVariantUpdatableService(productQueryPort);
     }
+
+    @Bean
+    public AssertProductUpdatableUseCase assertProductUpdatableUseCase(
+            ProductQueryPort productQueryPort,
+            CategoryQueryPort categoryQueryPort
+    ) {
+        return new AssertProductUpdatableService(productQueryPort, categoryQueryPort);
+    }
+
+    @Bean
+    public RestoreProductSnapshotUseCase restoreProductSnapshotUseCase(ProductRepository productRepository) {
+        return new RestoreProductSnapshotService(productRepository);
+    }
+
+    @Bean
+    public FinalizeRemovedVariantsUseCase finalizeRemovedVariantsUseCase(ProductRepository productRepository) {
+        return new FinalizeRemovedVariantsService(productRepository);
+    }
 }
 

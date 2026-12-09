@@ -1,9 +1,16 @@
 package com.grab.service.workflow.internal.definition.sellableproduct.update;
 
+import com.grab.service.contract.event.workflow.sellableproduct.create.ApplyStatusStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AdjustInventoryItemsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AdjustInventoryItemsStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertProductPublishableStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertPublicationTargetsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertStockPathsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.DescriptionInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.InventorySyncLineInput;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.MediaInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PricePair;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PriceRuleInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PublicationLineInput;
@@ -14,11 +21,12 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceDe
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceMediaStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ResolvedVariant;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
-import com.grab.service.contract.event.workflow.sellableproduct.shared.SyncInventoryItemsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.shared.SyncInventoryItemsStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.update.AssertProductUpdatableStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.update.AssertProductUpdatableStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.update.FinalizeRemovedVariantsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateProductStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateProductStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateSellableProductInput;
@@ -36,8 +44,11 @@ import io.workflow.domain.runtime.registry.WorkflowDefinitionProvider;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -52,21 +63,28 @@ public final class UpdateSellableProductWorkflowProvider
             UpdateSellableProductStepDescriptors.PAYLOAD_VERSION
     );
 
+    public static final String WAVE_PRE_FLIGHT_ASSERTIONS = "pre-flight-assertions";
+    public static final String STEP_ASSERT_PRODUCT_UPDATABLE = "assert-product-updatable";
+    public static final String STEP_ASSERT_SALES_CHANNELS = "assert-sales-channels";
+    public static final String STEP_ASSERT_STOCK_PATHS = "assert-stock-paths";
     public static final String STEP_UPDATE_PRODUCT = "update-product";
     public static final String WAVE_SYNC_RESOURCES = "sync-resources";
     public static final String GROUP_CATALOG_METADATA = "catalog-metadata";
     public static final String STEP_UPDATE_MEDIA = "update-media";
     public static final String STEP_UPDATE_DESCRIPTIONS = "update-descriptions";
     public static final String STEP_UPSERT_PRICING = "upsert-pricing";
-    public static final String STEP_SYNC_INVENTORY = "sync-inventory";
-    public static final String STEP_UNPUBLISH_TARGETS = "unpublish-targets";
-    public static final String WAVE_ASSERT_PUBLICATION = "assert-publication";
-    public static final String STEP_ASSERT_SALES_CHANNELS = "assert-sales-channels";
+    public static final String STEP_CREATE_INVENTORY = "create-inventory";
+    public static final String STEP_APPLY_STATUS = "apply-status";
     public static final String STEP_ASSERT_PRODUCT_PUBLISHABLE = "assert-product-publishable";
-    public static final String STEP_ASSERT_STOCK_PATHS = "assert-stock-paths";
+    public static final String GROUP_CHANNEL_SYNC = "channel-sync";
     public static final String STEP_PUBLISH_TARGETS = "publish-targets";
+    public static final String STEP_UNPUBLISH_TARGETS = "unpublish-targets";
+    public static final String STEP_ADJUST_INVENTORY = "adjust-inventory";
+    public static final String STEP_FINALIZE_REMOVED_VARIANTS = "finalize-removed-variants";
 
     private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final String OP_CREATE = "CREATE";
+    private static final String OP_ADJUST = "ADJUST";
 
     private final WorkflowDefinition<UpdateSellableProductInput, UpdateSellableProductResult> definition;
 
@@ -95,6 +113,20 @@ public final class UpdateSellableProductWorkflowProvider
                 UpdateSellableProductInput.class
         );
 
+        ParallelScope<UpdateSellableProductInput> preFlightWave = builder.parallel(WAVE_PRE_FLIGHT_ASSERTIONS);
+        StepRef<AssertProductUpdatableStepResult> assertProductUpdatableRef = preFlightWave
+                .step(STEP_ASSERT_PRODUCT_UPDATABLE, UpdateSellableProductStepDescriptors.ASSERT_PRODUCT_UPDATABLE)
+                .input(UpdateSellableProductWorkflowProvider::toAssertProductUpdatableRequest);
+        preFlightWave
+                .step(STEP_ASSERT_SALES_CHANNELS, SharedSellableProductStepDescriptors.ASSERT_PUBLICATION_TARGETS)
+                .when(UpdateSellableProductWorkflowProvider::hasSalesChannelAssertions)
+                .input(UpdateSellableProductWorkflowProvider::toAssertPublicationTargetsRequest);
+
+        builder
+                .step(STEP_ASSERT_STOCK_PATHS, SharedSellableProductStepDescriptors.ASSERT_STOCK_PATHS)
+                .when(ctx -> requiresStockPathCheck(ctx, assertProductUpdatableRef))
+                .input(ctx -> toAssertStockPathsRequest(ctx, assertProductUpdatableRef));
+
         StepRef<UpdateProductStepResult> updateProductRef = builder
                 .step(STEP_UPDATE_PRODUCT, UpdateSellableProductStepDescriptors.UPDATE_PRODUCT)
                 .input(UpdateSellableProductWorkflowProvider::toUpdateProductRequest);
@@ -102,12 +134,14 @@ public final class UpdateSellableProductWorkflowProvider
         ParallelScope<UpdateSellableProductInput> syncWave = builder.parallel(WAVE_SYNC_RESOURCES);
         SequentialScope<UpdateSellableProductInput> catalogMetadataGroup = syncWave.group(GROUP_CATALOG_METADATA);
         catalogMetadataGroup
-                .step(STEP_UPDATE_MEDIA, UpdateSellableProductStepDescriptors.UPDATE_MEDIA)
+                .step(STEP_UPDATE_MEDIA, SharedSellableProductStepDescriptors.REPLACE_MEDIA)
                 .when(UpdateSellableProductWorkflowProvider::hasMedias)
+                .undoneBy(updateProductRef)
                 .input(UpdateSellableProductWorkflowProvider::toReplaceMediaRequest);
         catalogMetadataGroup
-                .step(STEP_UPDATE_DESCRIPTIONS, UpdateSellableProductStepDescriptors.UPDATE_DESCRIPTIONS)
+                .step(STEP_UPDATE_DESCRIPTIONS, SharedSellableProductStepDescriptors.REPLACE_DESCRIPTIONS)
                 .when(UpdateSellableProductWorkflowProvider::hasDescriptions)
+                .undoneBy(updateProductRef)
                 .input(UpdateSellableProductWorkflowProvider::toReplaceDescriptionsRequest);
 
         StepRef<UpsertVariantPricesStepResult> upsertPricingRef = syncWave
@@ -115,71 +149,248 @@ public final class UpdateSellableProductWorkflowProvider
                 .when(UpdateSellableProductWorkflowProvider::hasPricingLines)
                 .input(ctx -> toUpsertPricingRequest(ctx, updateProductRef));
 
-        StepRef<SyncInventoryItemsStepResult> syncInventoryRef = syncWave
-                .step(STEP_SYNC_INVENTORY, SharedSellableProductStepDescriptors.SYNC_INVENTORY_ITEMS)
-                .when(UpdateSellableProductWorkflowProvider::hasInventoryLines)
-                .input(ctx -> toSyncInventoryRequest(ctx, updateProductRef));
+        StepRef<CreateInventoryItemsStepResult> createInventoryRef = syncWave
+                .step(STEP_CREATE_INVENTORY, SharedSellableProductStepDescriptors.CREATE_INVENTORY_ITEMS)
+                .when(UpdateSellableProductWorkflowProvider::hasCreateInventoryLines)
+                .input(ctx -> toCreateInventoryRequest(ctx, updateProductRef));
 
-        syncWave
-                .step(STEP_UNPUBLISH_TARGETS, UpdateSellableProductStepDescriptors.UNPUBLISH_TARGETS_FORWARD)
-                .when(UpdateSellableProductWorkflowProvider::hasUnpublishLines)
-                .input(ctx -> toUnpublishTargetsRequest(ctx, updateProductRef));
+        builder
+                .step(STEP_APPLY_STATUS, SharedSellableProductStepDescriptors.APPLY_STATUS)
+                .when(ctx -> hasStatusChange(ctx, assertProductUpdatableRef))
+                .undoneBy(updateProductRef)
+                .input(UpdateSellableProductWorkflowProvider::toApplyStatusRequest);
 
-        ParallelScope<UpdateSellableProductInput> assertPublicationWave = builder
-                .parallel(WAVE_ASSERT_PUBLICATION)
-                .when(UpdateSellableProductWorkflowProvider::shouldPublish);
-        assertPublicationWave
-                .step(STEP_ASSERT_SALES_CHANNELS, SharedSellableProductStepDescriptors.ASSERT_PUBLICATION_TARGETS)
-                .input(UpdateSellableProductWorkflowProvider::toAssertPublicationTargetsRequest);
-        assertPublicationWave
+        builder
                 .step(STEP_ASSERT_PRODUCT_PUBLISHABLE, SharedSellableProductStepDescriptors.ASSERT_PRODUCT_PUBLISHABLE)
+                .when(UpdateSellableProductWorkflowProvider::shouldPublish)
                 .input(UpdateSellableProductWorkflowProvider::toAssertProductPublishableRequest);
-        assertPublicationWave
-                .step(STEP_ASSERT_STOCK_PATHS, SharedSellableProductStepDescriptors.ASSERT_STOCK_PATHS)
-                .input(UpdateSellableProductWorkflowProvider::toAssertStockPathsRequest);
 
-        StepRef<PublishTargetsStepResult> publishTargetsRef = builder
+        SequentialScope<UpdateSellableProductInput> channelSyncGroup = builder
+                .group(GROUP_CHANNEL_SYNC)
+                .when(UpdateSellableProductWorkflowProvider::hasSalesChannelAssertions);
+        StepRef<PublishTargetsStepResult> publishTargetsRef = channelSyncGroup
                 .step(STEP_PUBLISH_TARGETS, SharedSellableProductStepDescriptors.PUBLISH_TARGETS)
                 .when(UpdateSellableProductWorkflowProvider::shouldPublish)
                 .input(ctx -> toPublishTargetsRequest(ctx, updateProductRef));
+        channelSyncGroup
+                .step(STEP_UNPUBLISH_TARGETS, UpdateSellableProductStepDescriptors.UNPUBLISH_TARGETS)
+                .when(UpdateSellableProductWorkflowProvider::hasUnpublishLines)
+                .input(ctx -> toUnpublishTargetsRequest(ctx, updateProductRef, assertProductUpdatableRef));
+
+        StepRef<AdjustInventoryItemsStepResult> adjustInventoryRef = builder
+                .step(STEP_ADJUST_INVENTORY, SharedSellableProductStepDescriptors.ADJUST_INVENTORY_ITEMS)
+                .when(UpdateSellableProductWorkflowProvider::hasAdjustInventoryLines)
+                .input(UpdateSellableProductWorkflowProvider::toAdjustInventoryRequest);
+
+        builder
+                .step(STEP_FINALIZE_REMOVED_VARIANTS, UpdateSellableProductStepDescriptors.FINALIZE_REMOVED_VARIANTS)
+                .when(ctx -> hasPendingRemovedVariants(ctx, updateProductRef))
+                .input(ctx -> toFinalizeRemovedVariantsRequest(ctx, updateProductRef));
 
         return builder.returns(
                 UpdateSellableProductResult.class,
-                ctx -> toWorkflowResult(ctx, updateProductRef, upsertPricingRef, syncInventoryRef, publishTargetsRef)
+                ctx -> toWorkflowResult(
+                        ctx,
+                        updateProductRef,
+                        upsertPricingRef,
+                        createInventoryRef,
+                        adjustInventoryRef,
+                        publishTargetsRef
+                )
         );
     }
 
+    private static boolean hasSalesChannelAssertions(StepContext<UpdateSellableProductInput> ctx) {
+        return shouldPublish(ctx) || hasUnpublishLines(ctx);
+    }
+
+    private static boolean requiresStockPathCheck(
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<AssertProductUpdatableStepResult> assertProductUpdatableRef
+    ) {
+        if (!shouldPublish(ctx)) {
+            return false;
+        }
+        List<String> trackedSkus = resolveTrackedPublishSkus(ctx, assertProductUpdatableRef);
+        return !trackedSkus.isEmpty();
+    }
+
     private static boolean hasMedias(StepContext<UpdateSellableProductInput> ctx) {
-        return ctx.input().medias() != null;
+        UpdateSellableProductInput input = ctx.input();
+        List<MediaInput> medias = input.medias();
+        return medias != null;
     }
 
     private static boolean hasDescriptions(StepContext<UpdateSellableProductInput> ctx) {
-        return ctx.input().descriptions() != null;
+        UpdateSellableProductInput input = ctx.input();
+        List<DescriptionInput> descriptions = input.descriptions();
+        return descriptions != null;
     }
 
     private static boolean hasPricingLines(StepContext<UpdateSellableProductInput> ctx) {
-        List<UpdateSellableProductInput.PricingLineInput> lines = ctx.input().pricingLines();
+        UpdateSellableProductInput input = ctx.input();
+        List<UpdateSellableProductInput.PricingLineInput> lines = input.pricingLines();
         return lines != null && !lines.isEmpty();
     }
 
-    private static boolean hasInventoryLines(StepContext<UpdateSellableProductInput> ctx) {
-        List<InventorySyncLineInput> lines = ctx.input().inventoryLines();
-        return lines != null && !lines.isEmpty();
+    private static boolean hasCreateInventoryLines(StepContext<UpdateSellableProductInput> ctx) {
+        UpdateSellableProductInput input = ctx.input();
+        return hasInventoryLinesWithOp(input.inventoryLines(), OP_CREATE);
+    }
+
+    private static boolean hasAdjustInventoryLines(StepContext<UpdateSellableProductInput> ctx) {
+        UpdateSellableProductInput input = ctx.input();
+        return hasInventoryLinesWithOp(input.inventoryLines(), OP_ADJUST);
+    }
+
+    private static boolean hasInventoryLinesWithOp(List<InventorySyncLineInput> lines, String expectedOp) {
+        if (lines == null || lines.isEmpty()) {
+            return false;
+        }
+        for (InventorySyncLineInput line : lines) {
+            if (line != null && expectedOp.equalsIgnoreCase(line.op())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasPendingRemovedVariants(
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<UpdateProductStepResult> updateProductRef
+    ) {
+        Optional<UpdateProductStepResult> updatedOpt = ctx.find(updateProductRef);
+        if (updatedOpt.isEmpty()) {
+            return false;
+        }
+        List<String> removedIds = updatedOpt.get().pendingRemovedVariantIds();
+        return removedIds != null && !removedIds.isEmpty();
+    }
+
+    private static boolean hasStatusChange(
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<AssertProductUpdatableStepResult> assertProductUpdatableRef
+    ) {
+        UpdateSellableProductInput input = ctx.input();
+        UpdateSellableProductInput.ProductInput product = input.product();
+        String targetStatus = product.status();
+        if (targetStatus == null || targetStatus.isBlank()) {
+            return false;
+        }
+        AssertProductUpdatableStepResult asserted = ctx.get(assertProductUpdatableRef);
+        String currentStatus = asserted.currentStatus();
+        return currentStatus == null || !targetStatus.equalsIgnoreCase(currentStatus);
     }
 
     private static boolean hasUnpublishLines(StepContext<UpdateSellableProductInput> ctx) {
-        List<PublicationLineInput> lines = ctx.input().unpublishLines();
+        UpdateSellableProductInput input = ctx.input();
+        List<PublicationLineInput> lines = input.unpublishLines();
         return lines != null && !lines.isEmpty();
     }
 
     private static boolean shouldPublish(StepContext<UpdateSellableProductInput> ctx) {
         UpdateSellableProductInput input = ctx.input();
-        String status = input.product().status();
+        UpdateSellableProductInput.ProductInput product = input.product();
+        String status = product.status();
         if (!STATUS_ACTIVE.equalsIgnoreCase(status)) {
             return false;
         }
         List<PublicationLineInput> lines = input.publicationLines();
         return lines != null && !lines.isEmpty();
+    }
+
+    private static AssertProductUpdatableStepRequest toAssertProductUpdatableRequest(
+            StepContext<UpdateSellableProductInput> ctx
+    ) {
+        UpdateSellableProductInput input = ctx.input();
+        UpdateSellableProductInput.ProductInput product = input.product();
+        return new AssertProductUpdatableStepRequest(
+                input.merchantId(),
+                input.productId(),
+                product.categoryId(),
+                product.status()
+        );
+    }
+
+    private static AssertPublicationTargetsStepRequest toAssertPublicationTargetsRequest(
+            StepContext<UpdateSellableProductInput> ctx
+    ) {
+        UpdateSellableProductInput input = ctx.input();
+        List<String> publishChannels = shouldPublish(ctx)
+                ? distinctChannelIds(input.publicationLines())
+                : List.of();
+        List<String> unpublishChannels = hasUnpublishLines(ctx)
+                ? distinctChannelIds(input.unpublishLines())
+                : List.of();
+        return new AssertPublicationTargetsStepRequest(
+                input.merchantId(),
+                publishChannels,
+                unpublishChannels
+        );
+    }
+
+    private static AssertStockPathsStepRequest toAssertStockPathsRequest(
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<AssertProductUpdatableStepResult> assertProductUpdatableRef
+    ) {
+        UpdateSellableProductInput input = ctx.input();
+        List<String> channelIds = distinctChannelIds(input.publicationLines());
+        List<String> trackedSkus = resolveTrackedPublishSkus(ctx, assertProductUpdatableRef);
+        return new AssertStockPathsStepRequest(
+                input.merchantId(),
+                channelIds,
+                trackedSkus
+        );
+    }
+
+    private static List<String> resolveTrackedPublishSkus(
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<AssertProductUpdatableStepResult> assertProductUpdatableRef
+    ) {
+        Map<String, Boolean> manageInventoryBySku = new HashMap<>();
+        AssertProductUpdatableStepResult asserted = ctx.get(assertProductUpdatableRef);
+        List<AssertProductUpdatableStepResult.VariantTrackingInfo> assertedVariants = asserted.variants();
+        if (assertedVariants != null) {
+            for (AssertProductUpdatableStepResult.VariantTrackingInfo variant : assertedVariants) {
+                String normalizedSku = normalizeSku(variant.sku());
+                if (normalizedSku != null) {
+                    manageInventoryBySku.put(normalizedSku, variant.manageInventory());
+                }
+            }
+        }
+        UpdateSellableProductInput input = ctx.input();
+        UpdateSellableProductInput.ProductInput product = input.product();
+        UpdateSellableProductInput.VariantSyncInput variantSync = product.variantSync();
+        if (variantSync != null && variantSync.overrides() != null) {
+            for (UpdateSellableProductInput.VariantOverrideInput override : variantSync.overrides()) {
+                String normalizedSku = normalizeSku(override.sku());
+                Boolean overrideManageInventory = override.manageInventory();
+                if (normalizedSku != null && overrideManageInventory != null) {
+                    manageInventoryBySku.put(normalizedSku, overrideManageInventory);
+                }
+            }
+        }
+        Set<String> trackedSkus = new LinkedHashSet<>();
+        List<PublicationLineInput> publicationLines = input.publicationLines();
+        if (publicationLines != null) {
+            for (PublicationLineInput line : publicationLines) {
+                String sku = line.sku();
+                String normalizedSku = normalizeSku(sku);
+                Boolean managed = normalizedSku == null ? null : manageInventoryBySku.get(normalizedSku);
+                if (!Boolean.FALSE.equals(managed)) {
+                    trackedSkus.add(sku);
+                }
+            }
+        }
+        return List.copyOf(trackedSkus);
+    }
+
+    private static String normalizeSku(String sku) {
+        if (sku == null || sku.isBlank()) {
+            return null;
+        }
+        String trimmed = sku.trim();
+        return trimmed.toLowerCase(Locale.ROOT);
     }
 
     private static UpdateProductStepRequest toUpdateProductRequest(StepContext<UpdateSellableProductInput> ctx) {
@@ -189,17 +400,23 @@ public final class UpdateSellableProductWorkflowProvider
 
     private static ReplaceMediaStepRequest toReplaceMediaRequest(StepContext<UpdateSellableProductInput> ctx) {
         UpdateSellableProductInput input = ctx.input();
-        return new ReplaceMediaStepRequest(input.merchantId(), input.productId(), List.copyOf(input.medias()));
+        List<MediaInput> rawMedias = input.medias();
+        List<MediaInput> copiedMedias = rawMedias == null ? List.of() : List.copyOf(rawMedias);
+        return new ReplaceMediaStepRequest(input.merchantId(), input.productId(), copiedMedias);
     }
 
     private static ReplaceDescriptionsStepRequest toReplaceDescriptionsRequest(
             StepContext<UpdateSellableProductInput> ctx
     ) {
         UpdateSellableProductInput input = ctx.input();
+        List<DescriptionInput> rawDescriptions = input.descriptions();
+        List<DescriptionInput> copiedDescriptions = rawDescriptions == null
+                ? List.of()
+                : List.copyOf(rawDescriptions);
         return new ReplaceDescriptionsStepRequest(
                 input.merchantId(),
                 input.productId(),
-                List.copyOf(input.descriptions())
+                copiedDescriptions
         );
     }
 
@@ -215,66 +432,96 @@ public final class UpdateSellableProductWorkflowProvider
             String variantId = line.variantId() != null && !line.variantId().isBlank()
                     ? line.variantId()
                     : VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
-            List<PriceRuleInput> safeRules = line.rules() == null
+            List<PriceRuleInput> rawRules = line.rules();
+            List<PriceRuleInput> safeRules = rawRules == null
                     ? List.of()
-                    : List.copyOf(line.rules());
-            mapped.add(new UpsertVariantPricesStepRequest.PriceAssignmentLine(
-                    variantId,
-                    line.sku(),
-                    line.title(),
-                    line.currencyCode(),
-                    line.amount(),
-                    line.minQuantity(),
-                    line.maxQuantity(),
-                    safeRules
-            ));
+                    : List.copyOf(rawRules);
+            UpsertVariantPricesStepRequest.PriceAssignmentLine assignmentLine =
+                    new UpsertVariantPricesStepRequest.PriceAssignmentLine(
+                            variantId,
+                            line.sku(),
+                            line.title(),
+                            line.currencyCode(),
+                            line.amount(),
+                            line.minQuantity(),
+                            line.maxQuantity(),
+                            safeRules
+                    );
+            mapped.add(assignmentLine);
         }
         return new UpsertVariantPricesStepRequest(input.merchantId(), input.productId(), List.copyOf(mapped));
     }
 
-    private static SyncInventoryItemsStepRequest toSyncInventoryRequest(
+    private static CreateInventoryItemsStepRequest toCreateInventoryRequest(
             StepContext<UpdateSellableProductInput> ctx,
             StepRef<UpdateProductStepResult> updateProductRef
     ) {
         UpdateSellableProductInput input = ctx.input();
         UpdateProductStepResult updated = ctx.get(updateProductRef);
         Map<String, String> variantIdsBySku = VariantSkuResolver.indexVariantIdsBySku(updated.variants());
-        List<SyncInventoryItemsStepRequest.SyncInventoryLine> mapped = new ArrayList<>();
+        List<CreateInventoryItemsStepRequest.InventoryItemLine> mapped = new ArrayList<>();
         for (InventorySyncLineInput line : input.inventoryLines()) {
-            String variantId = variantIdsBySku.get(line.sku());
-            mapped.add(new SyncInventoryItemsStepRequest.SyncInventoryLine(
-                    variantId,
-                    line.sku(),
-                    line.locationId(),
-                    line.inventoryItemId(),
-                    line.op(),
-                    line.create(),
-                    line.adjust()
-            ));
-        }
-        return new SyncInventoryItemsStepRequest(input.merchantId(), input.actorId(), List.copyOf(mapped));
-    }
-
-    private static UnpublishTargetsStepRequest toUnpublishTargetsRequest(
-            StepContext<UpdateSellableProductInput> ctx,
-            StepRef<UpdateProductStepResult> updateProductRef
-    ) {
-        UpdateSellableProductInput input = ctx.input();
-        UpdateProductStepResult updated = ctx.get(updateProductRef);
-        Map<String, String> variantIdsBySku = VariantSkuResolver.indexVariantIdsBySku(updated.variants());
-        List<PublishedTarget> targets = new ArrayList<>();
-        for (PublicationLineInput line : input.unpublishLines()) {
+            if (line == null || !OP_CREATE.equalsIgnoreCase(line.op())) {
+                continue;
+            }
             String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
-            targets.add(new PublishedTarget(variantId, line.salesChannelId()));
+            InventorySyncLineInput.CreateInventoryInput create = line.create();
+            CreateInventoryItemsStepRequest.InventoryItemLine itemLine =
+                    new CreateInventoryItemsStepRequest.InventoryItemLine(
+                            variantId,
+                            line.sku(),
+                            line.locationId(),
+                            create.initialQuantity(),
+                            create.safetyStock(),
+                            create.reorderPoint(),
+                            create.reorderQuantity(),
+                            create.maxStock()
+                    );
+            mapped.add(itemLine);
         }
-        return new UnpublishTargetsStepRequest(input.merchantId(), input.productId(), List.copyOf(targets));
+        return new CreateInventoryItemsStepRequest(input.merchantId(), input.actorId(), List.copyOf(mapped));
     }
 
-    private static AssertPublicationTargetsStepRequest toAssertPublicationTargetsRequest(
+    private static AdjustInventoryItemsStepRequest toAdjustInventoryRequest(
             StepContext<UpdateSellableProductInput> ctx
     ) {
         UpdateSellableProductInput input = ctx.input();
-        return new AssertPublicationTargetsStepRequest(input.merchantId(), distinctChannelIds(input.publicationLines()));
+        List<AdjustInventoryItemsStepRequest.AdjustLine> mapped = new ArrayList<>();
+        for (InventorySyncLineInput line : input.inventoryLines()) {
+            if (line == null || !OP_ADJUST.equalsIgnoreCase(line.op())) {
+                continue;
+            }
+            InventorySyncLineInput.AdjustInventoryInput adjust = line.adjust();
+            AdjustInventoryItemsStepRequest.AdjustLine adjustLine =
+                    new AdjustInventoryItemsStepRequest.AdjustLine(
+                            line.inventoryItemId(),
+                            adjust.newOnHandQuantity(),
+                            adjust.reason()
+                    );
+            mapped.add(adjustLine);
+        }
+        return new AdjustInventoryItemsStepRequest(input.merchantId(), input.actorId(), List.copyOf(mapped));
+    }
+
+    private static FinalizeRemovedVariantsStepRequest toFinalizeRemovedVariantsRequest(
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<UpdateProductStepResult> updateProductRef
+    ) {
+        UpdateSellableProductInput input = ctx.input();
+        UpdateProductStepResult updated = ctx.get(updateProductRef);
+        List<String> rawIds = updated.pendingRemovedVariantIds();
+        List<String> immutableIds = rawIds == null ? List.of() : List.copyOf(rawIds);
+        return new FinalizeRemovedVariantsStepRequest(
+                input.merchantId(),
+                input.productId(),
+                immutableIds
+        );
+    }
+
+    private static ApplyStatusStepRequest toApplyStatusRequest(StepContext<UpdateSellableProductInput> ctx) {
+        UpdateSellableProductInput input = ctx.input();
+        UpdateSellableProductInput.ProductInput product = input.product();
+        return new ApplyStatusStepRequest(input.merchantId(), input.productId(), product.status());
     }
 
     private static AssertProductPublishableStepRequest toAssertProductPublishableRequest(
@@ -282,21 +529,6 @@ public final class UpdateSellableProductWorkflowProvider
     ) {
         UpdateSellableProductInput input = ctx.input();
         return new AssertProductPublishableStepRequest(input.merchantId(), input.productId());
-    }
-
-    private static AssertStockPathsStepRequest toAssertStockPathsRequest(StepContext<UpdateSellableProductInput> ctx) {
-        UpdateSellableProductInput input = ctx.input();
-        Set<String> trackedSkus = new LinkedHashSet<>();
-        if (input.publicationLines() != null) {
-            for (PublicationLineInput line : input.publicationLines()) {
-                trackedSkus.add(line.sku());
-            }
-        }
-        return new AssertStockPathsStepRequest(
-                input.merchantId(),
-                distinctChannelIds(input.publicationLines()),
-                List.copyOf(trackedSkus)
-        );
     }
 
     private static PublishTargetsStepRequest toPublishTargetsRequest(
@@ -309,22 +541,62 @@ public final class UpdateSellableProductWorkflowProvider
         List<PublishedTarget> targets = new ArrayList<>();
         for (PublicationLineInput line : input.publicationLines()) {
             String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
-            targets.add(new PublishedTarget(variantId, line.salesChannelId()));
+            PublishedTarget target = new PublishedTarget(variantId, line.salesChannelId());
+            targets.add(target);
         }
         return new PublishTargetsStepRequest(input.merchantId(), input.productId(), List.copyOf(targets));
+    }
+
+    private static UnpublishTargetsStepRequest toUnpublishTargetsRequest(
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<UpdateProductStepResult> updateProductRef,
+            StepRef<AssertProductUpdatableStepResult> assertProductUpdatableRef
+    ) {
+        UpdateSellableProductInput input = ctx.input();
+        AssertProductUpdatableStepResult asserted = ctx.get(assertProductUpdatableRef);
+        List<ResolvedVariant> preUpdateResolved = toResolvedVariants(asserted.variants());
+        Map<String, String> variantIdsBySku = new LinkedHashMap<>(
+                VariantSkuResolver.indexVariantIdsBySku(preUpdateResolved)
+        );
+        UpdateProductStepResult updated = ctx.get(updateProductRef);
+        Map<String, String> updatedVariantIdsBySku = VariantSkuResolver.indexVariantIdsBySku(updated.variants());
+        variantIdsBySku.putAll(updatedVariantIdsBySku);
+        List<PublishedTarget> targets = new ArrayList<>();
+        for (PublicationLineInput line : input.unpublishLines()) {
+            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
+            PublishedTarget target = new PublishedTarget(variantId, line.salesChannelId());
+            targets.add(target);
+        }
+        return new UnpublishTargetsStepRequest(input.merchantId(), input.productId(), List.copyOf(targets));
+    }
+
+    private static List<ResolvedVariant> toResolvedVariants(
+            List<AssertProductUpdatableStepResult.VariantTrackingInfo> variants
+    ) {
+        if (variants == null || variants.isEmpty()) {
+            return List.of();
+        }
+        List<ResolvedVariant> resolved = new ArrayList<>();
+        for (AssertProductUpdatableStepResult.VariantTrackingInfo variant : variants) {
+            ResolvedVariant mapped = new ResolvedVariant(variant.variantId(), variant.sku());
+            resolved.add(mapped);
+        }
+        return resolved;
     }
 
     private static UpdateSellableProductResult toWorkflowResult(
             StepContext<UpdateSellableProductInput> ctx,
             StepRef<UpdateProductStepResult> updateProductRef,
             StepRef<UpsertVariantPricesStepResult> upsertPricingRef,
-            StepRef<SyncInventoryItemsStepResult> syncInventoryRef,
+            StepRef<CreateInventoryItemsStepResult> createInventoryRef,
+            StepRef<AdjustInventoryItemsStepResult> adjustInventoryRef,
             StepRef<PublishTargetsStepResult> publishTargetsRef
     ) {
         UpdateProductStepResult updated = ctx.get(updateProductRef);
-        List<ResolvedVariant> variants = updated.variants() == null
+        List<ResolvedVariant> rawVariants = updated.variants();
+        List<ResolvedVariant> variants = rawVariants == null
                 ? List.of()
-                : List.copyOf(updated.variants());
+                : List.copyOf(rawVariants);
 
         Optional<UpsertVariantPricesStepResult> pricingOpt = ctx.find(upsertPricingRef);
         List<PricePair> pricePairs = pricingOpt
@@ -332,11 +604,15 @@ public final class UpdateSellableProductWorkflowProvider
                 .map(List::copyOf)
                 .orElse(List.of());
 
-        Optional<SyncInventoryItemsStepResult> inventoryOpt = ctx.find(syncInventoryRef);
-        List<String> inventoryItemIds = inventoryOpt
-                .map(SyncInventoryItemsStepResult::inventoryItemIds)
-                .map(List::copyOf)
-                .orElse(List.of());
+        List<String> inventoryItemIds = new ArrayList<>();
+        Optional<CreateInventoryItemsStepResult> createInvOpt = ctx.find(createInventoryRef);
+        if (createInvOpt.isPresent() && createInvOpt.get().inventoryItemIds() != null) {
+            inventoryItemIds.addAll(createInvOpt.get().inventoryItemIds());
+        }
+        Optional<AdjustInventoryItemsStepResult> adjustInvOpt = ctx.find(adjustInventoryRef);
+        if (adjustInvOpt.isPresent() && adjustInvOpt.get().inventoryItemIds() != null) {
+            inventoryItemIds.addAll(adjustInvOpt.get().inventoryItemIds());
+        }
 
         Optional<PublishTargetsStepResult> publishOpt = ctx.find(publishTargetsRef);
         List<PublishedTarget> publishedTargets = publishOpt
@@ -348,7 +624,7 @@ public final class UpdateSellableProductWorkflowProvider
                 updated.productId(),
                 variants,
                 pricePairs,
-                inventoryItemIds,
+                List.copyOf(inventoryItemIds),
                 publishedTargets
         );
     }

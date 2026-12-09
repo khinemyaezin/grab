@@ -4,7 +4,6 @@ import com.grab.framework.event.DomainEventProducer;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.AdjustInventoryItemsStepHandler;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.AssertStockPathsStepHandler;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.CreateInventoryItemsStepHandler;
-import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.SyncInventoryItemsStepHandler;
 import com.grab.workflow.infrastructure.participant.WorkflowStepDispatchExecutor;
 import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
 import io.workflow.domain.participant.handler.WorkflowStepHandler;
@@ -25,7 +24,6 @@ public class InventoryWorkflowParticipantConfig {
             CreateInventoryItemsStepHandler createItems,
             AssertStockPathsStepHandler assertStockPaths,
             AdjustInventoryItemsStepHandler adjustItems,
-            SyncInventoryItemsStepHandler syncItems,
             @Qualifier("inventoryTransactionManager") PlatformTransactionManager transactionManager,
             @Qualifier("inventoryWorkflowStepReceiptRepository") WorkflowStepReceiptRepository receiptRepository,
             @Qualifier("inventoryDomainEventProducer") DomainEventProducer domainEventProducer,
@@ -35,8 +33,7 @@ public class InventoryWorkflowParticipantConfig {
         List<WorkflowStepHandler<?, ?>> handlers = List.of(
                 createItems,
                 assertStockPaths,
-                adjustItems,
-                syncItems
+                adjustItems
         );
         return new WorkflowStepDispatchExecutor(
                 "inventory",

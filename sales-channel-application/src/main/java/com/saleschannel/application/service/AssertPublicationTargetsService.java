@@ -26,17 +26,32 @@ public class AssertPublicationTargetsService implements AssertPublicationTargets
     public void execute(AssertPublicationTargetsQuery query) {
         String merchantId = query.merchantId();
         List<String> salesChannelIds = query.salesChannelIds();
-        if (salesChannelIds == null) {
-            return;
+        if (salesChannelIds != null) {
+            for (String salesChannelId : salesChannelIds) {
+                CheckSalesChannelUsableQuery singleQuery = new CheckSalesChannelUsableQuery(salesChannelId, merchantId);
+                CheckSalesChannelUsableResult result = checkSalesChannelUsableUseCase.execute(singleQuery);
+                if (result == null || !result.usable()) {
+                    SalesChannelServiceError.SalesChannelNotUsable error =
+                            new SalesChannelServiceError.SalesChannelNotUsable(salesChannelId);
+                    String message = "Sales channel is not usable for publication: " + salesChannelId;
+                    throw new SalesChannelServiceException(error, message);
+                }
+            }
         }
-        for (String salesChannelId : salesChannelIds) {
-            CheckSalesChannelUsableQuery singleQuery = new CheckSalesChannelUsableQuery(salesChannelId, merchantId);
-            CheckSalesChannelUsableResult result = checkSalesChannelUsableUseCase.execute(singleQuery);
-            if (result == null || !result.usable()) {
-                SalesChannelServiceError.SalesChannelNotUsable error =
-                        new SalesChannelServiceError.SalesChannelNotUsable(salesChannelId);
-                String message = "Sales channel is not usable for publication: " + salesChannelId;
-                throw new SalesChannelServiceException(error, message);
+        List<String> unpublishChannelIds = query.unpublishChannelIds();
+        if (unpublishChannelIds != null) {
+            for (String unpublishChannelId : unpublishChannelIds) {
+                CheckSalesChannelUsableQuery singleQuery = new CheckSalesChannelUsableQuery(
+                        unpublishChannelId,
+                        merchantId
+                );
+                CheckSalesChannelUsableResult result = checkSalesChannelUsableUseCase.execute(singleQuery);
+                if (result == null || !result.found() || !result.ownedByMerchant()) {
+                    SalesChannelServiceError.SalesChannelNotUsable error =
+                            new SalesChannelServiceError.SalesChannelNotUsable(unpublishChannelId);
+                    String message = "Sales channel is not owned for unpublish: " + unpublishChannelId;
+                    throw new SalesChannelServiceException(error, message);
+                }
             }
         }
     }

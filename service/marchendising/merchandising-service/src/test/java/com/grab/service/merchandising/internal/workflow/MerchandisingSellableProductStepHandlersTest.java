@@ -1,19 +1,27 @@
 package com.grab.service.merchandising.internal.workflow;
 
 import com.catalog.application.model.read.AssertProductPublishableQuery;
+import com.catalog.application.model.read.AssertProductUpdatableQuery;
+import com.catalog.application.model.read.AssertProductUpdatableResult;
 import com.catalog.application.model.read.AssertVariantUpdatableQuery;
 import com.catalog.application.model.read.AssertVariantUpdatableResult;
 import com.catalog.application.model.write.ApplyProductStatusCommand;
 import com.catalog.application.model.write.CreateProductSetCommand;
 import com.catalog.application.model.write.CreateProductSetResult;
 import com.catalog.application.model.write.DeleteProductCommand;
+import com.catalog.application.model.write.FinalizeRemovedVariantsCommand;
+import com.catalog.application.model.write.ProductBeforeSnapshot;
+import com.catalog.application.model.write.PublishProductTargetsCommand;
 import com.catalog.application.model.write.PublishProductTargetsCommand;
 import com.catalog.application.model.write.PublishProductTargetsResult;
 import com.catalog.application.model.write.ReplaceProductDescriptionsCommand;
 import com.catalog.application.model.write.ReplaceProductMediaCommand;
+import com.catalog.application.model.write.RestoreProductSnapshotCommand;
 import com.catalog.application.model.write.RestoreVariantCommand;
 import com.catalog.application.model.write.UnpublishProductTargetsCommand;
 import com.catalog.application.model.write.UnpublishProductTargetsResult;
+import com.catalog.application.model.write.UpdateProductCommand;
+import com.catalog.application.model.write.UpdateProductResult;
 import com.catalog.application.model.write.UpdateVariantCommand;
 import com.catalog.application.model.write.UpdateVariantResult;
 import com.grab.framework.cqrs.command.Command;
@@ -45,6 +53,7 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishTa
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PublishedTarget;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceDescriptionsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceMediaStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.RepublishTargetsUndo;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ResolvedVariant;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.RevertVariantPricesUndo;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepRequest;
@@ -52,6 +61,13 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.Unpublish
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsUndo;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.update.AssertProductUpdatableStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.update.AssertProductUpdatableStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.update.FinalizeRemovedVariantsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.update.RestoreProductSnapshotUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateProductStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateProductStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateSellableProductInput;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.AssertVariantUpdatableStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.AssertVariantUpdatableStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.RestoreVariantUndo;
@@ -59,24 +75,32 @@ import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.Up
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateVariantStepResult;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ApplyProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductPublishableStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertVariantUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.CreateProductSetStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.FinalizeRemovedVariantsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.PublishTargetsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductDescriptionsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductMediaStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UnpublishTargetsForwardStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateVariantStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ApplyProductStatusWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductPublishableWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductUpdatableWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertVariantUpdatableWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.CreateProductSetWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.DeleteProductWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.FinalizeRemovedVariantsWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.PublishTargetsWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductDescriptionsWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductMediaWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.RepublishTargetsWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.RestoreProductSnapshotWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.RestoreVariantWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsForwardWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UpdateProductWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UpdateVariantWorkflowMapperImpl;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.AdjustInventoryItemsStepHandler;
@@ -318,10 +342,12 @@ class MerchandisingSellableProductStepHandlersTest {
 
     @Test
     void publishAndUnpublishStepHandlers_mapDeltaTargets() {
+        List<Command<?>> commands = new ArrayList<>();
         CommandBus commandBus = new CommandBus() {
             @Override
             @SuppressWarnings("unchecked")
             public <R> R dispatch(Command<R> command) {
+                commands.add(command);
                 if (command instanceof PublishProductTargetsCommand) {
                     return (R) new PublishProductTargetsResult(
                             List.of(
@@ -365,7 +391,8 @@ class MerchandisingSellableProductStepHandlersTest {
 
         UnpublishTargetsForwardStepHandler unpublishForwardHandler = new UnpublishTargetsForwardStepHandler(
                 commandBus,
-                injectIdMapper(new UnpublishTargetsForwardWorkflowMapperImpl())
+                injectIdMapper(new UnpublishTargetsForwardWorkflowMapperImpl()),
+                injectIdMapper(new RepublishTargetsWorkflowMapperImpl())
         );
         UnpublishTargetsStepResult unpublishResult = unpublishForwardHandler.invoke(
                 new UnpublishTargetsStepRequest(
@@ -381,6 +408,8 @@ class MerchandisingSellableProductStepHandlersTest {
         assertThat(unpublishResult.unpublishedTargets()).containsExactly(
                 new PublishedTarget("var-1", "ch-old")
         );
+        PublishProductTargetsCommand forwardPublishCommand = (PublishProductTargetsCommand) commands.getFirst();
+        assertThat(forwardPublishCommand.bypassStatusCheck()).isFalse();
     }
 
     @Test
@@ -517,6 +546,137 @@ class MerchandisingSellableProductStepHandlersTest {
         AdjustInventoryItemsBatchCommand adjustCmd = (AdjustInventoryItemsBatchCommand) commands.get(4);
         assertThat(adjustCmd.scopeId()).isEqualTo(MERCHANT_ID);
         assertThat(adjustCmd.lines().getFirst().reason()).isEqualTo(AdjustmentReason.CYCLE_COUNT);
+
+        QueryBus productQueryBus = new QueryBus() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <R> R dispatch(Query<R> query) {
+                queries.add(query);
+                return (R) new AssertProductUpdatableResult(
+                        "prod-1",
+                        "DRAFT",
+                        List.of(new AssertProductUpdatableResult.VariantTrackingInfo("var-1", "SKU-1", false))
+                );
+            }
+        };
+        AssertProductUpdatableStepHandler assertProductStepHandler = new AssertProductUpdatableStepHandler(
+                productQueryBus,
+                injectIdMapper(new AssertProductUpdatableWorkflowMapperImpl())
+        );
+        AssertProductUpdatableStepResult assertedProduct = assertProductStepHandler.invoke(
+                new AssertProductUpdatableStepRequest(MERCHANT_ID, "prod-1", "cat-1", "ACTIVE"),
+                forwardCall
+        );
+        assertThat(assertProductStepHandler.descriptor().operation().name())
+                .isEqualTo("catalog.assert-product-updatable");
+        assertThat(assertedProduct.currentStatus()).isEqualTo("DRAFT");
+        assertThat(assertedProduct.variants())
+                .containsExactly(new AssertProductUpdatableStepResult.VariantTrackingInfo("var-1", "SKU-1", false));
+        assertThat(queries.getLast()).isInstanceOf(AssertProductUpdatableQuery.class);
+
+        List<Command<?>> phase4Commands = new ArrayList<>();
+        CommandBus phase4Bus = new CommandBus() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <R> R dispatch(Command<R> command) {
+                phase4Commands.add(command);
+                if (command instanceof UpdateProductCommand) {
+                    ProductBeforeSnapshot snapshot = new ProductBeforeSnapshot(
+                            "Old Name",
+                            "cat-old",
+                            "NEW",
+                            "DRAFT",
+                            "old-slug",
+                            List.of(),
+                            List.of(),
+                            List.of()
+                    );
+                    return (R) new UpdateProductResult(
+                            "prod-1",
+                            "New Name",
+                            "cat-new",
+                            "NEW",
+                            "DRAFT",
+                            "new-slug",
+                            List.of(),
+                            List.of(),
+                            List.of(new UpdateProductResult.VariantRef("var-1", "SKU-1")),
+                            snapshot,
+                            List.of("var-removed")
+                    );
+                }
+                if (command instanceof UnpublishProductTargetsCommand) {
+                    return (R) new UnpublishProductTargetsResult(
+                            List.of(new UnpublishProductTargetsResult.UnpublishedTarget("var-1", "ch-old"))
+                    );
+                }
+                return null;
+            }
+        };
+
+        UpdateProductStepHandler updateProductHandler = new UpdateProductStepHandler(
+                phase4Bus,
+                injectIdMapper(new UpdateProductWorkflowMapperImpl()),
+                injectIdMapper(new RestoreProductSnapshotWorkflowMapperImpl())
+        );
+        UpdateProductStepResult updatedProduct = updateProductHandler.invoke(
+                new UpdateProductStepRequest(
+                        MERCHANT_ID,
+                        "prod-1",
+                        new UpdateSellableProductInput.ProductInput(
+                                "New Name",
+                                "cat-new",
+                                "NEW",
+                                "new-slug",
+                                "ACTIVE",
+                                new UpdateSellableProductInput.VariantSyncInput("LEAVE_AS_IS", List.of(), List.of())
+                        )
+                ),
+                forwardCall
+        );
+        assertThat(updatedProduct.beforeSnapshot()).isNotNull();
+        assertThat(updatedProduct.beforeSnapshot().name()).isEqualTo("Old Name");
+        assertThat(updatedProduct.pendingRemovedVariantIds()).containsExactly("var-removed");
+        UpdateProductCommand dispatchedUpdate = (UpdateProductCommand) phase4Commands.getFirst();
+        assertThat(dispatchedUpdate.deferVariantDeletion()).isTrue();
+
+        updateProductHandler.compensate(
+                new RestoreProductSnapshotUndo(
+                        MERCHANT_ID,
+                        "prod-1",
+                        "New Name",
+                        "cat-new",
+                        "new-slug",
+                        updatedProduct.beforeSnapshot()
+                ),
+                compCall
+        );
+
+        UnpublishTargetsForwardStepHandler unpublishCompHandler = new UnpublishTargetsForwardStepHandler(
+                phase4Bus,
+                injectIdMapper(new UnpublishTargetsForwardWorkflowMapperImpl()),
+                injectIdMapper(new RepublishTargetsWorkflowMapperImpl())
+        );
+        unpublishCompHandler.compensate(
+                new RepublishTargetsUndo(MERCHANT_ID, "prod-1", List.of(new PublishedTarget("var-1", "ch-old"))),
+                compCall
+        );
+
+        FinalizeRemovedVariantsStepHandler finalizeHandler = new FinalizeRemovedVariantsStepHandler(
+                phase4Bus,
+                injectIdMapper(new FinalizeRemovedVariantsWorkflowMapperImpl())
+        );
+        finalizeHandler.invoke(
+                new FinalizeRemovedVariantsStepRequest(MERCHANT_ID, "prod-1", List.of("var-removed")),
+                forwardCall
+        );
+
+        assertThat(phase4Commands).hasSize(4);
+        assertThat(phase4Commands.get(1)).isInstanceOf(RestoreProductSnapshotCommand.class);
+        assertThat(phase4Commands.get(2)).isInstanceOf(PublishProductTargetsCommand.class);
+        PublishProductTargetsCommand republishCommand = (PublishProductTargetsCommand) phase4Commands.get(2);
+        assertThat(republishCommand.bypassStatusCheck()).isTrue();
+        assertThat(phase4Commands.get(3)).isInstanceOf(FinalizeRemovedVariantsCommand.class);
     }
 
     private static StepCall stepCall(String scope, WorkflowPhase phase) {

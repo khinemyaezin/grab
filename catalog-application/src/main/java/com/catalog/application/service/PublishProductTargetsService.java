@@ -38,7 +38,8 @@ public class PublishProductTargetsService implements PublishProductTargetsUseCas
                         merchantId,
                         productId,
                         variantId,
-                        salesChannelId
+                        salesChannelId,
+                        command.bypassStatusCheck()
                 );
                 PublishProductToChannelResult singleResult = publishProductToChannelUseCase.execute(singleCommand);
                 String variantValue = variantId.getValue();
