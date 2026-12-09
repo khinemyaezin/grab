@@ -9,7 +9,7 @@ public record UnpublishProductTargetsCommand(
         Id merchantId,
         Id productId,
         List<Target> targets
-) implements Command<Void> {
+) implements Command<UnpublishProductTargetsResult> {
 
     public record Target(
             Id variantId,

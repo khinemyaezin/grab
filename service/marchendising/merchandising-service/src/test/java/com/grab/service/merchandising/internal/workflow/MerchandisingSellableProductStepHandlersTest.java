@@ -10,6 +10,7 @@ import com.catalog.application.model.write.PublishProductTargetsResult;
 import com.catalog.application.model.write.ReplaceProductDescriptionsCommand;
 import com.catalog.application.model.write.ReplaceProductMediaCommand;
 import com.catalog.application.model.write.UnpublishProductTargetsCommand;
+import com.catalog.application.model.write.UnpublishProductTargetsResult;
 import com.grab.framework.cqrs.command.Command;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.Query;
@@ -38,6 +39,8 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.Published
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceDescriptionsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceMediaStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ResolvedVariant;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsUndo;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ApplyProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductPublishableStepHandler;
@@ -45,6 +48,7 @@ import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.PublishTargetsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductDescriptionsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductMediaStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UnpublishTargetsForwardStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ApplyProductStatusWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductPublishableWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.CreateProductSetWorkflowMapperImpl;
@@ -52,6 +56,7 @@ import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.PublishTargetsWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductDescriptionsWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductMediaWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsForwardWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsWorkflowMapperImpl;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.AssertStockPathsStepHandler;
@@ -277,6 +282,73 @@ class MerchandisingSellableProductStepHandlersTest {
         assertThat(dispatched).extracting(Object::getClass).containsExactly(
                 AssertProductPublishableQuery.class,
                 AssertChannelStockPathsQuery.class
+        );
+    }
+
+    @Test
+    void publishAndUnpublishStepHandlers_mapDeltaTargets() {
+        CommandBus commandBus = new CommandBus() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <R> R dispatch(Command<R> command) {
+                if (command instanceof PublishProductTargetsCommand) {
+                    return (R) new PublishProductTargetsResult(
+                            List.of(
+                                    new PublishProductTargetsResult.PublishedTarget("var-1", "ch-old"),
+                                    new PublishProductTargetsResult.PublishedTarget("var-1", "ch-new")
+                            ),
+                            List.of(new PublishProductTargetsResult.PublishedTarget("var-1", "ch-new"))
+                    );
+                }
+                if (command instanceof UnpublishProductTargetsCommand) {
+                    return (R) new UnpublishProductTargetsResult(
+                            List.of(new UnpublishProductTargetsResult.UnpublishedTarget("var-1", "ch-old"))
+                    );
+                }
+                return null;
+            }
+        };
+
+        StepCall call = stepCall(MERCHANT_ID, WorkflowPhase.FORWARD);
+
+        PublishTargetsStepHandler publishHandler = new PublishTargetsStepHandler(
+                commandBus,
+                injectIdMapper(new PublishTargetsWorkflowMapperImpl()),
+                injectIdMapper(new UnpublishTargetsWorkflowMapperImpl())
+        );
+        PublishTargetsStepResult publishResult = publishHandler.invoke(
+                new PublishTargetsStepRequest(
+                        MERCHANT_ID,
+                        "prod-1",
+                        List.of(
+                                new PublishedTarget("var-1", "ch-old"),
+                                new PublishedTarget("var-1", "ch-new")
+                        )
+                ),
+                call
+        );
+        assertThat(publishResult.publishedTargets()).hasSize(2);
+        assertThat(publishResult.newlyPublishedTargets()).containsExactly(
+                new PublishedTarget("var-1", "ch-new")
+        );
+
+        UnpublishTargetsForwardStepHandler unpublishForwardHandler = new UnpublishTargetsForwardStepHandler(
+                commandBus,
+                injectIdMapper(new UnpublishTargetsForwardWorkflowMapperImpl())
+        );
+        UnpublishTargetsStepResult unpublishResult = unpublishForwardHandler.invoke(
+                new UnpublishTargetsStepRequest(
+                        MERCHANT_ID,
+                        "prod-1",
+                        List.of(
+                                new PublishedTarget("var-1", "ch-old"),
+                                new PublishedTarget("var-1", "ch-missing")
+                        )
+                ),
+                call
+        );
+        assertThat(unpublishResult.unpublishedTargets()).containsExactly(
+                new PublishedTarget("var-1", "ch-old")
         );
     }
 

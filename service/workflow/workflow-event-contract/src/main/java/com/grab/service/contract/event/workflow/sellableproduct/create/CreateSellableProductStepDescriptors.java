@@ -18,13 +18,13 @@ public final class CreateSellableProductStepDescriptors {
 
     public static final String OP_CREATE_PRODUCT_SET = "catalog.create-product-set";
     public static final String OP_DELETE_PRODUCT = "catalog.delete-product";
-    public static final String OP_REPLACE_MEDIA = "catalog.replace-media";
-    public static final String OP_REPLACE_DESCRIPTIONS = "catalog.replace-descriptions";
-    public static final String OP_APPLY_STATUS = "catalog.apply-status";
+    public static final String OP_REPLACE_MEDIA = SharedSellableProductStepDescriptors.OP_REPLACE_MEDIA;
+    public static final String OP_REPLACE_DESCRIPTIONS = SharedSellableProductStepDescriptors.OP_REPLACE_DESCRIPTIONS;
+    public static final String OP_APPLY_STATUS = SharedSellableProductStepDescriptors.OP_APPLY_STATUS;
     public static final String OP_CREATE_VARIANT_PRICE_SETS = "pricing.create-variant-price-sets";
     public static final String OP_DELETE_PRICE_SETS = "pricing.delete-price-sets";
-    public static final String OP_CREATE_INVENTORY_ITEMS = "inventory.create-items";
-    public static final String OP_DISCONTINUE_INVENTORY_ITEMS = "inventory.discontinue-items";
+    public static final String OP_CREATE_INVENTORY_ITEMS = SharedSellableProductStepDescriptors.OP_CREATE_INVENTORY_ITEMS;
+    public static final String OP_DISCONTINUE_INVENTORY_ITEMS = SharedSellableProductStepDescriptors.OP_DISCONTINUE_INVENTORY_ITEMS;
 
     public static final WorkflowStepDescriptor<CreateProductSetStepRequest, CreateProductSetStepResult, DeleteProductUndo> CREATE_PRODUCT_SET =
             WorkflowStepDescriptor.compensable(
@@ -37,18 +37,10 @@ public final class CreateSellableProductStepDescriptors {
             );
 
     public static final WorkflowStepDescriptor<ReplaceMediaStepRequest, WorkflowUnit, Void> REPLACE_MEDIA =
-            WorkflowStepDescriptor.subsumed(
-                    OP_REPLACE_MEDIA,
-                    ReplaceMediaStepRequest.class,
-                    WorkflowUnit.class
-            );
+            SharedSellableProductStepDescriptors.REPLACE_MEDIA;
 
     public static final WorkflowStepDescriptor<ReplaceDescriptionsStepRequest, WorkflowUnit, Void> REPLACE_DESCRIPTIONS =
-            WorkflowStepDescriptor.subsumed(
-                    OP_REPLACE_DESCRIPTIONS,
-                    ReplaceDescriptionsStepRequest.class,
-                    WorkflowUnit.class
-            );
+            SharedSellableProductStepDescriptors.REPLACE_DESCRIPTIONS;
 
     public static final WorkflowStepDescriptor<CreateVariantPriceSetsStepRequest, CreateVariantPriceSetsStepResult, DeletePriceSetsUndo> CREATE_VARIANT_PRICE_SETS =
             WorkflowStepDescriptor.compensable(
@@ -61,21 +53,10 @@ public final class CreateSellableProductStepDescriptors {
             );
 
     public static final WorkflowStepDescriptor<CreateInventoryItemsStepRequest, CreateInventoryItemsStepResult, DiscontinueInventoryUndo> CREATE_INVENTORY_ITEMS =
-            WorkflowStepDescriptor.compensable(
-                    OP_CREATE_INVENTORY_ITEMS,
-                    CreateInventoryItemsStepRequest.class,
-                    CreateInventoryItemsStepResult.class,
-                    OP_DISCONTINUE_INVENTORY_ITEMS,
-                    DiscontinueInventoryUndo.class,
-                    CreateSellableProductStepDescriptors::toDiscontinueInventoryUndo
-            );
+            SharedSellableProductStepDescriptors.CREATE_INVENTORY_ITEMS;
 
     public static final WorkflowStepDescriptor<ApplyStatusStepRequest, WorkflowUnit, Void> APPLY_STATUS =
-            WorkflowStepDescriptor.subsumed(
-                    OP_APPLY_STATUS,
-                    ApplyStatusStepRequest.class,
-                    WorkflowUnit.class
-            );
+            SharedSellableProductStepDescriptors.APPLY_STATUS;
 
     private CreateSellableProductStepDescriptors() {
     }
@@ -103,16 +84,5 @@ public final class CreateSellableProductStepDescriptors {
         }
         List<String> immutableIds = List.copyOf(priceSetIds);
         return new DeletePriceSetsUndo(merchantId, immutableIds);
-    }
-
-    private static DiscontinueInventoryUndo toDiscontinueInventoryUndo(
-            CreateInventoryItemsStepRequest request,
-            CreateInventoryItemsStepResult result
-    ) {
-        String merchantId = request.merchantId();
-        String actorId = request.actorId();
-        List<String> itemIds = result.inventoryItemIds();
-        List<String> immutableIds = itemIds == null ? List.of() : List.copyOf(itemIds);
-        return new DiscontinueInventoryUndo(merchantId, actorId, immutableIds);
     }
 }

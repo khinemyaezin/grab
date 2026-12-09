@@ -25,6 +25,7 @@ import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.PublishTargetsWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductDescriptionsWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductMediaWorkflowMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsForwardWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UpdateProductWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UpdateVariantWorkflowMapper;
@@ -117,7 +118,7 @@ class MerchandisingWorkflowParticipantWiringTest {
         );
         UnpublishTargetsForwardStepHandler unpublishTargetsForward = new UnpublishTargetsForwardStepHandler(
                 commandBus,
-                mock(UnpublishTargetsWorkflowMapper.class)
+                mock(UnpublishTargetsForwardWorkflowMapper.class)
         );
         UpdateVariantStepHandler updateVariant = new UpdateVariantStepHandler(
                 commandBus,

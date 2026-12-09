@@ -3,7 +3,8 @@ package com.grab.service.contract.event.workflow.sellableproduct.update;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceDescriptionsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceMediaStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
-import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepResult;
 import io.workflow.domain.core.identity.WorkflowUnit;
 import io.workflow.domain.definition.model.WorkflowStepDescriptor;
 
@@ -39,11 +40,11 @@ public final class UpdateSellableProductStepDescriptors {
                     WorkflowUnit.class
             );
 
-    public static final WorkflowStepDescriptor<UnpublishTargetsUndo, WorkflowUnit, Void> UNPUBLISH_TARGETS_FORWARD =
+    public static final WorkflowStepDescriptor<UnpublishTargetsStepRequest, UnpublishTargetsStepResult, Void> UNPUBLISH_TARGETS_FORWARD =
             WorkflowStepDescriptor.irreversible(
                     OP_UNPUBLISH_TARGETS_FORWARD,
-                    UnpublishTargetsUndo.class,
-                    WorkflowUnit.class
+                    UnpublishTargetsStepRequest.class,
+                    UnpublishTargetsStepResult.class
             );
 
     private UpdateSellableProductStepDescriptors() {

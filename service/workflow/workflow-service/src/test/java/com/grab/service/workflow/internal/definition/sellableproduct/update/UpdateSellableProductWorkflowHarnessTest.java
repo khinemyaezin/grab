@@ -11,6 +11,7 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.ResolvedV
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SyncInventoryItemsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SyncInventoryItemsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateProductStepRequest;
@@ -38,6 +39,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UpdateSellableProductWorkflowHarnessTest {
 
@@ -149,7 +151,11 @@ class UpdateSellableProductWorkflowHarnessTest {
         assertThat(invReq.lines().get(0).variantId()).isEqualTo("var-100");
         succeed(executionId, invDispatch, new SyncInventoryItemsStepResult(List.of("inv-100")));
 
-        succeed(executionId, findByOp(wave2, UpdateSellableProductStepDescriptors.OP_UNPUBLISH_TARGETS_FORWARD), WorkflowUnit.INSTANCE);
+        succeed(
+                executionId,
+                findByOp(wave2, UpdateSellableProductStepDescriptors.OP_UNPUBLISH_TARGETS_FORWARD),
+                new UnpublishTargetsStepResult(List.of(new PublishedTarget("var-100", "sc-old")))
+        );
 
         List<WorkflowDispatch> wave3 = newDispatches(cursor);
         cursor += wave3.size();
@@ -181,6 +187,101 @@ class UpdateSellableProductWorkflowHarnessTest {
         assertThat(result.publishedTargets()).containsExactly(
                 new PublishedTarget("var-100", "sc-1")
         );
+    }
+
+    @Test
+    void validateStart_rejectsInvalidFieldsAndDuplicates() {
+        UpdateSellableProductInput.ProductInput validProduct = new UpdateSellableProductInput.ProductInput(
+                "Classic Tee",
+                "cat-1",
+                "NEW",
+                "classic-tee",
+                "ACTIVE",
+                new UpdateSellableProductInput.VariantSyncInput("LEAVE_AS_IS", List.of(), List.of())
+        );
+
+        UpdateSellableProductInput badIntent = new UpdateSellableProductInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                "prod-100",
+                new UpdateSellableProductInput.ProductInput(
+                        "Classic Tee",
+                        "cat-1",
+                        "NEW",
+                        "classic-tee",
+                        "ACTIVE",
+                        new UpdateSellableProductInput.VariantSyncInput("INVALID_INTENT", List.of(), List.of())
+                ),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                null,
+                null
+        );
+        assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, badIntent))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unsupported variantSync.intent");
+
+        UpdateSellableProductInput duplicatePub = new UpdateSellableProductInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                "prod-100",
+                validProduct,
+                List.of(),
+                List.of(),
+                List.of(
+                        new PublicationLineInput("SKU-1", "sc-1"),
+                        new PublicationLineInput("SKU-1", "sc-1")
+                ),
+                List.of(),
+                null,
+                null
+        );
+        assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, duplicatePub))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Duplicate publication line");
+
+        UpdateSellableProductInput badQuantityRange = new UpdateSellableProductInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                "prod-100",
+                validProduct,
+                List.of(new UpdateSellableProductInput.PricingLineInput(
+                        "SKU-1",
+                        null,
+                        "Base",
+                        "USD",
+                        BigDecimal.TEN,
+                        10,
+                        2,
+                        List.of()
+                )),
+                List.of(),
+                List.of(),
+                List.of(),
+                null,
+                null
+        );
+        assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, badQuantityRange))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("minQuantity must not exceed maxQuantity");
+
+        UpdateSellableProductInput blankMediaKey = new UpdateSellableProductInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                "prod-100",
+                validProduct,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(new MediaInput(null, " ", "image/jpeg", 0)),
+                null
+        );
+        assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, blankMediaKey))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("medias[].storageKey");
     }
 
     private List<WorkflowDispatch> newDispatches(int cursor) {
