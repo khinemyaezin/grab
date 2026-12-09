@@ -9,8 +9,10 @@ import com.grab.service.contract.http.merchandising.inventory.CreateInventoryIte
 import com.grab.service.contract.http.merchandising.inventory.DeallocateStockHttpRequest;
 import com.grab.service.contract.http.merchandising.inventory.FacilityBinHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.FacilityLocationHttpResponse;
+import com.grab.service.contract.http.merchandising.inventory.FacilityLocationPageHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.FacilityZoneHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.InventoryItemHttpResponse;
+import com.grab.service.contract.http.merchandising.inventory.InventoryItemPageHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.ReorderSuggestionHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.StockAllocationHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.StockMovementHttpResponse;
@@ -24,8 +26,10 @@ import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.Crea
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.DeallocateStockRecord;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.FacilityBinOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.FacilityLocationOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.FacilityLocationPageOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.FacilityZoneOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.InventoryItemOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.InventoryItemPageOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.ReorderSuggestionOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.StockMovementOutboundResult;
 import org.mapstruct.Mapper;
@@ -43,6 +47,8 @@ public abstract class InventoryHttpClientMapper {
     public abstract CreateInventoryItemHttpRequest toCreateItemRequest(CreateItemRecord record);
 
     public abstract InventoryItemOutboundResult toItemResult(InventoryItemHttpResponse response);
+
+    public abstract InventoryItemPageOutboundResult toItemPageResult(InventoryItemPageHttpResponse response);
 
     public abstract StockMovementOutboundResult toMovementResult(StockMovementHttpResponse response);
 
@@ -66,6 +72,8 @@ public abstract class InventoryHttpClientMapper {
     public abstract CreateFacilityLocationHttpRequest toCreateLocationRequest(CreateLocationRecord record);
 
     public abstract FacilityLocationOutboundResult toLocationResult(FacilityLocationHttpResponse response);
+
+    public abstract FacilityLocationPageOutboundResult toLocationPageResult(FacilityLocationPageHttpResponse response);
 
     @Mapping(target = "scopeKey", ignore = true)
     @Mapping(target = "scopeId", ignore = true)

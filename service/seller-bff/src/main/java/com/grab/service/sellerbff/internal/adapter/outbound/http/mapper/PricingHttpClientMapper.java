@@ -8,6 +8,7 @@ import com.grab.service.contract.http.merchandising.pricing.CreatePricePreferenc
 import com.grab.service.contract.http.merchandising.pricing.PriceListHttpResponse;
 import com.grab.service.contract.http.merchandising.pricing.PricePreferenceHttpResponse;
 import com.grab.service.contract.http.merchandising.pricing.PriceSetHttpResponse;
+import com.grab.service.contract.http.merchandising.pricing.VariantPriceSetLinkHttpResponse;
 import com.grab.service.sellerbff.internal.config.CentralMapperConfig;
 import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.CalculatePriceRecord;
 import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.CalculatedPriceOutboundResult;
@@ -16,6 +17,7 @@ import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.Create
 import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.PriceListOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.PricePreferenceOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.PriceSetOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.VariantPriceSetLinkOutboundResult;
 import org.mapstruct.Mapper;
 
 import java.util.List;
@@ -38,4 +40,8 @@ public abstract class PricingHttpClientMapper {
     public abstract CreatePricePreferenceHttpRequest toCreatePreferenceRequest(CreatePricePreferenceRecord record);
 
     public abstract PricePreferenceOutboundResult toPreferenceResult(PricePreferenceHttpResponse response);
+
+    public abstract List<VariantPriceSetLinkOutboundResult> toVariantPriceSetLinkList(
+            List<VariantPriceSetLinkHttpResponse> responses
+    );
 }

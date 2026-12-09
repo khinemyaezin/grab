@@ -21,7 +21,7 @@ The choice of listener annotation depends on the **event delivery mechanism and 
 ## MUST
 
 - Place cross-service / cross-module integration event contracts in the owning service group's `*-event-contract` module under `com.grab.service.contract.event.{group}.{submodule}`. These modules contain only immutable event `record`s and minimal `framework` event/security API dependencies.
-- Confine Kafka/Redpanda client dependencies and topic/serialization configuration to `redpanda-adapter`, `outbox-redpanda-adapter`, and service assembly (`*-service`). Never import Kafka types into `*-domain`, `*-application`, `*-adapter-persistence`, `outbox-infrastructure`, or `*-event-contract`.
+- Confine Kafka/Redpanda client dependencies and topic/serialization configuration to `redpanda-adapter`, `outbox-redpanda-adapter` (transitively), and service/BFF runtime assembly. Never import Kafka or `redpanda-adapter` types into `*-domain`, `*-application`, `*-adapter-persistence`, `outbox-infrastructure`, `*-event-contract`, `outbox-redpanda-adapter` production code, or BFF source code—use `com.grab.framework.messaging` ports instead.
 - Keep startup manifest emissions asynchronous and non-blocking upon `ApplicationReadyEvent`; Identity registers manifests idempotently.
 - Use `@EventListener` in event listener classes for all outbox-dispatched and broker-delivered integration events.
 - Use `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` ONLY for direct in-memory events published during an active database transaction.

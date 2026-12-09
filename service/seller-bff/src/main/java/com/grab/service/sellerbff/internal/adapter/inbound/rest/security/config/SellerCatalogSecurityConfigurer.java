@@ -30,11 +30,23 @@ final class SellerCatalogSecurityConfigurer implements SellerModuleSecurityConfi
                         "/api/v1/products/by-slug/{slug}",
                         "/api/v1/products/{productId}/variants/{variantId}")
                 .hasAuthority(CatalogAuthorityManifest.READ);
-        access.requestMatchers(POST, "/api/v1/products")
+        access.requestMatchers(POST, "/api/v1/products",
+                        "/api/v1/products/{productId}/publish",
+                        "/api/v1/products/{productId}/suspend",
+                        "/api/v1/products/{productId}/restore",
+                        "/api/v1/products/{productId}/variants/{variantId}/restore",
+                        "/api/v1/catalog/media/staged-uploads",
+                        "/api/v1/catalog/media/products/{productId}/uploads",
+                        "/api/v1/catalog/media/products/{productId}/variants/{variantId}/batch")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);
-        access.requestMatchers(PUT, "/api/v1/products/{productId}")
+        access.requestMatchers(POST, "/api/v1/catalog/variation-matrix")
+                .hasAuthority(CatalogAuthorityManifest.READ);
+        access.requestMatchers(PUT, "/api/v1/products/{productId}",
+                        "/api/v1/products/{productId}/descriptions",
+                        "/api/v1/catalog/media/products/{productId}")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);
-        access.requestMatchers(DELETE, "/api/v1/products/{productId}")
+        access.requestMatchers(DELETE, "/api/v1/products/{productId}",
+                        "/api/v1/products/{productId}/variants/{variantId}")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);
         access.requestMatchers(PATCH, "/api/v1/products/{productId}/status")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);

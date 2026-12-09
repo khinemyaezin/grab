@@ -3,6 +3,7 @@ package com.grab.service.merchandising.inventory.internal.config;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.AssertStockPathsStepHandler;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.CreateInventoryItemsStepHandler;
+import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.SyncInventoryItemsStepHandler;
 import com.grab.workflow.infrastructure.participant.WorkflowStepDispatchExecutor;
 import com.grab.workflow.infrastructure.serialization.JacksonWorkflowPayloadCodec;
 import io.workflow.domain.participant.handler.WorkflowStepHandler;
@@ -22,13 +23,18 @@ public class InventoryWorkflowParticipantConfig {
     public WorkflowStepDispatchExecutor inventoryWorkflowStepDispatchExecutor(
             CreateInventoryItemsStepHandler createItems,
             AssertStockPathsStepHandler assertStockPaths,
+            SyncInventoryItemsStepHandler syncItems,
             @Qualifier("inventoryTransactionManager") PlatformTransactionManager transactionManager,
             @Qualifier("inventoryWorkflowStepReceiptRepository") WorkflowStepReceiptRepository receiptRepository,
             @Qualifier("inventoryDomainEventProducer") DomainEventProducer domainEventProducer,
             @Qualifier("merchandisingWorkflowPayloadCodec") JacksonWorkflowPayloadCodec payloadCodec,
             @Qualifier("merchandisingWorkflowClock") Clock clock
     ) {
-        List<WorkflowStepHandler<?, ?>> handlers = List.of(createItems, assertStockPaths);
+        List<WorkflowStepHandler<?, ?>> handlers = List.of(
+                createItems,
+                assertStockPaths,
+                syncItems
+        );
         return new WorkflowStepDispatchExecutor(
                 "inventory",
                 handlers,

@@ -18,8 +18,12 @@ public abstract class UpdateProductStatusHttpMapper {
     @Mapping(target = "name", ignore = true)
     @Mapping(target = "categoryId", ignore = true)
     @Mapping(target = "categoryName", ignore = true)
+    @Mapping(target = "category", ignore = true)
     @Mapping(target = "condition", ignore = true)
     @Mapping(target = "slug", ignore = true)
+    @Mapping(target = "descriptions", expression = "java(java.util.List.of())")
+    @Mapping(target = "medias", expression = "java(java.util.List.of())")
     @Mapping(target = "variants", expression = "java(java.util.List.of())")
+    @Mapping(target = "variantTypes", expression = "java(java.util.List.of())")
     public abstract CatalogProductHttpResponse toResponse(UpdateProductStatusResult result);
 }

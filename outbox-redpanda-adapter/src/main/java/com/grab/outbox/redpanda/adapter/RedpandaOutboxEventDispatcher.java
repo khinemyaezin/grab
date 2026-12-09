@@ -2,12 +2,12 @@ package com.grab.outbox.redpanda.adapter;
 
 import com.grab.framework.domain.Event;
 import com.grab.framework.logger.slf4j.TraceContext;
+import com.grab.framework.messaging.message.BrokerOutboundMessage;
+import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
 import com.grab.framework.outbox.OutboxDeliveryContext;
 import com.grab.framework.outbox.OutboxDispatchMetadata;
 import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.outbox.OutboxEventHeaders;
-import com.grab.redpanda.adapter.message.RedpandaOutboundMessage;
-import com.grab.redpanda.adapter.publisher.RedpandaPublisher;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -16,14 +16,14 @@ import java.util.UUID;
 
 public final class RedpandaOutboxEventDispatcher implements OutboxEventDispatcher {
 
-    private final RedpandaPublisher redpandaPublisher;
+    private final MessageBrokerPublisher brokerPublisher;
     private final RedpandaEventContractRegistry contractRegistry;
 
     public RedpandaOutboxEventDispatcher(
-            RedpandaPublisher redpandaPublisher,
+            MessageBrokerPublisher brokerPublisher,
             RedpandaEventContractRegistry contractRegistry
     ) {
-        this.redpandaPublisher = Objects.requireNonNull(redpandaPublisher, "redpandaPublisher is required");
+        this.brokerPublisher = Objects.requireNonNull(brokerPublisher, "brokerPublisher is required");
         this.contractRegistry = Objects.requireNonNull(contractRegistry, "contractRegistry is required");
     }
 
@@ -39,8 +39,8 @@ public final class RedpandaOutboxEventDispatcher implements OutboxEventDispatche
 
         RedpandaEventContract<?> contract = match.get();
         OutboxDispatchMetadata metadata = resolveMetadata(contract);
-        RedpandaOutboundMessage outboundMessage = toOutboundMessage(event, contract, metadata);
-        redpandaPublisher.publish(outboundMessage);
+        BrokerOutboundMessage outboundMessage = toOutboundMessage(event, contract, metadata);
+        brokerPublisher.publish(outboundMessage);
     }
 
     private OutboxDispatchMetadata resolveMetadata(RedpandaEventContract<?> contract) {
@@ -52,7 +52,7 @@ public final class RedpandaOutboxEventDispatcher implements OutboxEventDispatche
         return currentMetadata.get();
     }
 
-    private RedpandaOutboundMessage toOutboundMessage(
+    private BrokerOutboundMessage toOutboundMessage(
             Event event,
             RedpandaEventContract<?> contract,
             OutboxDispatchMetadata metadata
@@ -65,7 +65,7 @@ public final class RedpandaOutboxEventDispatcher implements OutboxEventDispatche
         String metadataHeaders = metadata.headers();
         String traceId = resolveTraceId(metadataHeaders);
         String payload = metadata.payload();
-        return new RedpandaOutboundMessage(
+        return new BrokerOutboundMessage(
                 messageId,
                 eventType,
                 schemaVersion,

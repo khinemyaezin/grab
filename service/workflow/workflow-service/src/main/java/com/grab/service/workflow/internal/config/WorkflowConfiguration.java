@@ -1,5 +1,8 @@
 package com.grab.service.workflow.internal.config;
 
+import com.grab.service.workflow.internal.adapter.outbound.notification.NotifyingWorkflowExecutionRepository;
+import com.grab.service.workflow.internal.adapter.outbound.notification.WorkflowTerminalNotificationMapper;
+import com.grab.service.workflow.internal.config.tracing.MdcCopyingTaskDecorator;
 import io.workflow.domain.engine.api.WorkflowTransitionEngine;
 import io.workflow.domain.engine.api.WorkflowTransitionEngineFactory;
 import io.workflow.domain.runtime.registry.InMemoryWorkflowDefinitionRegistry;
@@ -17,11 +20,14 @@ import io.workflow.domain.runtime.spi.receipt.WorkflowSignalReceiptStore;
 import io.workflow.domain.runtime.spi.receipt.WorkflowStartReceiptStore;
 import io.workflow.domain.runtime.spi.timer.WorkflowTimerScheduler;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 @Configuration(proxyBeanMethods = false)
 public class WorkflowConfiguration {
@@ -43,6 +49,19 @@ public class WorkflowConfiguration {
         return Clock.systemUTC();
     }
 
+    @Bean("workflowUiEventExecutor")
+    public Executor workflowUiEventExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(256);
+        executor.setThreadNamePrefix("workflow-ui-event-");
+        MdcCopyingTaskDecorator taskDecorator = new MdcCopyingTaskDecorator();
+        executor.setTaskDecorator(taskDecorator);
+        executor.initialize();
+        return executor;
+    }
+
     @Bean
     public DefaultWorkflowRuntime workflowRuntime(
             WorkflowDefinitionCatalog definitionCatalog,
@@ -52,17 +71,25 @@ public class WorkflowConfiguration {
             WorkflowStartReceiptStore startReceiptStore,
             WorkflowSignalReceiptStore signalReceiptStore,
             WorkflowDispatchPublisher dispatchPublisher,
-            WorkflowTimerScheduler timerScheduler
+            WorkflowTimerScheduler timerScheduler,
+            ApplicationEventPublisher eventPublisher,
+            ObjectProvider<WorkflowTerminalNotificationMapper<?>> notificationMappers
     ) {
+        List<WorkflowTerminalNotificationMapper<?>> mappers = notificationMappers.orderedStream().toList();
+        WorkflowExecutionRepository notifyingRepository = new NotifyingWorkflowExecutionRepository(
+                executionRepository,
+                eventPublisher,
+                mappers
+        );
         WorkflowTransitionEngine engine = WorkflowTransitionEngineFactory.create();
         WorkflowTransitionRecorder recorder = new WorkflowTransitionRecorder(
-                executionRepository,
+                notifyingRepository,
                 dispatchPublisher,
                 timerScheduler
         );
         WorkflowExecutionLoader loader = new WorkflowExecutionLoader(
                 definitionCatalog,
-                executionRepository,
+                notifyingRepository,
                 metadataReader,
                 ExactMatchScopeAuthorizer.INSTANCE
         );
@@ -70,7 +97,7 @@ public class WorkflowConfiguration {
                 definitionCatalog,
                 startValidator,
                 engine,
-                executionRepository,
+                notifyingRepository,
                 startReceiptStore,
                 signalReceiptStore,
                 loader,

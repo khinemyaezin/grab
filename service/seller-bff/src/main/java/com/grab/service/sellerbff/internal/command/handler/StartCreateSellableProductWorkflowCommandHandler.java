@@ -3,7 +3,7 @@ package com.grab.service.sellerbff.internal.command.handler;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.grab.framework.cqrs.command.CommandHandler;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductStepDescriptors;
 import com.grab.service.sellerbff.internal.command.model.SellerWorkflowCommands.CreateSellableProductWorkflowResult;
 import com.grab.service.sellerbff.internal.command.model.SellerWorkflowCommands.StartCreateSellableProductWorkflowCommand;
 import com.grab.service.sellerbff.port.outbound.SellerWorkflowOutboundPort;
@@ -34,9 +34,9 @@ public class StartCreateSellableProductWorkflowCommandHandler
         String idempotencyKey = resolveIdempotencyKey(command.idempotencyKey());
         String inputJson = serializeInput(command.input());
         StartWorkflowOutboundRequest outboundRequest = new StartWorkflowOutboundRequest(
-                SellableProductStepDescriptors.WORKFLOW_NAME,
-                SellableProductStepDescriptors.WORKFLOW_VERSION,
-                SellableProductStepDescriptors.PAYLOAD_VERSION,
+                CreateSellableProductStepDescriptors.WORKFLOW_NAME,
+                CreateSellableProductStepDescriptors.WORKFLOW_VERSION,
+                CreateSellableProductStepDescriptors.PAYLOAD_VERSION,
                 command.merchantId(),
                 inputJson,
                 idempotencyKey

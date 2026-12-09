@@ -24,6 +24,7 @@ public class SellerApiRootController {
         model.add(SellerDiscoveryApiLinks.authRoot());
 
         model.add(SellerDiscoveryApiLinks.regionRoot());
+        model.add(SellerDiscoveryApiLinks.eventStream());
         return ResponseEntity.ok(model);
     }
 }

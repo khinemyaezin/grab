@@ -9,14 +9,14 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.grab.framework.domain.Event;
 import com.grab.framework.logger.slf4j.TraceContext;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
+import com.grab.framework.messaging.exception.InvalidBrokerMessageException;
+import com.grab.framework.messaging.exception.UnsupportedBrokerMessageException;
+import com.grab.framework.messaging.message.BrokerInboundMessage;
 import com.grab.framework.outbox.JsonOutboxEventSerializer;
 import com.grab.framework.outbox.OutboxDeliveryContext;
 import com.grab.framework.outbox.OutboxDispatchMetadata;
 import com.grab.framework.outbox.OutboxEventHeaders;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
-import com.grab.redpanda.adapter.exception.InvalidRedpandaMessageException;
-import com.grab.redpanda.adapter.exception.UnsupportedRedpandaMessageException;
-import com.grab.redpanda.adapter.message.RedpandaInboundMessage;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
@@ -24,7 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class OutboxContextRedpandaMessageHandler implements RedpandaMessageHandler {
+public final class OutboxContextRedpandaMessageHandler implements BrokerMessageHandler {
 
     private final RedpandaEventContractRegistry contractRegistry;
     private final ApplicationEventPublisher applicationEventPublisher;
@@ -51,13 +51,13 @@ public final class OutboxContextRedpandaMessageHandler implements RedpandaMessag
     }
 
     @Override
-    public void handle(RedpandaInboundMessage message) {
+    public void handle(BrokerInboundMessage message) {
         Objects.requireNonNull(message, "message is required");
         String eventType = message.eventType();
         int schemaVersion = message.schemaVersion();
         Optional<RedpandaEventContract<?>> match = contractRegistry.findByWireType(eventType, schemaVersion);
         if (match.isEmpty()) {
-            throw new UnsupportedRedpandaMessageException(
+            throw new UnsupportedBrokerMessageException(
                     "No registered Redpanda contract for eventType=" + eventType + " schemaVersion=" + schemaVersion
             );
         }
@@ -84,14 +84,14 @@ public final class OutboxContextRedpandaMessageHandler implements RedpandaMessag
         try {
             return objectMapper.readValue(payload, eventClass);
         } catch (JsonProcessingException exception) {
-            throw new InvalidRedpandaMessageException(
+            throw new InvalidBrokerMessageException(
                     "Failed to deserialize Redpanda payload for eventType=" + eventType,
                     exception
             );
         }
     }
 
-    private OutboxDispatchMetadata buildMetadata(RedpandaInboundMessage message, Class<? extends Event> eventClass) {
+    private OutboxDispatchMetadata buildMetadata(BrokerInboundMessage message, Class<? extends Event> eventClass) {
         UUID messageId = message.messageId();
         String eventClassName = eventClass.getName();
         String partitionKey = message.partitionKey();

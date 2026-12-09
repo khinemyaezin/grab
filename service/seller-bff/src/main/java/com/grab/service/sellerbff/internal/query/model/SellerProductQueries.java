@@ -1,10 +1,13 @@
 package com.grab.service.sellerbff.internal.query.model;
 
 import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductOutboundResult;
-import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductSummaryOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductSummaryPageOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.VariantOptionOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.VariantOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.VariantTypeOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.VariationMatrixOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.VariationMatrixVariantRecord;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.VariationMatrixVariantTypeRecord;
 import com.grab.framework.cqrs.query.Query;
 import com.grab.framework.id.Id;
 
@@ -32,7 +35,7 @@ public final class SellerProductQueries {
             String productStatus,
             int page,
             int size
-    ) implements Query<List<ProductSummaryOutboundResult>> {}
+    ) implements Query<ProductSummaryPageOutboundResult> {}
 
     public record GetSellerVariantQuery(
             Id merchantId,
@@ -48,5 +51,10 @@ public final class SellerProductQueries {
             String name,
             String typeId
     ) implements Query<List<VariantOptionOutboundResult>> {}
+
+    public record GenerateVariationMatrixQuery(
+            List<VariationMatrixVariantRecord> variants,
+            List<VariationMatrixVariantTypeRecord> variantTypes
+    ) implements Query<VariationMatrixOutboundResult> {}
 }
 

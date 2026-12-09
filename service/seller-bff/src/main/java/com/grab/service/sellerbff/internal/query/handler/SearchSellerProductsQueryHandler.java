@@ -1,17 +1,15 @@
 package com.grab.service.sellerbff.internal.query.handler;
 
+import com.grab.framework.cqrs.query.QueryHandler;
 import com.grab.service.sellerbff.internal.query.model.SellerProductQueries.SearchSellerProductsQuery;
 import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort;
 import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductSearchCriteriaRecord;
-import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductSummaryOutboundResult;
-import com.grab.framework.cqrs.query.QueryHandler;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductSummaryPageOutboundResult;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 @Component
 public class SearchSellerProductsQueryHandler
-        implements QueryHandler<SearchSellerProductsQuery, List<ProductSummaryOutboundResult>> {
+        implements QueryHandler<SearchSellerProductsQuery, ProductSummaryPageOutboundResult> {
 
     private final SellerProductCatalogOutboundPort outboundPort;
 
@@ -20,7 +18,7 @@ public class SearchSellerProductsQueryHandler
     }
 
     @Override
-    public List<ProductSummaryOutboundResult> handle(SearchSellerProductsQuery query) {
+    public ProductSummaryPageOutboundResult handle(SearchSellerProductsQuery query) {
         ProductSearchCriteriaRecord record = new ProductSearchCriteriaRecord(
                 query.merchantId(),
                 query.query(),
@@ -38,4 +36,3 @@ public class SearchSellerProductsQueryHandler
         return SearchSellerProductsQuery.class;
     }
 }
-

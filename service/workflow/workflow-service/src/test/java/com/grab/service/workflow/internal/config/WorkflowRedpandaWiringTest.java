@@ -8,8 +8,8 @@ import com.grab.outbox.redpanda.adapter.OutboxRedpandaAutoConfiguration;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContract;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractRegistry;
 import com.grab.outbox.redpanda.adapter.RedpandaOutboxEventDispatcher;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
 import com.grab.workflow.infrastructure.event.WorkflowTaskDispatchEvent;
 import com.grab.workflow.infrastructure.event.WorkflowTaskOutcomeEvent;
 import io.workflow.domain.core.status.WorkflowFailureClassification;
@@ -77,7 +77,7 @@ class WorkflowRedpandaWiringTest {
                     assertThat(context).hasSingleBean(RedpandaOutboxEventDispatcher.class);
                     OutboxEventDispatcher primaryDispatcher = context.getBean(OutboxEventDispatcher.class);
                     assertThat(primaryDispatcher).isInstanceOf(ContractRoutingOutboxEventDispatcher.class);
-                    RedpandaMessageHandler messageHandler = context.getBean(RedpandaMessageHandler.class);
+                    BrokerMessageHandler messageHandler = context.getBean(BrokerMessageHandler.class);
                     assertThat(messageHandler).isInstanceOf(OutboxContextRedpandaMessageHandler.class);
 
                     RedpandaEventContractRegistry registry = context.getBean(RedpandaEventContractRegistry.class);

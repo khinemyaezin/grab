@@ -17,12 +17,12 @@ import com.grab.outbox.redpanda.adapter.OutboxRedpandaAutoConfiguration;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContract;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractRegistry;
 import com.grab.outbox.redpanda.adapter.RedpandaOutboxEventDispatcher;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
+import com.grab.framework.messaging.message.BrokerHeaders;
+import com.grab.framework.messaging.message.BrokerInboundMessage;
+import com.grab.framework.messaging.message.BrokerOutboundMessage;
+import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
-import com.grab.redpanda.adapter.message.RedpandaHeaders;
-import com.grab.redpanda.adapter.message.RedpandaInboundMessage;
-import com.grab.redpanda.adapter.message.RedpandaOutboundMessage;
-import com.grab.redpanda.adapter.publisher.RedpandaPublisher;
 import com.grab.service.contract.event.account.identity.IdentitySecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.account.identity.UserRegisteredIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
@@ -87,7 +87,7 @@ class AccountRedpandaWiringTest {
                     assertThat(context).hasSingleBean(RedpandaOutboxEventDispatcher.class);
                     OutboxEventDispatcher primaryDispatcher = context.getBean(OutboxEventDispatcher.class);
                     assertThat(primaryDispatcher).isInstanceOf(ContractRoutingOutboxEventDispatcher.class);
-                    RedpandaMessageHandler messageHandler = context.getBean(RedpandaMessageHandler.class);
+                    BrokerMessageHandler messageHandler = context.getBean(BrokerMessageHandler.class);
                     assertThat(messageHandler).isInstanceOf(OutboxContextRedpandaMessageHandler.class);
 
                     RedpandaEventContractRegistry registry = context.getBean(RedpandaEventContractRegistry.class);
@@ -166,8 +166,8 @@ class AccountRedpandaWiringTest {
                 .run(context -> {
                     OutboxEventDispatcher dispatcher = context.getBean(OutboxEventDispatcher.class);
                     assertThat(dispatcher).isInstanceOf(ContractRoutingOutboxEventDispatcher.class);
-                    assertThat(context).hasSingleBean(RedpandaPublisher.class);
-                    assertThat(context).doesNotHaveBean(RedpandaMessageHandler.class);
+                    assertThat(context).hasSingleBean(MessageBrokerPublisher.class);
+                    assertThat(context).doesNotHaveBean(BrokerMessageHandler.class);
                     assertThat(context).doesNotHaveBean(ConsumerFactory.class);
                     assertThat(context).doesNotHaveBean(ConcurrentMessageListenerContainer.class);
                 });
@@ -184,21 +184,21 @@ class AccountRedpandaWiringTest {
                 .run(context -> {
                     OutboxEventDispatcher dispatcher = context.getBean(OutboxEventDispatcher.class);
                     assertThat(dispatcher).isInstanceOf(InProcessOutboxEventDispatcher.class);
-                    assertThat(context).doesNotHaveBean(RedpandaPublisher.class);
+                    assertThat(context).doesNotHaveBean(MessageBrokerPublisher.class);
                     assertThat(context).doesNotHaveBean(RedpandaOutboxEventDispatcher.class);
-                    assertThat(context).hasSingleBean(RedpandaMessageHandler.class);
+                    assertThat(context).hasSingleBean(BrokerMessageHandler.class);
                     assertThat(context).hasSingleBean(ConcurrentMessageListenerContainer.class);
                 });
     }
 
     @Test
     void routesRegisteredEventsToRedpandaWithTraceAndUnregisteredEventsInProcess() {
-        RedpandaPublisher mockPublisher = Mockito.mock(RedpandaPublisher.class);
+        MessageBrokerPublisher mockPublisher = Mockito.mock(MessageBrokerPublisher.class);
         AccountRedpandaEventObserver mockObserver = Mockito.mock(AccountRedpandaEventObserver.class);
 
         contextRunner
                 .withUserConfiguration(AccountRedpandaEventSink.class)
-                .withBean(RedpandaPublisher.class, () -> mockPublisher)
+                .withBean(MessageBrokerPublisher.class, () -> mockPublisher)
                 .withBean(AccountRedpandaEventObserver.class, () -> mockObserver)
                 .withPropertyValues(
                         "redpanda.enabled=true",
@@ -217,10 +217,10 @@ class AccountRedpandaWiringTest {
                     UUID manifestEventId = UUID.randomUUID();
                     dispatchWithOutboxContext(dispatcher, manifestEvent, manifestEventId, "trace-out-1");
 
-                    ArgumentCaptor<RedpandaOutboundMessage> outboundCaptor =
-                            ArgumentCaptor.forClass(RedpandaOutboundMessage.class);
+                    ArgumentCaptor<BrokerOutboundMessage> outboundCaptor =
+                            ArgumentCaptor.forClass(BrokerOutboundMessage.class);
                     verify(mockPublisher).publish(outboundCaptor.capture());
-                    RedpandaOutboundMessage outbound = outboundCaptor.getValue();
+                    BrokerOutboundMessage outbound = outboundCaptor.getValue();
                     String outboundEventType = outbound.eventType();
                     int outboundVersion = outbound.schemaVersion();
                     String outboundPartitionKey = outbound.partitionKey();
@@ -280,14 +280,14 @@ class AccountRedpandaWiringTest {
                     byte[] rawPayload = payload.getBytes(StandardCharsets.UTF_8);
                     UUID outboxEventId = UUID.randomUUID();
 
-                    RedpandaInboundMessage inbound = new RedpandaInboundMessage(
+                    BrokerInboundMessage inbound = new BrokerInboundMessage(
                             outboxEventId,
                             AccountRedpandaEventContractsConfig.CATALOG_SECURITY_MANIFEST_DECLARED,
                             1,
                             "catalog",
                             publishedAt,
                             "trace-cat-1",
-                            RedpandaHeaders.JSON_CONTENT_TYPE,
+                            BrokerHeaders.JSON_CONTENT_TYPE,
                             Map.of(),
                             rawPayload,
                             payload,
@@ -296,7 +296,7 @@ class AccountRedpandaWiringTest {
                             1L
                     );
 
-                    RedpandaMessageHandler handler = context.getBean(RedpandaMessageHandler.class);
+                    BrokerMessageHandler handler = context.getBean(BrokerMessageHandler.class);
                     handler.handle(inbound);
 
                     ArgumentCaptor<CatalogSecurityManifestDeclaredIntegrationEvent> eventCaptor =

@@ -34,6 +34,10 @@ public record WorkflowStepDescriptor<Q, R, C>(
         }
     }
 
+    /**
+     * Requires forward op (Q -> R), undo op (C), and a BiFunction<Q, R, C>
+     * that derives the undo payload from the original request and result.
+     */
     public static <Q, R, C> WorkflowStepDescriptor<Q, R, C> compensable(
             String operationName,
             Class<Q> requestType,
@@ -53,6 +57,10 @@ public record WorkflowStepDescriptor<Q, R, C>(
         return new WorkflowStepDescriptor<>(op, DEFAULT_TIMEOUT, RetryPolicy.DEFAULT, comp);
     }
 
+    /**
+     * Declares a mutating step whose side effect is automatically undone
+     * when a parent COMPENSATED step rolls back (wired via .undoneBy(parentRef) in WorkflowBuilder).
+     */
     public static <Q, R> WorkflowStepDescriptor<Q, R, Void> subsumed(
             String operationName,
             Class<Q> requestType,
@@ -62,7 +70,10 @@ public record WorkflowStepDescriptor<Q, R, C>(
         return new WorkflowStepDescriptor<>(op, DEFAULT_TIMEOUT, RetryPolicy.DEFAULT, new DescriptorCompensation.Subsumed<>());
     }
 
-    public static <Q, R> WorkflowStepDescriptor<Q, R, Void> irreversible(
+    /***
+     * Declares a mutating step with no automated rollback (NEEDS_ATTENTION if a later step fails).
+     */
+        public static <Q, R> WorkflowStepDescriptor<Q, R, Void> irreversible(
             String operationName,
             Class<Q> requestType,
             Class<R> resultType
@@ -71,6 +82,9 @@ public record WorkflowStepDescriptor<Q, R, C>(
         return new WorkflowStepDescriptor<>(op, DEFAULT_TIMEOUT, RetryPolicy.DEFAULT, new DescriptorCompensation.Irreversible<>());
     }
 
+    /**
+     * Declares a read-only check/query ignored during compensation.
+     */
     public static <Q, R> WorkflowStepDescriptor<Q, R, Void> assertion(
             String operationName,
             Class<Q> requestType,

@@ -9,6 +9,7 @@ Load when creating or changing BFF REST controllers or internal service HTTP ada
    - Inject `Seller*CommandService`, `Seller*QueryService`, and `*ModelAssembler` (or entity/operation assemblers).
    - Return `ResponseEntity<EntityModel<T>>` (single), `ResponseEntity<PagedModel<EntityModel<T>>>` (paginated), or `ResponseEntity<Void>` plus `Location` header.
    - Use `@Valid @RequestBody`, `@AuthenticationPrincipal SellerSecurityPrincipal` (or actor/scope principal), and `@PreAuthorize(...)` where required.
+   - **SSE Push-Edge Exception**: Dedicated authenticated Server-Sent Events stream controllers (e.g., `SellerEventStreamController` at `GET /api/v1/events/stream`) return `SseEmitter` (`text/event-stream`) and delegate directly to the BFF's local `SseHub` (never injecting `CommandBus`, `QueryBus`, or Kafka/Redpanda client types).
 2. **Internal Domain Service HTTP Adapters (`service/{group}/{group}-service/.../adapter/inbound/http/*HttpAdapter`)**:
    - Headless domain services MUST NOT expose public BFF routes (`/api/...`) or HATEOAS representations (`EntityModel`, `PagedModel`).
    - `@RestController` inside domain services is permitted **strictly** in `..internal.adapter.inbound.http..` under `@RequestMapping("/internal/v1/...")`.

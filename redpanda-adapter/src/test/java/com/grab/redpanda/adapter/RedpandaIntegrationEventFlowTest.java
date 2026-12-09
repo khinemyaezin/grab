@@ -1,15 +1,17 @@
 package com.grab.redpanda.adapter;
 
-import com.grab.redpanda.adapter.consumer.ConfiguredRedpandaMessageFilter;
+import com.grab.framework.logger.slf4j.TraceContext;
+import com.grab.framework.messaging.consumer.BrokerMessageFilter;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
+import com.grab.framework.messaging.exception.InvalidBrokerMessageException;
+import com.grab.framework.messaging.message.BrokerHeaders;
+import com.grab.framework.messaging.message.BrokerInboundMessage;
+import com.grab.framework.messaging.message.BrokerOutboundMessage;
+import com.grab.redpanda.adapter.consumer.ConfiguredBrokerMessageFilter;
 import com.grab.redpanda.adapter.consumer.InboundMessageReader;
 import com.grab.redpanda.adapter.consumer.RedpandaConsumerErrorHandlerFactory;
 import com.grab.redpanda.adapter.consumer.RedpandaConsumerListener;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageFilter;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
-import com.grab.redpanda.adapter.exception.InvalidRedpandaMessageException;
-import com.grab.redpanda.adapter.message.RedpandaHeaders;
-import com.grab.redpanda.adapter.message.RedpandaInboundMessage;
-import com.grab.redpanda.adapter.message.RedpandaOutboundMessage;
+import com.grab.redpanda.adapter.consumer.RedpandaDeadLetterHeaders;
 import com.grab.redpanda.adapter.publisher.KafkaTemplateRedpandaPublisher;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.MockConsumer;
@@ -39,6 +41,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,7 +54,7 @@ class RedpandaIntegrationEventFlowTest {
     private static final String SAMPLE_EVENT_TYPE = "merchandising.catalog.product-published-to-channel";
 
     @Test
-    void publishesOutboundMessageWithHeadersAndConsumesIntoApplicationHandler() {
+    void publishesOutboundMessageWithHeadersAndConsumesIntoApplicationHandlerWithTraceContext() {
         RecordingStringKafkaTemplate stringTemplate = new RecordingStringKafkaTemplate();
         KafkaTemplateRedpandaPublisher publisher = new KafkaTemplateRedpandaPublisher(
                 stringTemplate,
@@ -62,14 +65,14 @@ class RedpandaIntegrationEventFlowTest {
         UUID messageId = UUID.randomUUID();
         Instant occurredAt = Instant.parse("2026-12-01T12:00:00Z");
         Map<String, String> customHeaders = Map.of("x-producer", "merchandising");
-        RedpandaOutboundMessage outboundMessage = new RedpandaOutboundMessage(
+        BrokerOutboundMessage outboundMessage = new BrokerOutboundMessage(
                 messageId,
                 SAMPLE_EVENT_TYPE,
                 1,
                 "variant-1",
                 occurredAt,
                 "trace-123",
-                RedpandaHeaders.JSON_CONTENT_TYPE,
+                BrokerHeaders.JSON_CONTENT_TYPE,
                 customHeaders,
                 "{\"variantId\":\"variant-1\"}"
         );
@@ -81,19 +84,26 @@ class RedpandaIntegrationEventFlowTest {
         ProducerRecord<String, String> produced = sentRecords.get(0);
         assertThat(produced.topic()).isEqualTo(SHARED_TOPIC);
         assertThat(produced.key()).isEqualTo("variant-1");
-        assertThat(headerValue(produced.headers(), RedpandaHeaders.EVENT_ID)).isEqualTo(messageId.toString());
-        assertThat(headerValue(produced.headers(), RedpandaHeaders.EVENT_TYPE)).isEqualTo(SAMPLE_EVENT_TYPE);
-        assertThat(headerValue(produced.headers(), RedpandaHeaders.SCHEMA_VERSION)).isEqualTo("1");
-        assertThat(headerValue(produced.headers(), RedpandaHeaders.TRACE_ID)).isEqualTo("trace-123");
+        assertThat(headerValue(produced.headers(), BrokerHeaders.EVENT_ID)).isEqualTo(messageId.toString());
+        assertThat(headerValue(produced.headers(), BrokerHeaders.EVENT_TYPE)).isEqualTo(SAMPLE_EVENT_TYPE);
+        assertThat(headerValue(produced.headers(), BrokerHeaders.SCHEMA_VERSION)).isEqualTo("1");
+        assertThat(headerValue(produced.headers(), BrokerHeaders.TRACE_ID)).isEqualTo("trace-123");
         assertThat(headerValue(produced.headers(), "x-producer")).isEqualTo("merchandising");
 
-        InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), Clock.systemUTC());
-        RedpandaMessageFilter filter = new ConfiguredRedpandaMessageFilter(
+        Instant fixedNow = occurredAt.plusSeconds(30);
+        Clock fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC);
+        Duration replayWindow = Duration.ofDays(7);
+        InboundMessageReader reader = new InboundMessageReader(replayWindow, fixedClock);
+        BrokerMessageFilter filter = new ConfiguredBrokerMessageFilter(
                 List.of(SAMPLE_EVENT_TYPE),
                 List.of()
         );
-        List<RedpandaInboundMessage> handledMessages = new ArrayList<>();
-        RedpandaMessageHandler handler = handledMessages::add;
+        List<BrokerInboundMessage> handledMessages = new ArrayList<>();
+        AtomicReference<String> observedTraceId = new AtomicReference<>();
+        BrokerMessageHandler handler = message -> {
+            observedTraceId.set(TraceContext.current());
+            handledMessages.add(message);
+        };
         RedpandaConsumerListener listener = new RedpandaConsumerListener(reader, filter, handler);
 
         ConsumerRecord<String, byte[]> consumed = toConsumerRecord(produced, 0L);
@@ -101,8 +111,10 @@ class RedpandaIntegrationEventFlowTest {
         listener.onMessage(consumed, () -> acknowledged.set(true));
 
         assertThat(acknowledged).isTrue();
+        assertThat(observedTraceId.get()).isEqualTo("trace-123");
+        assertThat(TraceContext.current()).isNull();
         assertThat(handledMessages).hasSize(1);
-        RedpandaInboundMessage inbound = handledMessages.get(0);
+        BrokerInboundMessage inbound = handledMessages.get(0);
         assertThat(inbound.messageId()).isEqualTo(messageId);
         assertThat(inbound.eventType()).isEqualTo(SAMPLE_EVENT_TYPE);
         assertThat(inbound.schemaVersion()).isEqualTo(1);
@@ -114,14 +126,47 @@ class RedpandaIntegrationEventFlowTest {
     }
 
     @Test
-    void publishesNotificationDirectlyToExplicitTopic() {
+    void stripsSpoofedReservedHeadersIncludingTraceIdWhenCanonicalTraceIdIsNull() {
         RecordingStringKafkaTemplate stringTemplate = new RecordingStringKafkaTemplate();
         KafkaTemplateRedpandaPublisher publisher = new KafkaTemplateRedpandaPublisher(
                 stringTemplate,
                 SHARED_TOPIC,
                 Duration.ofSeconds(5)
         );
-        RedpandaOutboundMessage notification = new RedpandaOutboundMessage(
+        Map<String, String> customHeaders = Map.of(
+                BrokerHeaders.TRACE_ID, "spoofed-trace",
+                BrokerHeaders.EVENT_TYPE, "spoofed.type",
+                "x-custom", "allowed"
+        );
+        BrokerOutboundMessage message = new BrokerOutboundMessage(
+                UUID.randomUUID(),
+                SAMPLE_EVENT_TYPE,
+                1,
+                "key-1",
+                Instant.now(),
+                null,
+                BrokerHeaders.JSON_CONTENT_TYPE,
+                customHeaders,
+                "{\"ok\":true}"
+        );
+
+        publisher.publish(message);
+
+        ProducerRecord<String, String> produced = stringTemplate.sentRecords().get(0);
+        assertThat(headerValue(produced.headers(), BrokerHeaders.TRACE_ID)).isNull();
+        assertThat(headerValue(produced.headers(), BrokerHeaders.EVENT_TYPE)).isEqualTo(SAMPLE_EVENT_TYPE);
+        assertThat(headerValue(produced.headers(), "x-custom")).isEqualTo("allowed");
+    }
+
+    @Test
+    void publishesNotificationDirectlyToExplicitTopic() {
+        RecordingStringKafkaTemplate stringTemplate = new RecordingStringKafkaTemplate();
+        KafkaTemplateRedpandaPublisher publisher = new KafkaTemplateRedpandaPublisher(
+                stringTemplate,
+                null,
+                Duration.ofSeconds(5)
+        );
+        BrokerOutboundMessage notification = new BrokerOutboundMessage(
                 UUID.randomUUID(),
                 "notification.email.order-confirmed",
                 1,
@@ -138,23 +183,8 @@ class RedpandaIntegrationEventFlowTest {
         ProducerRecord<String, String> produced = sentRecords.get(0);
         assertThat(produced.topic()).isEqualTo("grab.notifications.v1");
         assertThat(produced.key()).isEqualTo("user-42");
-        assertThat(headerValue(produced.headers(), RedpandaHeaders.EVENT_TYPE))
+        assertThat(headerValue(produced.headers(), BrokerHeaders.EVENT_TYPE))
                 .isEqualTo("notification.email.order-confirmed");
-    }
-
-    @Test
-    void normalizesBlankPartitionKeyToNull() {
-        RedpandaOutboundMessage outboundMessage = new RedpandaOutboundMessage(
-                UUID.randomUUID(),
-                SAMPLE_EVENT_TYPE,
-                1,
-                "   ",
-                Instant.now(),
-                null,
-                "{\"ok\":true}"
-        );
-
-        assertThat(outboundMessage.partitionKey()).isNull();
     }
 
     @Test
@@ -172,7 +202,7 @@ class RedpandaIntegrationEventFlowTest {
                 Duration.ofSeconds(1)
         );
 
-        RedpandaOutboundMessage message = new RedpandaOutboundMessage(
+        BrokerOutboundMessage message = new BrokerOutboundMessage(
                 UUID.randomUUID(),
                 SAMPLE_EVENT_TYPE,
                 1,
@@ -192,22 +222,46 @@ class RedpandaIntegrationEventFlowTest {
 
     @Test
     void wildcardSubscriptionRespectsIgnoredEventsAndRejectsInvalidRuleSyntax() {
-        RedpandaMessageFilter filter = new ConfiguredRedpandaMessageFilter(
+        BrokerMessageFilter filter = new ConfiguredBrokerMessageFilter(
                 List.of("*"),
                 List.of("account.customer.registered", SAMPLE_EVENT_TYPE + ":2")
         );
 
-        assertThat(filter.evaluate(SAMPLE_EVENT_TYPE, 1)).isEqualTo(RedpandaMessageFilter.FilterDecision.ACCEPT);
-        assertThat(filter.evaluate(SAMPLE_EVENT_TYPE, 2)).isEqualTo(RedpandaMessageFilter.FilterDecision.SKIP);
+        assertThat(filter.evaluate(SAMPLE_EVENT_TYPE, 1)).isEqualTo(BrokerMessageFilter.FilterDecision.ACCEPT);
+        assertThat(filter.evaluate(SAMPLE_EVENT_TYPE, 2)).isEqualTo(BrokerMessageFilter.FilterDecision.SKIP);
         assertThat(filter.evaluate("account.customer.registered", 1))
-                .isEqualTo(RedpandaMessageFilter.FilterDecision.SKIP);
+                .isEqualTo(BrokerMessageFilter.FilterDecision.SKIP);
 
-        assertThatThrownBy(() -> new ConfiguredRedpandaMessageFilter(List.of("foo:v1"), List.of()))
+        assertThatThrownBy(() -> new ConfiguredBrokerMessageFilter(List.of("foo:v1"), List.of()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid event rule");
-        assertThatThrownBy(() -> new ConfiguredRedpandaMessageFilter(List.of("foo:0"), List.of()))
+        assertThatThrownBy(() -> new ConfiguredBrokerMessageFilter(List.of("foo:0"), List.of()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("positive");
+    }
+
+    @Test
+    void rejectsNullFilterDecisionInsteadOfAccepting() {
+        InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), Clock.systemUTC());
+        BrokerMessageFilter nullFilter = (eventType, schemaVersion) -> null;
+        AtomicBoolean invoked = new AtomicBoolean(false);
+        RedpandaConsumerListener listener = new RedpandaConsumerListener(
+                reader,
+                nullFilter,
+                message -> invoked.set(true)
+        );
+        ConsumerRecord<String, byte[]> record = buildRawRecord(
+                SAMPLE_EVENT_TYPE,
+                1,
+                Instant.now(),
+                "{}".getBytes(StandardCharsets.UTF_8),
+                0L
+        );
+
+        assertThatThrownBy(() -> listener.onMessage(record, () -> {}))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("filter decision");
+        assertThat(invoked).isFalse();
     }
 
     @Test
@@ -215,12 +269,12 @@ class RedpandaIntegrationEventFlowTest {
         Instant fixedNow = Instant.parse("2026-12-20T00:00:00Z");
         Clock fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC);
         InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), fixedClock);
-        RedpandaMessageFilter filter = new ConfiguredRedpandaMessageFilter(
+        BrokerMessageFilter filter = new ConfiguredBrokerMessageFilter(
                 List.of(SAMPLE_EVENT_TYPE),
                 List.of("account.customer.registered")
         );
         AtomicInteger handledCount = new AtomicInteger(0);
-        RedpandaMessageHandler handler = message -> handledCount.incrementAndGet();
+        BrokerMessageHandler handler = message -> handledCount.incrementAndGet();
         RedpandaConsumerListener listener = new RedpandaConsumerListener(reader, filter, handler);
 
         Instant oldOccurredAt = Instant.parse("2026-12-01T00:00:00Z");
@@ -239,16 +293,19 @@ class RedpandaIntegrationEventFlowTest {
     }
 
     @Test
-    void skipsIgnoredMessagesAndRoutesRejectedOrExhaustedToDeadLetterTopic() {
+    void skipsIgnoredMessagesAndRoutesRejectedOrExhaustedOrFatalToDeadLetterTopic() {
         InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), Clock.systemUTC());
-        RedpandaMessageFilter filter = new ConfiguredRedpandaMessageFilter(
-                List.of(SAMPLE_EVENT_TYPE + ":1"),
+        BrokerMessageFilter filter = new ConfiguredBrokerMessageFilter(
+                List.of(SAMPLE_EVENT_TYPE + ":1", "fatal.event:1"),
                 List.of("account.customer.registered")
         );
 
         AtomicInteger handlerAttempts = new AtomicInteger(0);
-        RedpandaMessageHandler failingHandler = message -> {
+        BrokerMessageHandler failingHandler = message -> {
             handlerAttempts.incrementAndGet();
+            if ("fatal.event".equals(message.eventType())) {
+                throw new ClassCastException("Unexpected type");
+            }
             throw new IllegalStateException("Downstream failure");
         };
         RedpandaConsumerListener listener = new RedpandaConsumerListener(reader, filter, failingHandler);
@@ -311,27 +368,71 @@ class RedpandaIntegrationEventFlowTest {
         assertThat(transientHandled).isTrue();
         assertThat(handlerAttempts.get()).isEqualTo(3);
 
+        ConsumerRecord<String, byte[]> fatalRecord = buildRawRecord(
+                "fatal.event",
+                1,
+                Instant.now(),
+                validPayload,
+                4L
+        );
+        boolean fatalHandled = invokeWithErrorHandler(listener, errorHandler, kafkaConsumer, fatalRecord, 1);
+        assertThat(fatalHandled).isTrue();
+
         List<ProducerRecord<String, byte[]>> sentToDlt = dltTemplate.sentRecords();
-        assertThat(sentToDlt).hasSize(3);
+        assertThat(sentToDlt).hasSize(4);
         for (ProducerRecord<String, byte[]> dltRecord : sentToDlt) {
             assertThat(dltRecord.topic()).isEqualTo(DLT_TOPIC);
-            assertThat(headerValue(dltRecord.headers(), RedpandaHeaders.FAILED_CONSUMER_GROUP)).isEqualTo(GROUP_ID);
+            assertThat(headerValue(dltRecord.headers(), RedpandaDeadLetterHeaders.FAILED_CONSUMER_GROUP))
+                    .isEqualTo(GROUP_ID);
         }
-        assertThat(headerValue(sentToDlt.get(0).headers(), RedpandaHeaders.FAILURE_CLASSIFICATION))
+        assertThat(headerValue(sentToDlt.get(0).headers(), RedpandaDeadLetterHeaders.FAILURE_CLASSIFICATION))
                 .isEqualTo("NON_RETRYABLE");
-        assertThat(headerValue(sentToDlt.get(1).headers(), RedpandaHeaders.FAILURE_CLASSIFICATION))
+        assertThat(headerValue(sentToDlt.get(1).headers(), RedpandaDeadLetterHeaders.FAILURE_CLASSIFICATION))
                 .isEqualTo("NON_RETRYABLE");
-        assertThat(headerValue(sentToDlt.get(2).headers(), RedpandaHeaders.FAILURE_CLASSIFICATION))
+        assertThat(headerValue(sentToDlt.get(2).headers(), RedpandaDeadLetterHeaders.FAILURE_CLASSIFICATION))
                 .isEqualTo("RETRY_EXHAUSTED");
+        assertThat(headerValue(sentToDlt.get(3).headers(), RedpandaDeadLetterHeaders.FAILURE_CLASSIFICATION))
+                .isEqualTo("NON_RETRYABLE");
 
         kafkaConsumer.close();
     }
 
     @Test
-    void rejectsExpiredMalformedOrInvalidUtf8InboundMessages() {
+    void acceptsParameterizedJsonContentTypeAndRejectsExpiredMalformedOrInvalidUtf8Messages() {
         Instant fixedNow = Instant.parse("2026-12-10T00:00:00Z");
         Clock fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC);
+
+        assertThatThrownBy(() -> new InboundMessageReader(Duration.ofSeconds(-1), fixedClock))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("replayWindow");
+
         InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), fixedClock);
+
+        Headers utf8JsonHeaders = new RecordHeaders();
+        utf8JsonHeaders.add(BrokerHeaders.EVENT_ID, UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8));
+        utf8JsonHeaders.add(BrokerHeaders.EVENT_TYPE, SAMPLE_EVENT_TYPE.getBytes(StandardCharsets.UTF_8));
+        utf8JsonHeaders.add(BrokerHeaders.SCHEMA_VERSION, "1".getBytes(StandardCharsets.UTF_8));
+        utf8JsonHeaders.add(BrokerHeaders.OCCURRED_AT, fixedNow.toString().getBytes(StandardCharsets.UTF_8));
+        utf8JsonHeaders.add(BrokerHeaders.CONTENT_TYPE, "application/json; charset=UTF-8".getBytes(StandardCharsets.UTF_8));
+        utf8JsonHeaders.add("x-override", "first".getBytes(StandardCharsets.UTF_8));
+        utf8JsonHeaders.add("x-override", null);
+        byte[] okPayload = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+        ConsumerRecord<String, byte[]> parameterizedJsonRecord = new ConsumerRecord<>(
+                SHARED_TOPIC,
+                0,
+                0L,
+                fixedNow.toEpochMilli(),
+                TimestampType.CREATE_TIME,
+                0,
+                okPayload.length,
+                "key-1",
+                okPayload,
+                utf8JsonHeaders,
+                Optional.empty()
+        );
+        BrokerInboundMessage parsed = reader.read(parameterizedJsonRecord);
+        assertThat(parsed.contentType()).isEqualTo("application/json; charset=UTF-8");
+        assertThat(parsed.headers()).doesNotContainKey("x-override");
 
         Instant oldTimestamp = Instant.parse("2026-12-01T00:00:00Z");
         ConsumerRecord<String, byte[]> expiredRecord = buildRawRecord(
@@ -343,7 +444,7 @@ class RedpandaIntegrationEventFlowTest {
         );
 
         assertThatThrownBy(() -> reader.read(expiredRecord))
-                .isInstanceOf(InvalidRedpandaMessageException.class)
+                .isInstanceOf(InvalidBrokerMessageException.class)
                 .hasMessageContaining("replay window");
 
         byte[] payload = "{}".getBytes(StandardCharsets.UTF_8);
@@ -362,7 +463,7 @@ class RedpandaIntegrationEventFlowTest {
         );
 
         assertThatThrownBy(() -> reader.read(missingHeaderRecord))
-                .isInstanceOf(InvalidRedpandaMessageException.class)
+                .isInstanceOf(InvalidBrokerMessageException.class)
                 .hasMessageContaining("Missing required header");
 
         byte[] invalidUtf8 = new byte[]{(byte) 0xFF, (byte) 0xFE};
@@ -375,7 +476,7 @@ class RedpandaIntegrationEventFlowTest {
         );
 
         assertThatThrownBy(() -> reader.read(invalidUtf8Record))
-                .isInstanceOf(InvalidRedpandaMessageException.class)
+                .isInstanceOf(InvalidBrokerMessageException.class)
                 .hasMessageContaining("UTF-8");
     }
 
@@ -428,11 +529,11 @@ class RedpandaIntegrationEventFlowTest {
         Headers headers = new RecordHeaders();
         String eventId = UUID.randomUUID().toString();
         String occurredAtText = occurredAt.toString();
-        headers.add(RedpandaHeaders.EVENT_ID, eventId.getBytes(StandardCharsets.UTF_8));
-        headers.add(RedpandaHeaders.EVENT_TYPE, eventType.getBytes(StandardCharsets.UTF_8));
-        headers.add(RedpandaHeaders.SCHEMA_VERSION, Integer.toString(schemaVersion).getBytes(StandardCharsets.UTF_8));
-        headers.add(RedpandaHeaders.OCCURRED_AT, occurredAtText.getBytes(StandardCharsets.UTF_8));
-        headers.add(RedpandaHeaders.CONTENT_TYPE, RedpandaHeaders.JSON_CONTENT_TYPE.getBytes(StandardCharsets.UTF_8));
+        headers.add(BrokerHeaders.EVENT_ID, eventId.getBytes(StandardCharsets.UTF_8));
+        headers.add(BrokerHeaders.EVENT_TYPE, eventType.getBytes(StandardCharsets.UTF_8));
+        headers.add(BrokerHeaders.SCHEMA_VERSION, Integer.toString(schemaVersion).getBytes(StandardCharsets.UTF_8));
+        headers.add(BrokerHeaders.OCCURRED_AT, occurredAtText.getBytes(StandardCharsets.UTF_8));
+        headers.add(BrokerHeaders.CONTENT_TYPE, BrokerHeaders.JSON_CONTENT_TYPE.getBytes(StandardCharsets.UTF_8));
         return new ConsumerRecord<>(
                 SHARED_TOPIC,
                 0,

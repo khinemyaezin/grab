@@ -6,10 +6,10 @@ import com.grab.outbox.redpanda.adapter.ContractRoutingOutboxEventDispatcher;
 import com.grab.outbox.redpanda.adapter.OutboxRedpandaAutoConfiguration;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContract;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractRegistry;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
+import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
 import com.grab.redpanda.adapter.config.RedpandaProperties;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
-import com.grab.redpanda.adapter.publisher.RedpandaPublisher;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -40,7 +40,7 @@ class AccountRedpandaPropertiesTest {
             boolean hasProperties = context.containsBean("redpanda-com.grab.redpanda.adapter.config.RedpandaProperties");
             assertThat(hasProperties).isFalse();
             assertThat(context).doesNotHaveBean(RedpandaProperties.class);
-            assertThat(context).doesNotHaveBean(RedpandaPublisher.class);
+            assertThat(context).doesNotHaveBean(MessageBrokerPublisher.class);
             assertThat(context).doesNotHaveBean(ConcurrentMessageListenerContainer.class);
         });
     }
@@ -150,10 +150,10 @@ class AccountRedpandaPropertiesTest {
 
     @Test
     void fallsBackToSpringKafkaGroupIdAndRejectsMissingGroupId() {
-        RedpandaMessageHandler mockHandler = Mockito.mock(RedpandaMessageHandler.class);
+        BrokerMessageHandler mockHandler = Mockito.mock(BrokerMessageHandler.class);
 
         contextRunner
-                .withBean(RedpandaMessageHandler.class, () -> mockHandler)
+                .withBean(BrokerMessageHandler.class, () -> mockHandler)
                 .withPropertyValues(
                         "redpanda.enabled=true",
                         "redpanda.topic=grab.events.v1",
@@ -171,7 +171,7 @@ class AccountRedpandaPropertiesTest {
                 });
 
         contextRunner
-                .withBean(RedpandaMessageHandler.class, () -> mockHandler)
+                .withBean(BrokerMessageHandler.class, () -> mockHandler)
                 .withPropertyValues(
                         "redpanda.enabled=true",
                         "redpanda.topic=grab.events.v1",

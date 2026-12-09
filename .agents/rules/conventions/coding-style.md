@@ -17,3 +17,4 @@ Load when writing or refactoring Java in this repo.
 - Do not add comments.
 - Do not use inline package name, instead use import, for example `com.example.Child`
 - Adhere to strict explicit typing. Do not use var anywhere in the Java code.
+- Do not add comments anywhere in codebase.

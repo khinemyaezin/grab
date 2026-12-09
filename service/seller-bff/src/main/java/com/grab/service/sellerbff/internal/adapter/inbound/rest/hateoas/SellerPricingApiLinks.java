@@ -28,6 +28,11 @@ public final class SellerPricingApiLinks {
                 .withRel("calculate-prices");
     }
 
+    public static Link listVariantPriceLinks() {
+        return linkTo(methodOn(SellerPriceSetController.class).listVariantPriceLinks(null))
+                .withRel("list-variant-price-links");
+    }
+
     public static Link getPriceList(String priceListId) {
         return linkTo(methodOn(SellerPriceListController.class).getPriceList(priceListId))
                 .withRel("get-price-list");

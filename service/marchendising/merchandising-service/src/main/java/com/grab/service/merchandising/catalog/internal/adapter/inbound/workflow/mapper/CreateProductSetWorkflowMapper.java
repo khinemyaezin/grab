@@ -3,9 +3,9 @@ package com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow
 import com.catalog.application.model.write.CreateProductSetCommand;
 import com.catalog.application.model.write.CreateProductSetResult;
 import com.grab.framework.mapper.IdMapper;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateProductSetStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateProductSetStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateSellableProductResult;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateProductSetStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateProductSetStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.ResolvedVariant;
 import com.grab.service.merchandising.internal.config.CentralMapperConfig;
 import org.mapstruct.Mapper;
 
@@ -16,7 +16,7 @@ public abstract class CreateProductSetWorkflowMapper {
 
     public abstract CreateProductSetStepResult toResponse(CreateProductSetResult result);
 
-    protected abstract CreateSellableProductResult.ResolvedVariant toResolvedVariant(
+    protected abstract ResolvedVariant toResolvedVariant(
             CreateProductSetResult.VariantRef variantRef
     );
 }

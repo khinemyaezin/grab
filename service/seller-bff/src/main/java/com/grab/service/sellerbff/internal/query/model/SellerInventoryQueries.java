@@ -2,8 +2,10 @@ package com.grab.service.sellerbff.internal.query.model;
 
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.FacilityBinOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.FacilityLocationOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.FacilityLocationPageOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.FacilityZoneOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.InventoryItemOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.InventoryItemPageOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.ReorderSuggestionOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerInventoryOutboundPort.StockMovementOutboundResult;
 import com.grab.framework.cqrs.query.Query;
@@ -40,5 +42,24 @@ public final class SellerInventoryQueries {
             String locationId,
             String sku
     ) implements Query<List<ReorderSuggestionOutboundResult>> {}
+
+    public record SearchSellerLocationsQuery(
+            String merchantId,
+            String query,
+            String type,
+            Boolean active,
+            int page,
+            int size
+    ) implements Query<FacilityLocationPageOutboundResult> {}
+
+    public record SearchSellerInventoryItemsQuery(
+            String merchantId,
+            String sku,
+            String locationId,
+            String status,
+            String variantId,
+            int page,
+            int size
+    ) implements Query<InventoryItemPageOutboundResult> {}
 }
 

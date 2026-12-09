@@ -19,5 +19,9 @@ public abstract class GetVariantHttpMapper {
     }
 
     @Mapping(target = "id", source = "variantId")
+    @Mapping(target = "variantId", source = "variantId")
+    @Mapping(target = "productId", source = "productId")
+    @Mapping(target = "productName", source = "productName")
+    @Mapping(target = "publications", expression = "java(java.util.List.of())")
     public abstract CatalogVariantHttpResponse toResponse(GetVariantResult result);
 }

@@ -4,8 +4,8 @@ import com.catalog.application.model.write.ReplaceProductMediaCommand;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.ReplaceMediaStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceMediaStepRequest;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductMediaWorkflowMapper;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
 import io.workflow.domain.core.identity.WorkflowUnit;
@@ -36,7 +36,7 @@ public final class ReplaceProductMediaStepHandler implements WorkflowStepHandler
 
     @Override
     public WorkflowStepDescriptor<ReplaceMediaStepRequest, WorkflowUnit, ?> descriptor() {
-        return SellableProductStepDescriptors.REPLACE_MEDIA;
+        return CreateSellableProductStepDescriptors.REPLACE_MEDIA;
     }
 
     @Override

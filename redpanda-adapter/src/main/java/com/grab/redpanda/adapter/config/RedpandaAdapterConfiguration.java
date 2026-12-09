@@ -1,13 +1,15 @@
 package com.grab.redpanda.adapter.config;
 
-import com.grab.redpanda.adapter.consumer.ConfiguredRedpandaMessageFilter;
+import com.grab.framework.messaging.consumer.BrokerMessageFilter;
+import com.grab.framework.messaging.consumer.BrokerMessageHandler;
+import com.grab.framework.messaging.consumer.MessageBrokerSubscriber;
+import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
+import com.grab.redpanda.adapter.consumer.ConfiguredBrokerMessageFilter;
 import com.grab.redpanda.adapter.consumer.InboundMessageReader;
 import com.grab.redpanda.adapter.consumer.RedpandaConsumerErrorHandlerFactory;
 import com.grab.redpanda.adapter.consumer.RedpandaConsumerListener;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageFilter;
-import com.grab.redpanda.adapter.consumer.RedpandaMessageHandler;
+import com.grab.redpanda.adapter.consumer.RedpandaMessageBrokerSubscriber;
 import com.grab.redpanda.adapter.publisher.KafkaTemplateRedpandaPublisher;
-import com.grab.redpanda.adapter.publisher.RedpandaPublisher;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
@@ -45,6 +47,48 @@ import java.util.Map;
 @ConditionalOnProperty(prefix = "redpanda", name = "enabled", havingValue = "true")
 public class RedpandaAdapterConfiguration {
 
+    @Bean("redpandaDeadLetterProducerFactory")
+    @ConditionalOnMissingBean(name = "redpandaDeadLetterProducerFactory")
+    ProducerFactory<String, byte[]> redpandaDeadLetterProducerFactory(
+            KafkaProperties kafkaProperties,
+            ObjectProvider<SslBundles> sslBundlesProvider
+    ) {
+        SslBundles sslBundles = sslBundlesProvider.getIfAvailable();
+        Map<String, Object> configs = kafkaProperties.buildProducerProperties(sslBundles);
+        configs.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        configs.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class);
+        configs.putIfAbsent(ProducerConfig.ACKS_CONFIG, "all");
+        configs.putIfAbsent(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+        return new DefaultKafkaProducerFactory<>(configs);
+    }
+
+    @Bean("redpandaDeadLetterKafkaTemplate")
+    @ConditionalOnMissingBean(name = "redpandaDeadLetterKafkaTemplate")
+    KafkaTemplate<String, byte[]> redpandaDeadLetterKafkaTemplate(
+            @Qualifier("redpandaDeadLetterProducerFactory") ProducerFactory<String, byte[]> producerFactory
+    ) {
+        return new KafkaTemplate<>(producerFactory);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(MessageBrokerSubscriber.class)
+    MessageBrokerSubscriber redpandaMessageBrokerSubscriber(
+            KafkaProperties kafkaProperties,
+            ObjectProvider<SslBundles> sslBundlesProvider,
+            @Qualifier("redpandaDeadLetterKafkaTemplate") KafkaTemplate<String, byte[]> deadLetterTemplate,
+            RedpandaProperties properties
+    ) {
+        SslBundles sslBundles = sslBundlesProvider.getIfAvailable();
+        Clock clock = Clock.systemUTC();
+        return new RedpandaMessageBrokerSubscriber(
+                kafkaProperties,
+                sslBundles,
+                deadLetterTemplate,
+                properties,
+                clock
+        );
+    }
+
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnProperty(prefix = "redpanda.producer", name = "enabled", havingValue = "true", matchIfMissing = true)
     static class ProducerConfiguration {
@@ -73,12 +117,12 @@ public class RedpandaAdapterConfiguration {
         }
 
         @Bean
-        @ConditionalOnMissingBean(RedpandaPublisher.class)
-        RedpandaPublisher redpandaPublisher(
+        @ConditionalOnMissingBean(MessageBrokerPublisher.class)
+        MessageBrokerPublisher redpandaPublisher(
                 @Qualifier("redpandaKafkaTemplate") KafkaTemplate<String, String> kafkaTemplate,
                 RedpandaProperties properties
         ) {
-            String topic = resolveTopic(properties);
+            String topic = properties.getTopic();
             RedpandaProperties.ProducerProperties producer = properties.getProducer();
             Duration sendTimeout = producer.getSendTimeout();
             return new KafkaTemplateRedpandaPublisher(kafkaTemplate, topic, sendTimeout);
@@ -87,7 +131,7 @@ public class RedpandaAdapterConfiguration {
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnProperty(prefix = "redpanda.consumer", name = "enabled", havingValue = "true", matchIfMissing = true)
-    @ConditionalOnBean(RedpandaMessageHandler.class)
+    @ConditionalOnBean(BrokerMessageHandler.class)
     static class ConsumerConfiguration {
 
         @Bean("redpandaConsumerFactory")
@@ -108,36 +152,13 @@ public class RedpandaAdapterConfiguration {
             return new DefaultKafkaConsumerFactory<>(configs);
         }
 
-        @Bean("redpandaDeadLetterProducerFactory")
-        @ConditionalOnMissingBean(name = "redpandaDeadLetterProducerFactory")
-        ProducerFactory<String, byte[]> redpandaDeadLetterProducerFactory(
-                KafkaProperties kafkaProperties,
-                ObjectProvider<SslBundles> sslBundlesProvider
-        ) {
-            SslBundles sslBundles = sslBundlesProvider.getIfAvailable();
-            Map<String, Object> configs = kafkaProperties.buildProducerProperties(sslBundles);
-            configs.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-            configs.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class);
-            configs.putIfAbsent(ProducerConfig.ACKS_CONFIG, "all");
-            configs.putIfAbsent(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
-            return new DefaultKafkaProducerFactory<>(configs);
-        }
-
-        @Bean("redpandaDeadLetterKafkaTemplate")
-        @ConditionalOnMissingBean(name = "redpandaDeadLetterKafkaTemplate")
-        KafkaTemplate<String, byte[]> redpandaDeadLetterKafkaTemplate(
-                @Qualifier("redpandaDeadLetterProducerFactory") ProducerFactory<String, byte[]> producerFactory
-        ) {
-            return new KafkaTemplate<>(producerFactory);
-        }
-
         @Bean
-        @ConditionalOnMissingBean(RedpandaMessageFilter.class)
-        RedpandaMessageFilter redpandaMessageFilter(RedpandaProperties properties) {
+        @ConditionalOnMissingBean(BrokerMessageFilter.class)
+        BrokerMessageFilter redpandaMessageFilter(RedpandaProperties properties) {
             RedpandaProperties.ConsumerProperties consumer = properties.getConsumer();
             List<String> subscribedEvents = consumer.getSubscribedEvents();
             List<String> ignoredEvents = consumer.getIgnoredEvents();
-            return new ConfiguredRedpandaMessageFilter(subscribedEvents, ignoredEvents);
+            return new ConfiguredBrokerMessageFilter(subscribedEvents, ignoredEvents);
         }
 
         @Bean
@@ -156,6 +177,7 @@ public class RedpandaAdapterConfiguration {
                 RedpandaProperties properties,
                 KafkaProperties kafkaProperties
         ) {
+            resolveTopic(properties);
             String groupId = resolveGroupId(properties, kafkaProperties);
             String deadLetterTopic = properties.resolvedDeadLetterTopic(groupId);
             RedpandaProperties.ConsumerProperties consumer = properties.getConsumer();
@@ -177,8 +199,8 @@ public class RedpandaAdapterConfiguration {
         @ConditionalOnMissingBean(RedpandaConsumerListener.class)
         RedpandaConsumerListener redpandaConsumerListener(
                 InboundMessageReader messageReader,
-                RedpandaMessageFilter messageFilter,
-                RedpandaMessageHandler messageHandler
+                BrokerMessageFilter messageFilter,
+                BrokerMessageHandler messageHandler
         ) {
             return new RedpandaConsumerListener(messageReader, messageFilter, messageHandler);
         }

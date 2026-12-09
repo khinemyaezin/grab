@@ -1,8 +1,8 @@
 # Tech Specification: UI Event Stream & Notifications
 
-> **Summary:** A host-owned Server-Sent Events (SSE) hub that pushes terminal workflow status to the authenticated browser.
+> **Summary:** Real-time UI notification streams published asynchronously after commit by core services (`workflow-service`) over Redpanda (`grab.notifications.v1` via `framework.messaging` ports + `redpanda-adapter`) and fanned out in `BROADCAST` mode to `seller-bff`'s local `SseHub` (`GET /api/v1/events/stream`).
 > **Classification:** Cross-Cutting Concern / Platform Infrastructure
-> **Supporting Modules:** `store/shared/sse` / `store/workflows`
+> **Supporting Modules:** `framework` (`com.grab.framework.messaging`), `redpanda-adapter`, `service/workflow/workflow-service`, `service/seller-bff`
 > **Related Architecture ADRs:** [ADR-008](../../dev/system/ADR_008-Seller_ui_event_stream.md), [ADR-009](../../dev/system/ADR_009-Workflow_terminal_ui_notifications.md)
 
 ---

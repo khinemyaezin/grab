@@ -18,9 +18,11 @@ public class SellerInventoryRootController {
 
         model.add(SellerFacilityApiLinks.createLocation());
         model.add(SellerFacilityApiLinks.getLocation(null));
+        model.add(SellerFacilityApiLinks.searchLocations(null, null, null, null, null));
 
         model.add(SellerInventoryApiLinks.createItem());
         model.add(SellerInventoryApiLinks.getItem(null));
+        model.add(SellerInventoryApiLinks.searchItems(null, null, null, null, null, null));
         model.add(SellerInventoryApiLinks.getLatestMovement(null));
 
         model.add(SellerAllocationApiLinks.allocateStock());

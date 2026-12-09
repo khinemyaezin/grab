@@ -13,6 +13,8 @@ public interface SellerInventoryOutboundPort {
 
     Optional<InventoryItemOutboundResult> findItemById(String itemId);
 
+    InventoryItemPageOutboundResult searchItems(SearchInventoryItemsRecord record);
+
     Optional<StockMovementOutboundResult> findLatestMovement(String itemId);
 
     AllocationOutboundResult allocateStock(AllocateStockRecord record);
@@ -24,6 +26,8 @@ public interface SellerInventoryOutboundPort {
     FacilityLocationOutboundResult createLocation(CreateLocationRecord record);
 
     Optional<FacilityLocationOutboundResult> findLocationById(String locationId);
+
+    FacilityLocationPageOutboundResult searchLocations(SearchLocationsRecord record);
 
     void activateLocation(String locationId);
 
@@ -171,6 +175,39 @@ public interface SellerInventoryOutboundPort {
             String name,
             String type,
             boolean active
+    ) {}
+
+    record SearchLocationsRecord(
+            String merchantId,
+            String query,
+            String type,
+            Boolean active,
+            int page,
+            int size
+    ) {}
+
+    record FacilityLocationPageOutboundResult(
+            List<FacilityLocationOutboundResult> content,
+            int page,
+            int size,
+            long totalElements
+    ) {}
+
+    record SearchInventoryItemsRecord(
+            String merchantId,
+            String sku,
+            String locationId,
+            String status,
+            String variantId,
+            int page,
+            int size
+    ) {}
+
+    record InventoryItemPageOutboundResult(
+            List<InventoryItemOutboundResult> content,
+            int page,
+            int size,
+            long totalElements
     ) {}
 
     record FacilityZoneOutboundResult(

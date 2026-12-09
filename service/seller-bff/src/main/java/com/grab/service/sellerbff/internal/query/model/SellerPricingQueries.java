@@ -4,6 +4,7 @@ import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.Calcul
 import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.PriceListOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.PricePreferenceOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.PriceSetOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerPricingOutboundPort.VariantPriceSetLinkOutboundResult;
 import com.grab.framework.cqrs.query.Query;
 
 import java.util.List;
@@ -34,5 +35,9 @@ public final class SellerPricingQueries {
     public record GetSellerPricePreferenceQuery(
             String preferenceId
     ) implements Query<Optional<PricePreferenceOutboundResult>> {}
+
+    public record ListSellerVariantPriceLinksQuery(
+            List<String> variantIds
+    ) implements Query<List<VariantPriceSetLinkOutboundResult>> {}
 }
 

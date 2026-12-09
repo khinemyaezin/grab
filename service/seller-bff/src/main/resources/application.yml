@@ -101,3 +101,23 @@ grab:
 logging:
   level:
     root: ${LOGGING_LEVEL_ROOT:INFO}
+
+redpanda:
+  enabled: ${REDPANDA_ENABLED:false}
+  producer:
+    enabled: false
+  consumer:
+    enabled: false
+
+seller:
+  ui-events:
+    enabled: ${NOTIFICATION_ENABLED:true}
+    auto-subscribe: ${NOTIFICATION_BROKER_AUTO_SUBSCRIBE:true}
+    topic: ${NOTIFICATION_TOPIC:grab.notifications.v1}
+    group-prefix: ${NOTIFICATION_BROADCAST_GROUP_PREFIX:seller-bff.notifications}
+    concurrency: ${NOTIFICATION_BROKER_CONCURRENCY:1}
+    producer-id: backend
+    ready-event-name: ready
+    emitter-timeout: ${NOTIFICATION_SSE_EMITTER_TIMEOUT:PT5M}
+    heartbeat-interval: ${NOTIFICATION_SSE_HEARTBEAT_INTERVAL:PT15S}
+    max-connections-per-subscriber: ${NOTIFICATION_SSE_MAX_CONNECTIONS:5}

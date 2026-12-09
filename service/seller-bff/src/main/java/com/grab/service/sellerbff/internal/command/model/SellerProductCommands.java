@@ -1,10 +1,16 @@
 package com.grab.service.sellerbff.internal.command.model;
 
-import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort;
-import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.CreateVariantRecord;
-import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductOutboundResult;
 import com.grab.framework.cqrs.command.Command;
 import com.grab.framework.id.Id;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.CreateVariantRecord;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.DescriptionOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductDescriptionsOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductMediaOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductMediaUploadOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductModerationOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ProductOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.ReplaceMediaItemRecord;
+import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.SetVariantMediaOutboundResult;
 
 import java.util.List;
 
@@ -41,5 +47,57 @@ public final class SellerProductCommands {
             Id productId,
             String status
     ) implements Command<ProductOutboundResult> {}
-}
 
+    public record CreateStagedMediaUploadCommand(
+            Id merchantId,
+            String filename,
+            String contentType,
+            Long sizeBytes
+    ) implements Command<ProductMediaUploadOutboundResult> {}
+
+    public record CreateProductMediaUploadCommand(
+            Id merchantId,
+            Id productId,
+            String filename,
+            String contentType,
+            Long sizeBytes
+    ) implements Command<ProductMediaUploadOutboundResult> {}
+
+    public record ReplaceProductMediaCommand(
+            Id merchantId,
+            Id productId,
+            List<ReplaceMediaItemRecord> medias
+    ) implements Command<ProductMediaOutboundResult> {}
+
+    public record ReplaceProductDescriptionsCommand(
+            Id merchantId,
+            Id productId,
+            List<DescriptionOutboundResult> descriptions
+    ) implements Command<ProductDescriptionsOutboundResult> {}
+
+    public record SetVariantMediaCommand(
+            Id merchantId,
+            Id productId,
+            Id variantId,
+            List<String> mediaIds,
+            String thumbnailMediaId
+    ) implements Command<SetVariantMediaOutboundResult> {}
+
+    public record ModerateSellerProductCommand(
+            Id productId,
+            String action,
+            String reason
+    ) implements Command<ProductModerationOutboundResult> {}
+
+    public record DeleteSellerVariantCommand(
+            Id merchantId,
+            Id productId,
+            Id variantId
+    ) implements Command<Void> {}
+
+    public record RestoreSellerVariantCommand(
+            Id merchantId,
+            Id productId,
+            Id variantId
+    ) implements Command<Void> {}
+}

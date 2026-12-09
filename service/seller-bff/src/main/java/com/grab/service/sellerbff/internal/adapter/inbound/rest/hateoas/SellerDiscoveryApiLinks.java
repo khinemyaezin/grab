@@ -1,5 +1,6 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas;
 
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerEventStreamController;
 import org.springframework.hateoas.Link;
 
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
@@ -48,6 +49,11 @@ public final class SellerDiscoveryApiLinks {
     public static Link apiRoot() {
         return linkTo(methodOn(SellerApiRootController.class).root())
                 .withSelfRel();
+    }
+
+    public static Link eventStream() {
+        return linkTo(methodOn(SellerEventStreamController.class).stream(null, null))
+                .withRel("event-stream");
     }
 
 }

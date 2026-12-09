@@ -6,14 +6,18 @@ import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
 import com.grab.service.contract.http.merchandising.inventory.CreateInventoryItemHttpRequest;
 import com.grab.service.contract.http.merchandising.inventory.InventoryItemHttpResponse;
+import com.grab.service.contract.http.merchandising.inventory.InventoryItemPageHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.StockMovementHttpResponse;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.http.mapper.CreateInventoryItemHttpMapper;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.http.mapper.GetInventoryItemHttpMapper;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.http.mapper.GetInventoryMovementHttpMapper;
+import com.grab.service.merchandising.inventory.internal.adapter.inbound.http.mapper.SearchInventoryHttpMapper;
 import com.inventory.application.model.read.GetInventoryMovementsQuery;
 import com.inventory.application.model.read.GetInventoryMovementsResult;
 import com.inventory.application.model.read.GetInventoryQuery;
 import com.inventory.application.model.read.GetInventoryResult;
+import com.inventory.application.model.read.SearchInventoryQuery;
+import com.inventory.application.model.read.SearchInventoryResult;
 import com.inventory.application.model.write.CreateInventoryCommand;
 import com.inventory.application.model.write.InventoryItemResult;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -36,18 +41,37 @@ public class InventoryItemHttpAdapter {
     private final CreateInventoryItemHttpMapper createItemMapper;
     private final GetInventoryItemHttpMapper getItemMapper;
     private final GetInventoryMovementHttpMapper getMovementMapper;
+    private final SearchInventoryHttpMapper searchInventoryMapper;
 
     public InventoryItemHttpAdapter(
             @Qualifier("merchandisingCommandBus") CommandBus commandBus,
             @Qualifier("merchandisingQueryBus") QueryBus queryBus,
             CreateInventoryItemHttpMapper createItemMapper,
             GetInventoryItemHttpMapper getItemMapper,
-            GetInventoryMovementHttpMapper getMovementMapper) {
+            GetInventoryMovementHttpMapper getMovementMapper,
+            SearchInventoryHttpMapper searchInventoryMapper) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
         this.createItemMapper = createItemMapper;
         this.getItemMapper = getItemMapper;
         this.getMovementMapper = getMovementMapper;
+        this.searchInventoryMapper = searchInventoryMapper;
+    }
+
+    @GetMapping
+    public ResponseEntity<InventoryItemPageHttpResponse> searchInventoryItems(
+            @RequestParam(required = false) String merchantId,
+            @RequestParam(required = false) String sku,
+            @RequestParam(required = false) String locationId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String variantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        SearchInventoryQuery query = searchInventoryMapper.toQuery(
+                merchantId, sku, locationId, status, variantId, page, size);
+        Page<SearchInventoryResult> results = queryBus.dispatch(query);
+        InventoryItemPageHttpResponse response = searchInventoryMapper.toResponse(results, page, size);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping

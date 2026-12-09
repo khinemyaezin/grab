@@ -3,8 +3,8 @@ package com.grab.service.merchandising.inventory.internal.adapter.inbound.workfl
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.AssertStockPathsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertStockPathsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.AssertStockPathsWorkflowMapper;
 import com.inventory.application.model.read.AssertChannelStockPathsQuery;
@@ -37,7 +37,7 @@ public final class AssertStockPathsStepHandler
 
     @Override
     public WorkflowStepDescriptor<AssertStockPathsStepRequest, WorkflowUnit, ?> descriptor() {
-        return SellableProductStepDescriptors.ASSERT_STOCK_PATHS;
+        return SharedSellableProductStepDescriptors.ASSERT_STOCK_PATHS;
     }
 
     @Override

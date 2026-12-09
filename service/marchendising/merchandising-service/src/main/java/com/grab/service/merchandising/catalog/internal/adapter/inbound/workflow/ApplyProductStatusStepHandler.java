@@ -4,8 +4,8 @@ import com.catalog.application.model.write.ApplyProductStatusCommand;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.ApplyStatusStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.ApplyStatusStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductStepDescriptors;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ApplyProductStatusWorkflowMapper;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
 import io.workflow.domain.core.identity.WorkflowUnit;
@@ -36,7 +36,7 @@ public final class ApplyProductStatusStepHandler implements WorkflowStepHandler<
 
     @Override
     public WorkflowStepDescriptor<ApplyStatusStepRequest, WorkflowUnit, ?> descriptor() {
-        return SellableProductStepDescriptors.APPLY_STATUS;
+        return CreateSellableProductStepDescriptors.APPLY_STATUS;
     }
 
     @Override

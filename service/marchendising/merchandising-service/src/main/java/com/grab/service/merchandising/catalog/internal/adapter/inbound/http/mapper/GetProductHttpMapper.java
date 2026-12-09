@@ -21,8 +21,12 @@ public abstract class GetProductHttpMapper {
 
     @Mapping(target = "categoryId", source = "category.id")
     @Mapping(target = "categoryName", source = "category.name")
+    @Mapping(target = "category", source = "category")
     public abstract CatalogProductHttpResponse toResponse(GetProductResult result);
 
+    @Mapping(target = "variantId", source = "id")
+    @Mapping(target = "productId", ignore = true)
+    @Mapping(target = "productName", ignore = true)
     @Mapping(target = "status", source = "status")
     protected abstract CatalogVariantHttpResponse toVariantResponse(GetProductResult.Variant variant);
 }

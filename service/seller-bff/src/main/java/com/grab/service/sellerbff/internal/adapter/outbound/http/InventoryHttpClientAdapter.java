@@ -2,8 +2,10 @@ package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
 import com.grab.service.contract.http.merchandising.inventory.FacilityBinHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.FacilityLocationHttpResponse;
+import com.grab.service.contract.http.merchandising.inventory.FacilityLocationPageHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.FacilityZoneHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.InventoryItemHttpResponse;
+import com.grab.service.contract.http.merchandising.inventory.InventoryItemPageHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.ReorderSuggestionHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.StockAllocationHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.StockMovementHttpResponse;
@@ -13,6 +15,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.util.UriBuilder;
 
 import java.util.Collections;
 import java.util.List;
@@ -55,6 +58,39 @@ public class InventoryHttpClientAdapter implements SellerInventoryOutboundPort {
                                 .retrieve()
                                 .bodyToMono(InventoryItemHttpResponse.class))
                 .map(mapper::toItemResult);
+    }
+
+    @Override
+    public InventoryItemPageOutboundResult searchItems(SearchInventoryItemsRecord record) {
+        InventoryItemPageHttpResponse response = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.get()
+                        .uri(uriBuilder -> {
+                            UriBuilder builder = uriBuilder.path("/internal/v1/inventory/items")
+                                    .queryParam("page", record.page())
+                                    .queryParam("size", record.size());
+                            if (record.merchantId() != null && !record.merchantId().isBlank()) {
+                                builder.queryParam("merchantId", record.merchantId());
+                            }
+                            if (record.sku() != null && !record.sku().isBlank()) {
+                                builder.queryParam("sku", record.sku());
+                            }
+                            if (record.locationId() != null && !record.locationId().isBlank()) {
+                                builder.queryParam("locationId", record.locationId());
+                            }
+                            if (record.status() != null && !record.status().isBlank()) {
+                                builder.queryParam("status", record.status());
+                            }
+                            if (record.variantId() != null && !record.variantId().isBlank()) {
+                                builder.queryParam("variantId", record.variantId());
+                            }
+                            return builder.build();
+                        })
+                        .retrieve()
+                        .bodyToMono(InventoryItemPageHttpResponse.class));
+        if (response == null) {
+            return new InventoryItemPageOutboundResult(List.of(), record.page(), record.size(), 0L);
+        }
+        return mapper.toItemPageResult(response);
     }
 
     @Override
@@ -129,6 +165,36 @@ public class InventoryHttpClientAdapter implements SellerInventoryOutboundPort {
                                 .retrieve()
                                 .bodyToMono(FacilityLocationHttpResponse.class))
                 .map(mapper::toLocationResult);
+    }
+
+    @Override
+    public FacilityLocationPageOutboundResult searchLocations(SearchLocationsRecord record) {
+        FacilityLocationPageHttpResponse response = executor.call(SERVICE_NAME, () ->
+                merchandisingWebClient.get()
+                        .uri(uriBuilder -> {
+                            UriBuilder builder = uriBuilder.path("/internal/v1/inventory/facilities/locations")
+                                    .queryParam("page", record.page())
+                                    .queryParam("size", record.size());
+                            if (record.merchantId() != null && !record.merchantId().isBlank()) {
+                                builder.queryParam("merchantId", record.merchantId());
+                            }
+                            if (record.query() != null && !record.query().isBlank()) {
+                                builder.queryParam("query", record.query());
+                            }
+                            if (record.type() != null && !record.type().isBlank()) {
+                                builder.queryParam("type", record.type());
+                            }
+                            if (record.active() != null) {
+                                builder.queryParam("active", record.active());
+                            }
+                            return builder.build();
+                        })
+                        .retrieve()
+                        .bodyToMono(FacilityLocationPageHttpResponse.class));
+        if (response == null) {
+            return new FacilityLocationPageOutboundResult(List.of(), record.page(), record.size(), 0L);
+        }
+        return mapper.toLocationPageResult(response);
     }
 
     @Override

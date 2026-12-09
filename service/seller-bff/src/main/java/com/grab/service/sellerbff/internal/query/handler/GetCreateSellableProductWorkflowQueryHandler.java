@@ -3,7 +3,8 @@ package com.grab.service.sellerbff.internal.query.handler;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.grab.framework.cqrs.query.QueryHandler;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateSellableProductResult;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PricePair;
 import com.grab.service.sellerbff.internal.command.model.SellerWorkflowCommands.CreateSellableProductWorkflowResult;
 import com.grab.service.sellerbff.internal.command.model.SellerWorkflowCommands.PricePairResult;
 import com.grab.service.sellerbff.internal.query.model.SellerWorkflowQueries.GetCreateSellableProductWorkflowQuery;
@@ -105,7 +106,7 @@ public class GetCreateSellableProductWorkflowQueryHandler
             return List.of();
         }
         List<PricePairResult> pairs = new ArrayList<>();
-        for (CreateSellableProductResult.PricePair pair : result.pricePairs()) {
+        for (PricePair pair : result.pricePairs()) {
             PricePairResult mapped = new PricePairResult(pair.variantId(), pair.sku(), pair.priceSetId());
             pairs.add(mapped);
         }

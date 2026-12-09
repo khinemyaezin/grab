@@ -3,10 +3,10 @@ package com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateVariantPriceSetsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.CreateVariantPriceSetsStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.DeletePriceSetsUndo;
-import com.grab.service.contract.event.workflow.sellableproduct.SellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateSellableProductStepDescriptors;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateVariantPriceSetsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateVariantPriceSetsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.create.DeletePriceSetsUndo;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.mapper.CreateVariantPriceSetsWorkflowMapper;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.mapper.DeletePriceSetsWorkflowMapper;
@@ -44,7 +44,7 @@ public final class CreateVariantPriceSetsStepHandler
 
     @Override
     public WorkflowStepDescriptor<CreateVariantPriceSetsStepRequest, CreateVariantPriceSetsStepResult, DeletePriceSetsUndo> descriptor() {
-        return SellableProductStepDescriptors.CREATE_VARIANT_PRICE_SETS;
+        return CreateSellableProductStepDescriptors.CREATE_VARIANT_PRICE_SETS;
     }
 
     @Override

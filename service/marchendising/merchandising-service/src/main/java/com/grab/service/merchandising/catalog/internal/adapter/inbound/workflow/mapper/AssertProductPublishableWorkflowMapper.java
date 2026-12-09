@@ -2,7 +2,7 @@ package com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow
 
 import com.catalog.application.model.read.AssertProductPublishableQuery;
 import com.grab.framework.mapper.IdMapper;
-import com.grab.service.contract.event.workflow.sellableproduct.AssertProductPublishableStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertProductPublishableStepRequest;
 import com.grab.service.merchandising.internal.config.CentralMapperConfig;
 import org.mapstruct.Mapper;
 
