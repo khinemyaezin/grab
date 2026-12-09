@@ -360,5 +360,10 @@ public class ProductUseCaseConfig {
     ) {
         return new AssertProductPublishableService(checkProductPublishableUseCase);
     }
+
+    @Bean
+    public AssertVariantUpdatableUseCase assertVariantUpdatableUseCase(ProductQueryPort productQueryPort) {
+        return new AssertVariantUpdatableService(productQueryPort);
+    }
 }
 

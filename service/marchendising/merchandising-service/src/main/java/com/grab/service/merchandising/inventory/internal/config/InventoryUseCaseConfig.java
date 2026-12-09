@@ -6,6 +6,7 @@ import com.inventory.application.port.inbound.ActivateBinUseCase;
 import com.inventory.application.port.inbound.ActivateInventoryUseCase;
 import com.inventory.application.port.inbound.ActivateLocationUseCase;
 import com.inventory.application.port.inbound.ActivateZoneUseCase;
+import com.inventory.application.port.inbound.AdjustInventoryItemsBatchUseCase;
 import com.inventory.application.port.inbound.AdjustStockUseCase;
 import com.inventory.application.port.inbound.AllocateStockUseCase;
 import com.inventory.application.port.inbound.AnnounceInTransitUseCase;
@@ -76,6 +77,7 @@ import com.inventory.application.service.ActivateBinService;
 import com.inventory.application.service.ActivateInventoryService;
 import com.inventory.application.service.ActivateLocationService;
 import com.inventory.application.service.ActivateZoneService;
+import com.inventory.application.service.AdjustInventoryItemsBatchService;
 import com.inventory.application.service.AdjustStockService;
 import com.inventory.application.service.AllocateStockService;
 import com.inventory.application.service.AnnounceInTransitService;
@@ -511,5 +513,12 @@ public class InventoryUseCaseConfig {
             CheckChannelStockPathUseCase checkChannelStockPathUseCase
     ) {
         return new AssertChannelStockPathsService(checkChannelStockPathUseCase);
+    }
+
+    @Bean
+    public AdjustInventoryItemsBatchUseCase adjustInventoryItemsBatchUseCase(
+            AdjustStockUseCase adjustStockUseCase
+    ) {
+        return new AdjustInventoryItemsBatchService(adjustStockUseCase);
     }
 }

@@ -1,13 +1,18 @@
 package com.grab.service.workflow.internal.definition.sellableproduct.updatevariant;
 
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AdjustInventoryItemsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AdjustInventoryItemsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertStockPathsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.InventorySyncLineInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PricePair;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PriceRuleInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
-import com.grab.service.contract.event.workflow.sellableproduct.shared.SyncInventoryItemsStepRequest;
-import com.grab.service.contract.event.workflow.sellableproduct.shared.SyncInventoryItemsStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.AssertVariantUpdatableStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.AssertVariantUpdatableStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateProductVariantInput;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateProductVariantResult;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateProductVariantStepDescriptors;
@@ -36,10 +41,16 @@ public final class UpdateProductVariantWorkflowProvider
             UpdateProductVariantStepDescriptors.PAYLOAD_VERSION
     );
 
+    public static final String STEP_ASSERT_VARIANT_UPDATABLE = "assert-variant-updatable";
+    public static final String STEP_ASSERT_STOCK_PATHS = "assert-stock-paths";
     public static final String STEP_UPDATE_VARIANT = "update-variant";
     public static final String WAVE_SYNC_VARIANT_RESOURCES = "sync-variant-resources";
     public static final String STEP_UPSERT_VARIANT_PRICE = "upsert-variant-price";
-    public static final String STEP_SYNC_VARIANT_INVENTORY = "sync-variant-inventory";
+    public static final String STEP_CREATE_VARIANT_INVENTORY = "create-variant-inventory";
+    public static final String STEP_ADJUST_VARIANT_INVENTORY = "adjust-variant-inventory";
+
+    private static final String OP_CREATE = "CREATE";
+    private static final String OP_ADJUST = "ADJUST";
 
     private final WorkflowDefinition<UpdateProductVariantInput, UpdateProductVariantResult> definition;
 
@@ -68,6 +79,15 @@ public final class UpdateProductVariantWorkflowProvider
                 UpdateProductVariantInput.class
         );
 
+        StepRef<AssertVariantUpdatableStepResult> assertVariantRef = builder
+                .step(STEP_ASSERT_VARIANT_UPDATABLE, UpdateProductVariantStepDescriptors.ASSERT_VARIANT_UPDATABLE)
+                .input(UpdateProductVariantWorkflowProvider::toAssertVariantUpdatableRequest);
+
+        builder
+                .step(STEP_ASSERT_STOCK_PATHS, SharedSellableProductStepDescriptors.ASSERT_STOCK_PATHS)
+                .when(ctx -> requiresStockPathCheck(ctx, assertVariantRef))
+                .input(ctx -> toAssertStockPathsRequest(ctx, assertVariantRef));
+
         StepRef<UpdateVariantStepResult> updateVariantRef = builder
                 .step(STEP_UPDATE_VARIANT, UpdateProductVariantStepDescriptors.UPDATE_VARIANT)
                 .input(UpdateProductVariantWorkflowProvider::toUpdateVariantRequest);
@@ -78,24 +98,89 @@ public final class UpdateProductVariantWorkflowProvider
                 .when(UpdateProductVariantWorkflowProvider::hasPrice)
                 .input(UpdateProductVariantWorkflowProvider::toUpsertPriceRequest);
 
-        StepRef<SyncInventoryItemsStepResult> syncInventoryRef = syncWave
-                .step(STEP_SYNC_VARIANT_INVENTORY, SharedSellableProductStepDescriptors.SYNC_INVENTORY_ITEMS)
-                .when(UpdateProductVariantWorkflowProvider::hasInventoryLines)
-                .input(UpdateProductVariantWorkflowProvider::toSyncInventoryRequest);
+        StepRef<CreateInventoryItemsStepResult> createInventoryRef = syncWave
+                .step(STEP_CREATE_VARIANT_INVENTORY, SharedSellableProductStepDescriptors.CREATE_INVENTORY_ITEMS)
+                .when(UpdateProductVariantWorkflowProvider::hasCreateInventoryLines)
+                .input(UpdateProductVariantWorkflowProvider::toCreateInventoryRequest);
+
+        StepRef<AdjustInventoryItemsStepResult> adjustInventoryRef = builder
+                .step(STEP_ADJUST_VARIANT_INVENTORY, SharedSellableProductStepDescriptors.ADJUST_INVENTORY_ITEMS)
+                .when(UpdateProductVariantWorkflowProvider::hasAdjustInventoryLines)
+                .input(UpdateProductVariantWorkflowProvider::toAdjustInventoryRequest);
 
         return builder.returns(
                 UpdateProductVariantResult.class,
-                ctx -> toWorkflowResult(ctx, updateVariantRef, upsertPriceRef, syncInventoryRef)
+                ctx -> toWorkflowResult(
+                        ctx,
+                        updateVariantRef,
+                        upsertPriceRef,
+                        createInventoryRef,
+                        adjustInventoryRef
+                )
         );
+    }
+
+    private static boolean requiresStockPathCheck(
+            StepContext<UpdateProductVariantInput> ctx,
+            StepRef<AssertVariantUpdatableStepResult> assertVariantRef
+    ) {
+        UpdateProductVariantInput input = ctx.input();
+        if (!Boolean.TRUE.equals(input.manageInventory())) {
+            return false;
+        }
+        AssertVariantUpdatableStepResult asserted = ctx.get(assertVariantRef);
+        if (asserted.currentManageInventory()) {
+            return false;
+        }
+        List<String> channels = asserted.publishedSalesChannelIds();
+        return channels != null && !channels.isEmpty();
     }
 
     private static boolean hasPrice(StepContext<UpdateProductVariantInput> ctx) {
         return ctx.input().price() != null;
     }
 
-    private static boolean hasInventoryLines(StepContext<UpdateProductVariantInput> ctx) {
-        List<InventorySyncLineInput> lines = ctx.input().inventoryLines();
-        return lines != null && !lines.isEmpty();
+    private static boolean hasCreateInventoryLines(StepContext<UpdateProductVariantInput> ctx) {
+        return hasInventoryLinesWithOp(ctx.input().inventoryLines(), OP_CREATE);
+    }
+
+    private static boolean hasAdjustInventoryLines(StepContext<UpdateProductVariantInput> ctx) {
+        return hasInventoryLinesWithOp(ctx.input().inventoryLines(), OP_ADJUST);
+    }
+
+    private static boolean hasInventoryLinesWithOp(List<InventorySyncLineInput> lines, String expectedOp) {
+        if (lines == null || lines.isEmpty()) {
+            return false;
+        }
+        for (InventorySyncLineInput line : lines) {
+            if (line != null && expectedOp.equalsIgnoreCase(line.op())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static AssertVariantUpdatableStepRequest toAssertVariantUpdatableRequest(
+            StepContext<UpdateProductVariantInput> ctx
+    ) {
+        UpdateProductVariantInput input = ctx.input();
+        return new AssertVariantUpdatableStepRequest(
+                input.merchantId(),
+                input.productId(),
+                input.variantId(),
+                input.sku()
+        );
+    }
+
+    private static AssertStockPathsStepRequest toAssertStockPathsRequest(
+            StepContext<UpdateProductVariantInput> ctx,
+            StepRef<AssertVariantUpdatableStepResult> assertVariantRef
+    ) {
+        UpdateProductVariantInput input = ctx.input();
+        AssertVariantUpdatableStepResult asserted = ctx.get(assertVariantRef);
+        List<String> channelIds = List.copyOf(asserted.publishedSalesChannelIds());
+        List<String> trackedSkus = List.of(input.sku());
+        return new AssertStockPathsStepRequest(input.merchantId(), channelIds, trackedSkus);
     }
 
     private static UpdateVariantStepRequest toUpdateVariantRequest(StepContext<UpdateProductVariantInput> ctx) {
@@ -128,28 +213,56 @@ public final class UpdateProductVariantWorkflowProvider
         return new UpsertVariantPricesStepRequest(input.merchantId(), input.productId(), List.of(line));
     }
 
-    private static SyncInventoryItemsStepRequest toSyncInventoryRequest(StepContext<UpdateProductVariantInput> ctx) {
+    private static CreateInventoryItemsStepRequest toCreateInventoryRequest(StepContext<UpdateProductVariantInput> ctx) {
         UpdateProductVariantInput input = ctx.input();
-        List<SyncInventoryItemsStepRequest.SyncInventoryLine> mapped = new ArrayList<>();
+        List<CreateInventoryItemsStepRequest.InventoryItemLine> mapped = new ArrayList<>();
         for (InventorySyncLineInput line : input.inventoryLines()) {
-            mapped.add(new SyncInventoryItemsStepRequest.SyncInventoryLine(
-                    input.variantId(),
-                    line.sku() != null && !line.sku().isBlank() ? line.sku() : input.sku(),
-                    line.locationId(),
-                    line.inventoryItemId(),
-                    line.op(),
-                    line.create(),
-                    line.adjust()
-            ));
+            if (!OP_CREATE.equalsIgnoreCase(line.op())) {
+                continue;
+            }
+            String sku = line.sku() != null && !line.sku().isBlank() ? line.sku() : input.sku();
+            InventorySyncLineInput.CreateInventoryInput create = line.create();
+            CreateInventoryItemsStepRequest.InventoryItemLine itemLine =
+                    new CreateInventoryItemsStepRequest.InventoryItemLine(
+                            input.variantId(),
+                            sku,
+                            line.locationId(),
+                            create.initialQuantity(),
+                            create.safetyStock(),
+                            create.reorderPoint(),
+                            create.reorderQuantity(),
+                            create.maxStock()
+                    );
+            mapped.add(itemLine);
         }
-        return new SyncInventoryItemsStepRequest(input.merchantId(), input.actorId(), List.copyOf(mapped));
+        return new CreateInventoryItemsStepRequest(input.merchantId(), input.actorId(), List.copyOf(mapped));
+    }
+
+    private static AdjustInventoryItemsStepRequest toAdjustInventoryRequest(StepContext<UpdateProductVariantInput> ctx) {
+        UpdateProductVariantInput input = ctx.input();
+        List<AdjustInventoryItemsStepRequest.AdjustLine> mapped = new ArrayList<>();
+        for (InventorySyncLineInput line : input.inventoryLines()) {
+            if (!OP_ADJUST.equalsIgnoreCase(line.op())) {
+                continue;
+            }
+            InventorySyncLineInput.AdjustInventoryInput adjust = line.adjust();
+            AdjustInventoryItemsStepRequest.AdjustLine adjustLine =
+                    new AdjustInventoryItemsStepRequest.AdjustLine(
+                            line.inventoryItemId(),
+                            adjust.newOnHandQuantity(),
+                            adjust.reason()
+                    );
+            mapped.add(adjustLine);
+        }
+        return new AdjustInventoryItemsStepRequest(input.merchantId(), input.actorId(), List.copyOf(mapped));
     }
 
     private static UpdateProductVariantResult toWorkflowResult(
             StepContext<UpdateProductVariantInput> ctx,
             StepRef<UpdateVariantStepResult> updateVariantRef,
             StepRef<UpsertVariantPricesStepResult> upsertPriceRef,
-            StepRef<SyncInventoryItemsStepResult> syncInventoryRef
+            StepRef<CreateInventoryItemsStepResult> createInventoryRef,
+            StepRef<AdjustInventoryItemsStepResult> adjustInventoryRef
     ) {
         UpdateVariantStepResult updated = ctx.get(updateVariantRef);
         Optional<UpsertVariantPricesStepResult> priceOpt = ctx.find(upsertPriceRef);
@@ -159,11 +272,15 @@ public final class UpdateProductVariantWorkflowProvider
                 .map(List::getFirst)
                 .orElse(null);
 
-        Optional<SyncInventoryItemsStepResult> invOpt = ctx.find(syncInventoryRef);
-        List<String> inventoryItemIds = invOpt
-                .map(SyncInventoryItemsStepResult::inventoryItemIds)
-                .map(List::copyOf)
-                .orElse(List.of());
+        List<String> inventoryItemIds = new ArrayList<>();
+        Optional<CreateInventoryItemsStepResult> createInvOpt = ctx.find(createInventoryRef);
+        if (createInvOpt.isPresent() && createInvOpt.get().inventoryItemIds() != null) {
+            inventoryItemIds.addAll(createInvOpt.get().inventoryItemIds());
+        }
+        Optional<AdjustInventoryItemsStepResult> adjustInvOpt = ctx.find(adjustInventoryRef);
+        if (adjustInvOpt.isPresent() && adjustInvOpt.get().inventoryItemIds() != null) {
+            inventoryItemIds.addAll(adjustInvOpt.get().inventoryItemIds());
+        }
 
         return new UpdateProductVariantResult(
                 updated.productId(),
@@ -171,7 +288,7 @@ public final class UpdateProductVariantWorkflowProvider
                 updated.sku(),
                 true,
                 pricePair,
-                inventoryItemIds,
+                List.copyOf(inventoryItemIds),
                 0,
                 false
         );

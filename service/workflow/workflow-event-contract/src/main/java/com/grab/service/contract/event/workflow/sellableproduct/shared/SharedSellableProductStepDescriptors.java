@@ -19,7 +19,9 @@ public final class SharedSellableProductStepDescriptors {
     public static final String OP_APPLY_STATUS = "catalog.apply-status";
     public static final String OP_CREATE_INVENTORY_ITEMS = "inventory.create-items";
     public static final String OP_DISCONTINUE_INVENTORY_ITEMS = "inventory.discontinue-items";
+    public static final String OP_ADJUST_INVENTORY_ITEMS = "inventory.adjust-items";
     public static final String OP_UPSERT_VARIANT_PRICES = "pricing.upsert-variant-prices";
+    public static final String OP_REVERT_VARIANT_PRICES = "pricing.revert-variant-prices";
     public static final String OP_SYNC_INVENTORY_ITEMS = "inventory.sync-items";
     public static final String OP_ASSERT_PUBLICATION_TARGETS = "saleschannel.assert-publication-targets";
     public static final String OP_ASSERT_PRODUCT_PUBLISHABLE = "catalog.assert-product-publishable";
@@ -58,11 +60,21 @@ public final class SharedSellableProductStepDescriptors {
                     SharedSellableProductStepDescriptors::toDiscontinueInventoryUndo
             );
 
-    public static final WorkflowStepDescriptor<UpsertVariantPricesStepRequest, UpsertVariantPricesStepResult, Void> UPSERT_VARIANT_PRICES =
+    public static final WorkflowStepDescriptor<AdjustInventoryItemsStepRequest, AdjustInventoryItemsStepResult, Void> ADJUST_INVENTORY_ITEMS =
             WorkflowStepDescriptor.irreversible(
+                    OP_ADJUST_INVENTORY_ITEMS,
+                    AdjustInventoryItemsStepRequest.class,
+                    AdjustInventoryItemsStepResult.class
+            );
+
+    public static final WorkflowStepDescriptor<UpsertVariantPricesStepRequest, UpsertVariantPricesStepResult, RevertVariantPricesUndo> UPSERT_VARIANT_PRICES =
+            WorkflowStepDescriptor.compensable(
                     OP_UPSERT_VARIANT_PRICES,
                     UpsertVariantPricesStepRequest.class,
-                    UpsertVariantPricesStepResult.class
+                    UpsertVariantPricesStepResult.class,
+                    OP_REVERT_VARIANT_PRICES,
+                    RevertVariantPricesUndo.class,
+                    SharedSellableProductStepDescriptors::toRevertVariantPricesUndo
             );
 
     public static final WorkflowStepDescriptor<SyncInventoryItemsStepRequest, SyncInventoryItemsStepResult, Void> SYNC_INVENTORY_ITEMS =
@@ -115,6 +127,18 @@ public final class SharedSellableProductStepDescriptors {
         List<String> itemIds = result.inventoryItemIds();
         List<String> immutableIds = itemIds == null ? List.of() : List.copyOf(itemIds);
         return new DiscontinueInventoryUndo(merchantId, actorId, immutableIds);
+    }
+
+    private static RevertVariantPricesUndo toRevertVariantPricesUndo(
+            UpsertVariantPricesStepRequest request,
+            UpsertVariantPricesStepResult result
+    ) {
+        String merchantId = request.merchantId();
+        List<UpsertVariantPricesStepResult.PriceCompensationEntry> rawEntries = result.compensationEntries();
+        List<UpsertVariantPricesStepResult.PriceCompensationEntry> entries = rawEntries == null
+                ? List.of()
+                : List.copyOf(rawEntries);
+        return new RevertVariantPricesUndo(merchantId, entries);
     }
 
     private static UnpublishTargetsUndo toUnpublishTargetsUndo(

@@ -3,44 +3,47 @@ package com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.service.contract.event.workflow.sellableproduct.shared.PricePair;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.RevertVariantPricesUndo;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
+import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.mapper.RevertVariantPricesWorkflowMapper;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.mapper.UpsertVariantPricesWorkflowMapper;
-import com.pricing.application.model.write.UpdateVariantPriceCommand;
-import com.pricing.application.model.write.UpdateVariantPriceResult;
+import com.pricing.application.model.write.RevertVariantPricesBatchCommand;
+import com.pricing.application.model.write.UpsertVariantPricesBatchCommand;
+import com.pricing.application.model.write.UpsertVariantPricesBatchResult;
 import io.workflow.domain.definition.model.WorkflowStepDescriptor;
+import io.workflow.domain.participant.handler.CompensableStepHandler;
 import io.workflow.domain.participant.handler.StepCall;
-import io.workflow.domain.participant.handler.WorkflowStepHandler;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 
 @Component
 public final class UpsertVariantPricesStepHandler
-        implements WorkflowStepHandler<UpsertVariantPricesStepRequest, UpsertVariantPricesStepResult> {
+        implements CompensableStepHandler<UpsertVariantPricesStepRequest, UpsertVariantPricesStepResult, RevertVariantPricesUndo> {
 
     private static final Logger log = Loggers.getLogger(UpsertVariantPricesStepHandler.class);
     private static final String MODULE = "pricing";
 
     private final CommandBus commandBus;
-    private final UpsertVariantPricesWorkflowMapper mapper;
+    private final UpsertVariantPricesWorkflowMapper upsertMapper;
+    private final RevertVariantPricesWorkflowMapper revertMapper;
 
     public UpsertVariantPricesStepHandler(
             @Qualifier("merchandisingCommandBus") CommandBus commandBus,
-            UpsertVariantPricesWorkflowMapper mapper
+            UpsertVariantPricesWorkflowMapper upsertMapper,
+            RevertVariantPricesWorkflowMapper revertMapper
     ) {
         this.commandBus = Objects.requireNonNull(commandBus, "commandBus");
-        this.mapper = Objects.requireNonNull(mapper, "mapper");
+        this.upsertMapper = Objects.requireNonNull(upsertMapper, "upsertMapper");
+        this.revertMapper = Objects.requireNonNull(revertMapper, "revertMapper");
     }
 
     @Override
-    public WorkflowStepDescriptor<UpsertVariantPricesStepRequest, UpsertVariantPricesStepResult, ?> descriptor() {
+    public WorkflowStepDescriptor<UpsertVariantPricesStepRequest, UpsertVariantPricesStepResult, RevertVariantPricesUndo> descriptor() {
         return SharedSellableProductStepDescriptors.UPSERT_VARIANT_PRICES;
     }
 
@@ -56,18 +59,19 @@ public final class UpsertVariantPricesStepHandler
                 executionId,
                 productId
         );
-        List<UpsertVariantPricesStepRequest.PriceAssignmentLine> lines = request.lines();
-        List<PricePair> pairs = new ArrayList<>();
-        if (lines != null) {
-            for (UpsertVariantPricesStepRequest.PriceAssignmentLine line : lines) {
-                UpdateVariantPriceCommand command = mapper.toCommand(merchantId, productId, line);
-                UpdateVariantPriceResult result = commandBus.dispatch(command);
-                String variantId = line.variantId();
-                String sku = line.sku();
-                String priceSetId = result.priceSetId();
-                pairs.add(new PricePair(variantId, sku, priceSetId));
-            }
-        }
-        return new UpsertVariantPricesStepResult(List.copyOf(pairs));
+        UpsertVariantPricesBatchCommand command = upsertMapper.toCommand(request);
+        UpsertVariantPricesBatchResult result = commandBus.dispatch(command);
+        return upsertMapper.toResponse(result);
+    }
+
+    @Override
+    public void compensate(RevertVariantPricesUndo undoPayload, StepCall call) {
+        String callerScope = call.callerScope();
+        String merchantId = undoPayload.merchantId();
+        MerchandisingWorkflowException.requireMatchingScope(MODULE, callerScope, merchantId);
+        String executionId = call.executionId();
+        log.info("Compensating pricing upsert-variant-prices executionId={}", executionId);
+        RevertVariantPricesBatchCommand command = revertMapper.toCommand(undoPayload);
+        commandBus.dispatch(command);
     }
 }

@@ -91,4 +91,9 @@ public class ProductQueryAdapter implements ProductQueryPort {
                                 .findFirst()
                                 .map(ProductDetailEntityMapper::toVariant)));
     }
+
+    @Override
+    public boolean isSkuTaken(String merchantId, String sku, String excludeVariantId) {
+        return executor.query("Product", () -> productJpaRepo.isSkuTaken(merchantId, sku, excludeVariantId));
+    }
 }

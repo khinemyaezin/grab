@@ -1,14 +1,13 @@
 package com.grab.service.merchandising.catalog.internal.command.handler;
 
 import com.catalog.application.model.write.RestoreVariantCommand;
-import com.catalog.application.model.write.RestoreVariantResult;
 import com.catalog.application.port.inbound.RestoreVariantUseCase;
-import com.grab.service.merchandising.catalog.internal.config.CatalogTransactional;
 import com.grab.framework.cqrs.command.CommandHandler;
+import com.grab.service.merchandising.catalog.internal.config.CatalogTransactional;
 import org.springframework.stereotype.Component;
 
 @Component
-public class RestoreVariantCommandHandler implements CommandHandler<RestoreVariantCommand, RestoreVariantResult> {
+public class RestoreVariantCommandHandler implements CommandHandler<RestoreVariantCommand, Void> {
 
     private final RestoreVariantUseCase restoreVariantUseCase;
 
@@ -18,8 +17,9 @@ public class RestoreVariantCommandHandler implements CommandHandler<RestoreVaria
 
     @Override
     @CatalogTransactional
-    public RestoreVariantResult handle(RestoreVariantCommand command) {
-        return restoreVariantUseCase.execute(command);
+    public Void handle(RestoreVariantCommand command) {
+        restoreVariantUseCase.execute(command);
+        return null;
     }
 
     @Override

@@ -1,6 +1,8 @@
 package com.grab.service.merchandising.internal.workflow;
 
 import com.catalog.application.model.read.AssertProductPublishableQuery;
+import com.catalog.application.model.read.AssertVariantUpdatableQuery;
+import com.catalog.application.model.read.AssertVariantUpdatableResult;
 import com.catalog.application.model.write.ApplyProductStatusCommand;
 import com.catalog.application.model.write.CreateProductSetCommand;
 import com.catalog.application.model.write.CreateProductSetResult;
@@ -9,8 +11,11 @@ import com.catalog.application.model.write.PublishProductTargetsCommand;
 import com.catalog.application.model.write.PublishProductTargetsResult;
 import com.catalog.application.model.write.ReplaceProductDescriptionsCommand;
 import com.catalog.application.model.write.ReplaceProductMediaCommand;
+import com.catalog.application.model.write.RestoreVariantCommand;
 import com.catalog.application.model.write.UnpublishProductTargetsCommand;
 import com.catalog.application.model.write.UnpublishProductTargetsResult;
+import com.catalog.application.model.write.UpdateVariantCommand;
+import com.catalog.application.model.write.UpdateVariantResult;
 import com.grab.framework.cqrs.command.Command;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.Query;
@@ -28,6 +33,8 @@ import com.grab.service.contract.event.workflow.sellableproduct.create.CreateVar
 import com.grab.service.contract.event.workflow.sellableproduct.create.DeletePriceSetsUndo;
 import com.grab.service.contract.event.workflow.sellableproduct.create.DeleteProductUndo;
 import com.grab.service.contract.event.workflow.sellableproduct.create.DiscontinueInventoryUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AdjustInventoryItemsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.AdjustInventoryItemsStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertProductPublishableStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.AssertStockPathsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.DescriptionInput;
@@ -39,41 +46,65 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.Published
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceDescriptionsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ReplaceMediaStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.ResolvedVariant;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.RevertVariantPricesUndo;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.AssertVariantUpdatableStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.AssertVariantUpdatableStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.RestoreVariantUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateVariantStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateVariantStepResult;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ApplyProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductPublishableStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertVariantUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.CreateProductSetStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.PublishTargetsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductDescriptionsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductMediaStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UnpublishTargetsForwardStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateVariantStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ApplyProductStatusWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductPublishableWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertVariantUpdatableWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.CreateProductSetWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.DeleteProductWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.PublishTargetsWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductDescriptionsWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ReplaceProductMediaWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.RestoreVariantWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsForwardWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UnpublishTargetsWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.UpdateVariantWorkflowMapperImpl;
 import com.grab.service.merchandising.internal.error.MerchandisingWorkflowException;
+import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.AdjustInventoryItemsStepHandler;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.AssertStockPathsStepHandler;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.CreateInventoryItemsStepHandler;
+import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.AdjustInventoryItemsWorkflowMapperImpl;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.AssertStockPathsWorkflowMapperImpl;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.CreateInventoryItemsWorkflowMapperImpl;
 import com.grab.service.merchandising.inventory.internal.adapter.inbound.workflow.mapper.DiscontinueInventoryItemsWorkflowMapperImpl;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.CreateVariantPriceSetsStepHandler;
+import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.UpsertVariantPricesStepHandler;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.mapper.CreateVariantPriceSetsWorkflowMapperImpl;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.mapper.DeletePriceSetsWorkflowMapperImpl;
+import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.mapper.RevertVariantPricesWorkflowMapperImpl;
+import com.grab.service.merchandising.pricing.internal.adapter.inbound.workflow.mapper.UpsertVariantPricesWorkflowMapperImpl;
 import com.inventory.application.model.read.AssertChannelStockPathsQuery;
+import com.inventory.application.model.write.AdjustInventoryItemsBatchCommand;
+import com.inventory.application.model.write.AdjustInventoryItemsBatchResult;
 import com.inventory.application.model.write.CreateInventoryItemsBatchCommand;
 import com.inventory.application.model.write.CreateInventoryItemsBatchResult;
 import com.inventory.application.model.write.DiscontinueInventoryItemsBatchCommand;
+import com.inventory.domain.enums.AdjustmentReason;
 import com.pricing.application.model.write.CreateVariantPriceSetsBatchCommand;
 import com.pricing.application.model.write.CreateVariantPriceSetsBatchResult;
 import com.pricing.application.model.write.DeletePriceSetsBatchCommand;
+import com.pricing.application.model.write.RevertVariantPricesBatchCommand;
+import com.pricing.application.model.write.UpsertVariantPricesBatchCommand;
+import com.pricing.application.model.write.UpsertVariantPricesBatchResult;
 import io.workflow.domain.core.identity.WorkflowUnit;
 import io.workflow.domain.core.status.WorkflowPhase;
 import io.workflow.domain.participant.handler.StepCall;
@@ -350,6 +381,142 @@ class MerchandisingSellableProductStepHandlersTest {
         assertThat(unpublishResult.unpublishedTargets()).containsExactly(
                 new PublishedTarget("var-1", "ch-old")
         );
+    }
+
+    @Test
+    void updateVariantPricingAndInventoryHandlers_invokeAndCompensate_dispatchExpectedCommands() {
+        List<Command<?>> commands = new ArrayList<>();
+        CommandBus commandBus = new CommandBus() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <R> R dispatch(Command<R> command) {
+                commands.add(command);
+                if (command instanceof UpdateVariantCommand) {
+                    return (R) new UpdateVariantResult("prod-1", "var-1", "SKU-NEW", "ACTIVE", "SKU-OLD", false);
+                }
+                if (command instanceof UpsertVariantPricesBatchCommand) {
+                    UpsertVariantPricesBatchResult.AssignedPair pair =
+                            new UpsertVariantPricesBatchResult.AssignedPair("var-1", "SKU-NEW", "ps-1");
+                    UpsertVariantPricesBatchResult.CompensationEntry entry =
+                            new UpsertVariantPricesBatchResult.CompensationEntry(
+                                    "var-1",
+                                    "SKU-NEW",
+                                    "ps-1",
+                                    true,
+                                    true,
+                                    "price-1",
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    List.of()
+                            );
+                    return (R) new UpsertVariantPricesBatchResult(List.of(pair), List.of(entry));
+                }
+                if (command instanceof AdjustInventoryItemsBatchCommand) {
+                    return (R) new AdjustInventoryItemsBatchResult(List.of("inv-1"));
+                }
+                return null;
+            }
+        };
+        List<Query<?>> queries = new ArrayList<>();
+        QueryBus queryBus = new QueryBus() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <R> R dispatch(Query<R> query) {
+                queries.add(query);
+                return (R) new AssertVariantUpdatableResult("prod-1", "var-1", "SKU-OLD", false, List.of("ch-1"));
+            }
+        };
+
+        StepCall forwardCall = stepCall(MERCHANT_ID, WorkflowPhase.FORWARD);
+        StepCall compCall = stepCall(MERCHANT_ID, WorkflowPhase.COMPENSATION);
+
+        AssertVariantUpdatableStepHandler assertHandler = new AssertVariantUpdatableStepHandler(
+                queryBus,
+                injectIdMapper(new AssertVariantUpdatableWorkflowMapperImpl())
+        );
+        AssertVariantUpdatableStepResult asserted = assertHandler.invoke(
+                new AssertVariantUpdatableStepRequest(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW"),
+                forwardCall
+        );
+        assertThat(asserted.currentSku()).isEqualTo("SKU-OLD");
+        assertThat(asserted.publishedSalesChannelIds()).containsExactly("ch-1");
+        assertThat(queries).hasSize(1);
+        assertThat(queries.getFirst()).isInstanceOf(AssertVariantUpdatableQuery.class);
+
+        UpdateVariantStepHandler updateHandler = new UpdateVariantStepHandler(
+                commandBus,
+                injectIdMapper(new UpdateVariantWorkflowMapperImpl()),
+                injectIdMapper(new RestoreVariantWorkflowMapperImpl())
+        );
+        UpdateVariantStepResult updated = updateHandler.invoke(
+                new UpdateVariantStepRequest(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW", true),
+                forwardCall
+        );
+        assertThat(updated.previousSku()).isEqualTo("SKU-OLD");
+        assertThat(updated.previousManageInventory()).isFalse();
+
+        updateHandler.compensate(
+                new RestoreVariantUndo(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW", "SKU-OLD", false),
+                compCall
+        );
+
+        UpsertVariantPricesStepHandler priceHandler = new UpsertVariantPricesStepHandler(
+                commandBus,
+                injectIdMapper(new UpsertVariantPricesWorkflowMapperImpl()),
+                injectIdMapper(new RevertVariantPricesWorkflowMapperImpl())
+        );
+        UpsertVariantPricesStepResult priceResult = priceHandler.invoke(
+                new UpsertVariantPricesStepRequest(
+                        MERCHANT_ID,
+                        "prod-1",
+                        List.of(new UpsertVariantPricesStepRequest.PriceAssignmentLine(
+                                "var-1",
+                                "SKU-NEW",
+                                "Retail",
+                                "USD",
+                                new BigDecimal("19.50"),
+                                null,
+                                null,
+                                List.of()
+                        ))
+                ),
+                forwardCall
+        );
+        assertThat(priceResult.pricePairs()).containsExactly(new PricePair("var-1", "SKU-NEW", "ps-1"));
+        assertThat(priceResult.compensationEntries()).hasSize(1);
+
+        priceHandler.compensate(
+                new RevertVariantPricesUndo(MERCHANT_ID, priceResult.compensationEntries()),
+                compCall
+        );
+
+        AdjustInventoryItemsStepHandler adjustHandler = new AdjustInventoryItemsStepHandler(
+                commandBus,
+                injectIdMapper(new AdjustInventoryItemsWorkflowMapperImpl())
+        );
+        AdjustInventoryItemsStepResult adjustResult = adjustHandler.invoke(
+                new AdjustInventoryItemsStepRequest(
+                        MERCHANT_ID,
+                        ACTOR_ID,
+                        List.of(new AdjustInventoryItemsStepRequest.AdjustLine("inv-1", 25, "CYCLE_COUNT"))
+                ),
+                forwardCall
+        );
+        assertThat(adjustResult.inventoryItemIds()).containsExactly("inv-1");
+
+        assertThat(commands).hasSize(5);
+        assertThat(commands.get(0)).isInstanceOf(UpdateVariantCommand.class);
+        assertThat(commands.get(1)).isInstanceOf(RestoreVariantCommand.class);
+        assertThat(commands.get(2)).isInstanceOf(UpsertVariantPricesBatchCommand.class);
+        assertThat(commands.get(3)).isInstanceOf(RevertVariantPricesBatchCommand.class);
+        assertThat(commands.get(4)).isInstanceOf(AdjustInventoryItemsBatchCommand.class);
+        AdjustInventoryItemsBatchCommand adjustCmd = (AdjustInventoryItemsBatchCommand) commands.get(4);
+        assertThat(adjustCmd.scopeId()).isEqualTo(MERCHANT_ID);
+        assertThat(adjustCmd.lines().getFirst().reason()).isEqualTo(AdjustmentReason.CYCLE_COUNT);
     }
 
     private static StepCall stepCall(String scope, WorkflowPhase phase) {
