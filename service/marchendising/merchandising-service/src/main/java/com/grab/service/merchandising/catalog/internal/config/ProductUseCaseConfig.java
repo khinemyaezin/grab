@@ -365,5 +365,13 @@ public class ProductUseCaseConfig {
     public AssertVariantUpdatableUseCase assertVariantUpdatableUseCase(ProductQueryPort productQueryPort) {
         return new AssertVariantUpdatableService(productQueryPort);
     }
+
+    @Bean
+    public AssertProductUpdatableUseCase assertProductUpdatableUseCase(
+            ProductQueryPort productQueryPort,
+            CategoryQueryPort categoryQueryPort
+    ) {
+        return new AssertProductUpdatableService(productQueryPort, categoryQueryPort);
+    }
 }
 

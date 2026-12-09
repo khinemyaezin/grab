@@ -1,6 +1,8 @@
 package com.grab.service.merchandising.internal.workflow;
 
 import com.catalog.application.model.read.AssertProductPublishableQuery;
+import com.catalog.application.model.read.AssertProductUpdatableQuery;
+import com.catalog.application.model.read.AssertProductUpdatableResult;
 import com.catalog.application.model.read.AssertVariantUpdatableQuery;
 import com.catalog.application.model.read.AssertVariantUpdatableResult;
 import com.catalog.application.model.write.ApplyProductStatusCommand;
@@ -52,6 +54,8 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.Unpublish
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsUndo;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.update.AssertProductUpdatableStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.update.AssertProductUpdatableStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.AssertVariantUpdatableStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.AssertVariantUpdatableStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.RestoreVariantUndo;
@@ -59,6 +63,7 @@ import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.Up
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateVariantStepResult;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ApplyProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductPublishableStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertVariantUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.CreateProductSetStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.PublishTargetsStepHandler;
@@ -68,6 +73,7 @@ import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateVariantStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ApplyProductStatusWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductPublishableWorkflowMapperImpl;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductUpdatableWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertVariantUpdatableWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.CreateProductSetWorkflowMapperImpl;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.DeleteProductWorkflowMapperImpl;
@@ -517,6 +523,33 @@ class MerchandisingSellableProductStepHandlersTest {
         AdjustInventoryItemsBatchCommand adjustCmd = (AdjustInventoryItemsBatchCommand) commands.get(4);
         assertThat(adjustCmd.scopeId()).isEqualTo(MERCHANT_ID);
         assertThat(adjustCmd.lines().getFirst().reason()).isEqualTo(AdjustmentReason.CYCLE_COUNT);
+
+        QueryBus productQueryBus = new QueryBus() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <R> R dispatch(Query<R> query) {
+                queries.add(query);
+                return (R) new AssertProductUpdatableResult(
+                        "prod-1",
+                        "DRAFT",
+                        List.of(new AssertProductUpdatableResult.VariantTrackingInfo("var-1", "SKU-1", false))
+                );
+            }
+        };
+        AssertProductUpdatableStepHandler assertProductStepHandler = new AssertProductUpdatableStepHandler(
+                productQueryBus,
+                injectIdMapper(new AssertProductUpdatableWorkflowMapperImpl())
+        );
+        AssertProductUpdatableStepResult assertedProduct = assertProductStepHandler.invoke(
+                new AssertProductUpdatableStepRequest(MERCHANT_ID, "prod-1", "cat-1", "ACTIVE"),
+                forwardCall
+        );
+        assertThat(assertProductStepHandler.descriptor().operation().name())
+                .isEqualTo("catalog.assert-product-updatable");
+        assertThat(assertedProduct.currentStatus()).isEqualTo("DRAFT");
+        assertThat(assertedProduct.variants())
+                .containsExactly(new AssertProductUpdatableStepResult.VariantTrackingInfo("var-1", "SKU-1", false));
+        assertThat(queries.getLast()).isInstanceOf(AssertProductUpdatableQuery.class);
     }
 
     private static StepCall stepCall(String scope, WorkflowPhase phase) {

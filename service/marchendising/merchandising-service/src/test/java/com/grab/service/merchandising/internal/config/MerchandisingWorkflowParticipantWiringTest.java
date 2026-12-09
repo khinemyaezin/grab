@@ -9,6 +9,7 @@ import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateSel
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateProductVariantStepDescriptors;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ApplyProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductPublishableStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertVariantUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.CreateProductSetStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.PublishTargetsStepHandler;
@@ -17,10 +18,12 @@ import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UnpublishTargetsForwardStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductDescriptionsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductMediaStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateProductStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.UpdateVariantStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.ApplyProductStatusWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductPublishableWorkflowMapper;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertProductUpdatableWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.AssertVariantUpdatableWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.CreateProductSetWorkflowMapper;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.mapper.DeleteProductWorkflowMapper;
@@ -122,9 +125,17 @@ class MerchandisingWorkflowParticipantWiringTest {
                 commandBus,
                 mock(ReplaceProductDescriptionsWorkflowMapper.class)
         );
+        UpdateProductStatusStepHandler updateStatus = new UpdateProductStatusStepHandler(
+                commandBus,
+                mock(ApplyProductStatusWorkflowMapper.class)
+        );
         UnpublishTargetsForwardStepHandler unpublishTargetsForward = new UnpublishTargetsForwardStepHandler(
                 commandBus,
                 mock(UnpublishTargetsForwardWorkflowMapper.class)
+        );
+        AssertProductUpdatableStepHandler assertProductUpdatable = new AssertProductUpdatableStepHandler(
+                queryBus,
+                mock(AssertProductUpdatableWorkflowMapper.class)
         );
         AssertVariantUpdatableStepHandler assertVariantUpdatable = new AssertVariantUpdatableStepHandler(
                 queryBus,
@@ -147,7 +158,9 @@ class MerchandisingWorkflowParticipantWiringTest {
                 updateProduct,
                 updateMedia,
                 updateDescriptions,
+                updateStatus,
                 unpublishTargetsForward,
+                assertProductUpdatable,
                 assertVariantUpdatable,
                 updateVariant,
                 txManager,
@@ -227,7 +240,9 @@ class MerchandisingWorkflowParticipantWiringTest {
         assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_UPDATE_PRODUCT, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_UPDATE_MEDIA, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_UPDATE_DESCRIPTIONS, WorkflowPhase.FORWARD)).isTrue();
+        assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_UPDATE_STATUS, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_UNPUBLISH_TARGETS_FORWARD, WorkflowPhase.FORWARD)).isTrue();
+        assertThat(catalogExecutor.owns(UpdateSellableProductStepDescriptors.OP_ASSERT_PRODUCT_UPDATABLE, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(UpdateProductVariantStepDescriptors.OP_ASSERT_VARIANT_UPDATABLE, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(UpdateProductVariantStepDescriptors.OP_UPDATE_VARIANT, WorkflowPhase.FORWARD)).isTrue();
         assertThat(catalogExecutor.owns(UpdateProductVariantStepDescriptors.OP_RESTORE_VARIANT, WorkflowPhase.COMPENSATION)).isTrue();

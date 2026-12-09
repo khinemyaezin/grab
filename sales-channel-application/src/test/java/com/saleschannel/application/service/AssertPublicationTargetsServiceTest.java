@@ -55,4 +55,30 @@ class AssertPublicationTargetsServiceTest {
                     assertThat(code).isEqualTo("sc.service.channel.not_usable");
                 });
     }
+
+    @Test
+    void execute_unpublishTargets_allowsOwnedDisabledChannelAndRejectsForeignOrMissingChannel() {
+        CheckSalesChannelUsableQuery disabledOwnedQuery = new CheckSalesChannelUsableQuery("ch-disabled-owned", "merchant-1");
+        CheckSalesChannelUsableQuery foreignQuery = new CheckSalesChannelUsableQuery("ch-foreign", "merchant-1");
+        when(checkSalesChannelUsableUseCase.execute(disabledOwnedQuery))
+                .thenReturn(new CheckSalesChannelUsableResult(true, false, true));
+        when(checkSalesChannelUsableUseCase.execute(foreignQuery))
+                .thenReturn(new CheckSalesChannelUsableResult(true, true, false));
+
+        service.execute(new AssertPublicationTargetsQuery("merchant-1", List.of(), List.of("ch-disabled-owned")));
+        verify(checkSalesChannelUsableUseCase).execute(disabledOwnedQuery);
+
+        AssertPublicationTargetsQuery foreignUnpublish = new AssertPublicationTargetsQuery(
+                "merchant-1",
+                List.of(),
+                List.of("ch-foreign")
+        );
+        assertThatThrownBy(() -> service.execute(foreignUnpublish))
+                .isInstanceOf(SalesChannelServiceException.class)
+                .satisfies(error -> {
+                    SalesChannelServiceException exception = (SalesChannelServiceException) error;
+                    String code = exception.getMessageSource().code();
+                    assertThat(code).isEqualTo("sc.service.channel.not_usable");
+                });
+    }
 }
