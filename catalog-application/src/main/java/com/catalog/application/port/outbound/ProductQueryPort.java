@@ -33,4 +33,6 @@ public interface ProductQueryPort {
             String merchantId,
             String variantId
     );
+
+    boolean isSkuTaken(String merchantId, String sku, String excludeVariantId);
 }

@@ -26,10 +26,12 @@ import com.pricing.application.port.inbound.QuoteVariantPricesUseCase;
 import com.pricing.application.port.inbound.RemovePriceFromPriceListUseCase;
 import com.pricing.application.port.inbound.RemovePriceFromPriceSetUseCase;
 import com.pricing.application.port.inbound.ReplacePriceListRulesUseCase;
+import com.pricing.application.port.inbound.RevertVariantPricesBatchUseCase;
 import com.pricing.application.port.inbound.UpdatePriceListUseCase;
 import com.pricing.application.port.inbound.UpdatePriceOnPriceSetUseCase;
 import com.pricing.application.port.inbound.UpdatePricePreferenceUseCase;
 import com.pricing.application.port.inbound.UpdateVariantPriceUseCase;
+import com.pricing.application.port.inbound.UpsertVariantPricesBatchUseCase;
 import com.pricing.application.port.outbound.PriceQueryPort;
 import com.pricing.application.port.outbound.VariantPriceSetLinkQueryPort;
 import com.pricing.application.service.AddPriceToPriceListService;
@@ -57,10 +59,12 @@ import com.pricing.application.service.QuoteVariantPricesService;
 import com.pricing.application.service.RemovePriceFromPriceListService;
 import com.pricing.application.service.RemovePriceFromPriceSetService;
 import com.pricing.application.service.ReplacePriceListRulesService;
+import com.pricing.application.service.RevertVariantPricesBatchService;
 import com.pricing.application.service.UpdatePriceListService;
 import com.pricing.application.service.UpdatePriceOnPriceSetService;
 import com.pricing.application.service.UpdatePricePreferenceService;
 import com.pricing.application.service.UpdateVariantPriceService;
+import com.pricing.application.service.UpsertVariantPricesBatchService;
 import com.pricing.domain.policy.CalculatePricesPolicy;
 import com.pricing.domain.policy.QuoteVariantPricesPolicy;
 import com.pricing.domain.port.outbound.PriceListRepository;
@@ -302,6 +306,24 @@ public class PricingUseCaseConfig {
             DeletePriceSetUseCase deletePriceSetUseCase
     ) {
         return new DeletePriceSetsBatchService(deletePriceSetUseCase);
+    }
+
+    @Bean
+    public UpsertVariantPricesBatchUseCase upsertVariantPricesBatchUseCase(
+            PriceSetRepository priceSetRepository,
+            VariantPriceSetLinkRepository variantPriceSetLinkRepository,
+            IdGenerator idGenerator
+    ) {
+        return new UpsertVariantPricesBatchService(priceSetRepository, variantPriceSetLinkRepository, idGenerator);
+    }
+
+    @Bean
+    public RevertVariantPricesBatchUseCase revertVariantPricesBatchUseCase(
+            PriceSetRepository priceSetRepository,
+            VariantPriceSetLinkRepository variantPriceSetLinkRepository,
+            IdGenerator idGenerator
+    ) {
+        return new RevertVariantPricesBatchService(priceSetRepository, variantPriceSetLinkRepository, idGenerator);
     }
 }
 

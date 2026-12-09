@@ -3,6 +3,7 @@ package com.grab.service.merchandising.catalog.internal.config;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ApplyProductStatusStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertProductPublishableStepHandler;
+import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.AssertVariantUpdatableStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.CreateProductSetStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.PublishTargetsStepHandler;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.workflow.ReplaceProductDescriptionsStepHandler;
@@ -39,6 +40,7 @@ public class CatalogWorkflowParticipantConfig {
             UpdateProductMediaStepHandler updateMedia,
             UpdateProductDescriptionsStepHandler updateDescriptions,
             UnpublishTargetsForwardStepHandler unpublishTargetsForward,
+            AssertVariantUpdatableStepHandler assertVariantUpdatable,
             UpdateVariantStepHandler updateVariant,
             @Qualifier("catalogTransactionManager") PlatformTransactionManager transactionManager,
             @Qualifier("catalogWorkflowStepReceiptRepository") WorkflowStepReceiptRepository receiptRepository,
@@ -57,6 +59,7 @@ public class CatalogWorkflowParticipantConfig {
                 updateMedia,
                 updateDescriptions,
                 unpublishTargetsForward,
+                assertVariantUpdatable,
                 updateVariant
         );
         return new WorkflowStepDispatchExecutor(

@@ -80,6 +80,8 @@ class UpdateVariantServiceTest {
         assertThat(result.variantId()).isEqualTo(VARIANT_ID);
         assertThat(result.sku()).isEqualTo("NEW-SKU");
         assertThat(result.status()).isEqualTo(ProductVariantStatus.ACTIVE.name());
+        assertThat(result.previousSku()).isEqualTo("OLD-SKU");
+        assertThat(result.previousManageInventory()).isFalse();
     }
 
     @Test
@@ -244,12 +246,14 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        service.execute(new UpdateVariantCommand(productId, productId, variantId, "SKU-1", true));
+        UpdateVariantResult result = service.execute(new UpdateVariantCommand(productId, productId, variantId, "SKU-1", true));
 
         verify(productRepository).save(productCaptor.capture());
         assertThat(productCaptor.getValue().findVariantById(variantId))
                 .isPresent()
                 .hasValueSatisfying(variant -> assertThat(variant.isManageInventory()).isTrue());
+        assertThat(result.previousSku()).isEqualTo("SKU-1");
+        assertThat(result.previousManageInventory()).isFalse();
     }
 
     @Test
@@ -260,12 +264,14 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        service.execute(new UpdateVariantCommand(productId, productId, variantId, "SKU-1", false));
+        UpdateVariantResult result = service.execute(new UpdateVariantCommand(productId, productId, variantId, "SKU-1", false));
 
         verify(productRepository).save(productCaptor.capture());
         assertThat(productCaptor.getValue().findVariantById(variantId))
                 .isPresent()
                 .hasValueSatisfying(variant -> assertThat(variant.isManageInventory()).isFalse());
+        assertThat(result.previousSku()).isEqualTo("SKU-1");
+        assertThat(result.previousManageInventory()).isTrue();
     }
 
     @Test
@@ -276,7 +282,7 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        service.execute(new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null));
+        UpdateVariantResult result = service.execute(new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null));
 
         verify(productRepository).save(productCaptor.capture());
         assertThat(productCaptor.getValue().findVariantById(variantId))
@@ -285,6 +291,8 @@ class UpdateVariantServiceTest {
                     assertThat(variant.getSku()).isEqualTo("NEW-SKU");
                     assertThat(variant.isManageInventory()).isTrue();
                 });
+        assertThat(result.previousSku()).isEqualTo("SKU-1");
+        assertThat(result.previousManageInventory()).isTrue();
     }
 
     private static Product productWithVariant(Id productId, Id variantId, boolean manageInventory) {
