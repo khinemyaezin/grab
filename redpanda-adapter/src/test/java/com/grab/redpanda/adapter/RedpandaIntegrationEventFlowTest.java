@@ -90,7 +90,10 @@ class RedpandaIntegrationEventFlowTest {
         assertThat(headerValue(produced.headers(), BrokerHeaders.TRACE_ID)).isEqualTo("trace-123");
         assertThat(headerValue(produced.headers(), "x-producer")).isEqualTo("merchandising");
 
-        InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), Clock.systemUTC());
+        Instant fixedNow = occurredAt.plusSeconds(30);
+        Clock fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC);
+        Duration replayWindow = Duration.ofDays(7);
+        InboundMessageReader reader = new InboundMessageReader(replayWindow, fixedClock);
         BrokerMessageFilter filter = new ConfiguredBrokerMessageFilter(
                 List.of(SAMPLE_EVENT_TYPE),
                 List.of()

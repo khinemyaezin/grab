@@ -37,6 +37,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -236,7 +237,10 @@ class OutboxRedpandaAdapterTest {
                 registry,
                 springConsumerBus
         );
-        InboundMessageReader reader = new InboundMessageReader(Duration.ofDays(7), Clock.systemUTC());
+        Instant fixedNow = occurredAt.plusSeconds(30);
+        Clock fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC);
+        Duration replayWindow = Duration.ofDays(7);
+        InboundMessageReader reader = new InboundMessageReader(replayWindow, fixedClock);
         BrokerMessageFilter filter = new ConfiguredBrokerMessageFilter(List.of(PUBLIC_EVENT_TYPE), List.of());
         RedpandaConsumerListener listener = new RedpandaConsumerListener(reader, filter, messageHandler);
 
