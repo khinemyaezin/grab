@@ -8,6 +8,7 @@ import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.UuidGenerator;
 import com.grab.service.workflow.internal.adapter.inbound.http.exception.InternalHttpExceptionHandler;
 import com.grab.service.workflow.internal.adapter.inbound.scheduling.WorkflowTimerWorker;
+import com.grab.service.workflow.internal.adapter.outbound.notification.WorkflowTerminalNotificationMapper;
 import com.grab.service.workflow.internal.command.model.ClaimDueWorkflowTimerCommand;
 import com.grab.service.workflow.internal.command.model.ProcessWorkflowTimerCommand;
 import com.grab.service.workflow.internal.error.WorkflowServiceException;
@@ -71,6 +72,7 @@ class WorkflowConfigurationTest {
         InMemoryWorkflowDefinitionRegistry registry = configuration.workflowDefinitionRegistry(
                 providerOf(new SampleProvider(1))
         );
+        ObjectProvider<WorkflowTerminalNotificationMapper<?>> mappersProvider = emptyMappersProvider();
         DefaultWorkflowRuntime runtime = configuration.workflowRuntime(
                 registry,
                 registry,
@@ -80,7 +82,8 @@ class WorkflowConfigurationTest {
                 mock(WorkflowSignalReceiptStore.class),
                 mock(WorkflowDispatchPublisher.class),
                 mock(WorkflowTimerScheduler.class),
-                mock(ApplicationEventPublisher.class)
+                mock(ApplicationEventPublisher.class),
+                mappersProvider
         );
         IdGenerator idGenerator = new UuidGenerator();
         Clock clock = Clock.fixed(Instant.parse("2026-12-05T00:00:00Z"), ZoneOffset.UTC);
@@ -201,6 +204,35 @@ class WorkflowConfigurationTest {
             @Override
             public Stream<WorkflowDefinitionProvider<?, ?>> orderedStream() {
                 return Stream.of(provider);
+            }
+        };
+    }
+
+    private static ObjectProvider<WorkflowTerminalNotificationMapper<?>> emptyMappersProvider() {
+        return new ObjectProvider<>() {
+            @Override
+            public WorkflowTerminalNotificationMapper<?> getObject(Object... args) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public WorkflowTerminalNotificationMapper<?> getIfAvailable() {
+                return null;
+            }
+
+            @Override
+            public WorkflowTerminalNotificationMapper<?> getIfUnique() {
+                return null;
+            }
+
+            @Override
+            public WorkflowTerminalNotificationMapper<?> getObject() {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Stream<WorkflowTerminalNotificationMapper<?>> orderedStream() {
+                return Stream.empty();
             }
         };
     }

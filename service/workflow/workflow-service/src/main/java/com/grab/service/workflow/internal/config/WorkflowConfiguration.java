@@ -1,6 +1,7 @@
 package com.grab.service.workflow.internal.config;
 
 import com.grab.service.workflow.internal.adapter.outbound.notification.NotifyingWorkflowExecutionRepository;
+import com.grab.service.workflow.internal.adapter.outbound.notification.WorkflowTerminalNotificationMapper;
 import com.grab.service.workflow.internal.config.tracing.MdcCopyingTaskDecorator;
 import io.workflow.domain.engine.api.WorkflowTransitionEngine;
 import io.workflow.domain.engine.api.WorkflowTransitionEngineFactory;
@@ -71,11 +72,14 @@ public class WorkflowConfiguration {
             WorkflowSignalReceiptStore signalReceiptStore,
             WorkflowDispatchPublisher dispatchPublisher,
             WorkflowTimerScheduler timerScheduler,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            ObjectProvider<WorkflowTerminalNotificationMapper<?>> notificationMappers
     ) {
+        List<WorkflowTerminalNotificationMapper<?>> mappers = notificationMappers.orderedStream().toList();
         WorkflowExecutionRepository notifyingRepository = new NotifyingWorkflowExecutionRepository(
                 executionRepository,
-                eventPublisher
+                eventPublisher,
+                mappers
         );
         WorkflowTransitionEngine engine = WorkflowTransitionEngineFactory.create();
         WorkflowTransitionRecorder recorder = new WorkflowTransitionRecorder(
