@@ -53,6 +53,7 @@ public final class CreateSellableProductWorkflowProvider
             CreateSellableProductStepDescriptors.PAYLOAD_VERSION
     );
 
+    public static final String WAVE_PRE_FLIGHT_ASSERTIONS = "pre-flight-assertions";
     public static final String STEP_CREATE_PRODUCT_SET = "create-product-set";
     public static final String WAVE_PROVISION_RESOURCES = "provision-resources";
     public static final String GROUP_CATALOG_METADATA = "catalog-metadata";
@@ -61,7 +62,6 @@ public final class CreateSellableProductWorkflowProvider
     public static final String STEP_CREATE_PRICING = "create-pricing";
     public static final String STEP_CREATE_INVENTORY = "create-inventory";
     public static final String STEP_APPLY_STATUS = "apply-status";
-    public static final String WAVE_ASSERT_PUBLICATION = "assert-publication";
     public static final String STEP_ASSERT_SALES_CHANNELS = "assert-sales-channels";
     public static final String STEP_ASSERT_PRODUCT_PUBLISHABLE = "assert-product-publishable";
     public static final String STEP_ASSERT_STOCK_PATHS = "assert-stock-paths";
@@ -97,6 +97,16 @@ public final class CreateSellableProductWorkflowProvider
                 CreateSellableProductInput.class
         );
 
+        ParallelScope<CreateSellableProductInput> preFlightWave = builder
+                .parallel(WAVE_PRE_FLIGHT_ASSERTIONS)
+                .when(CreateSellableProductWorkflowProvider::shouldPublish);
+        preFlightWave
+                .step(STEP_ASSERT_SALES_CHANNELS, SharedSellableProductStepDescriptors.ASSERT_PUBLICATION_TARGETS)
+                .input(CreateSellableProductWorkflowProvider::toAssertPublicationTargetsRequest);
+        preFlightWave
+                .step(STEP_ASSERT_STOCK_PATHS, SharedSellableProductStepDescriptors.ASSERT_STOCK_PATHS)
+                .input(CreateSellableProductWorkflowProvider::toAssertStockPathsRequest);
+
         StepRef<CreateProductSetStepResult> createProductRef = builder
                 .step(STEP_CREATE_PRODUCT_SET, CreateSellableProductStepDescriptors.CREATE_PRODUCT_SET)
                 .input(CreateSellableProductWorkflowProvider::toCreateProductSetRequest);
@@ -130,18 +140,10 @@ public final class CreateSellableProductWorkflowProvider
                 .undoneBy(createProductRef)
                 .input(ctx -> toApplyStatusRequest(ctx, createProductRef));
 
-        ParallelScope<CreateSellableProductInput> assertPublicationWave = builder
-                .parallel(WAVE_ASSERT_PUBLICATION)
-                .when(CreateSellableProductWorkflowProvider::shouldPublish);
-        assertPublicationWave
-                .step(STEP_ASSERT_SALES_CHANNELS, SharedSellableProductStepDescriptors.ASSERT_PUBLICATION_TARGETS)
-                .input(CreateSellableProductWorkflowProvider::toAssertPublicationTargetsRequest);
-        assertPublicationWave
+        builder
                 .step(STEP_ASSERT_PRODUCT_PUBLISHABLE, SharedSellableProductStepDescriptors.ASSERT_PRODUCT_PUBLISHABLE)
+                .when(CreateSellableProductWorkflowProvider::shouldPublish)
                 .input(ctx -> toAssertProductPublishableRequest(ctx, createProductRef));
-        assertPublicationWave
-                .step(STEP_ASSERT_STOCK_PATHS, SharedSellableProductStepDescriptors.ASSERT_STOCK_PATHS)
-                .input(CreateSellableProductWorkflowProvider::toAssertStockPathsRequest);
 
         StepRef<PublishTargetsStepResult> publishTargetsRef = builder
                 .step(STEP_PUBLISH_TARGETS, SharedSellableProductStepDescriptors.PUBLISH_TARGETS)

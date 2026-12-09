@@ -3,6 +3,7 @@ package com.catalog.application.service;
 import com.catalog.application.model.write.PublishProductTargetsCommand;
 import com.catalog.application.model.write.PublishProductTargetsResult;
 import com.catalog.application.model.write.PublishProductToChannelCommand;
+import com.catalog.application.model.write.PublishProductToChannelResult;
 import com.catalog.application.port.inbound.PublishProductTargetsUseCase;
 import com.catalog.application.port.inbound.PublishProductToChannelUseCase;
 import com.grab.framework.id.Id;
@@ -28,6 +29,7 @@ public class PublishProductTargetsService implements PublishProductTargetsUseCas
         Id productId = command.productId();
         List<PublishProductTargetsCommand.Target> targets = command.targets();
         List<PublishProductTargetsResult.PublishedTarget> published = new ArrayList<>();
+        List<PublishProductTargetsResult.PublishedTarget> newlyPublished = new ArrayList<>();
         if (targets != null) {
             for (PublishProductTargetsCommand.Target target : targets) {
                 Id variantId = target.variantId();
@@ -38,15 +40,19 @@ public class PublishProductTargetsService implements PublishProductTargetsUseCas
                         variantId,
                         salesChannelId
                 );
-                publishProductToChannelUseCase.execute(singleCommand);
+                PublishProductToChannelResult singleResult = publishProductToChannelUseCase.execute(singleCommand);
                 String variantValue = variantId.getValue();
                 String channelValue = salesChannelId.getValue();
                 PublishProductTargetsResult.PublishedTarget publishedTarget =
                         new PublishProductTargetsResult.PublishedTarget(variantValue, channelValue);
                 published.add(publishedTarget);
+                if (singleResult != null && singleResult.written()) {
+                    newlyPublished.add(publishedTarget);
+                }
             }
         }
         List<PublishProductTargetsResult.PublishedTarget> immutableTargets = List.copyOf(published);
-        return new PublishProductTargetsResult(immutableTargets);
+        List<PublishProductTargetsResult.PublishedTarget> immutableNewTargets = List.copyOf(newlyPublished);
+        return new PublishProductTargetsResult(immutableTargets, immutableNewTargets);
     }
 }

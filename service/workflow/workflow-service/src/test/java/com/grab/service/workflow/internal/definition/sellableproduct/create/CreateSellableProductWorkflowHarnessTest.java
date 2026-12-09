@@ -82,6 +82,23 @@ class CreateSellableProductWorkflowHarnessTest {
         assertThat(initialState.status()).isEqualTo(ExecutionStatus.RUNNING);
 
         int cursor = 0;
+        List<WorkflowDispatch> wave0 = newDispatches(cursor);
+        cursor += wave0.size();
+        Set<String> wave0Ops = extractOperations(wave0);
+        assertThat(wave0Ops).containsExactlyInAnyOrder(
+                SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS,
+                SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS
+        );
+        WorkflowDispatch assertChannels = findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS);
+        AssertPublicationTargetsStepRequest assertChannelsReq = (AssertPublicationTargetsStepRequest) assertChannels.input();
+        assertThat(assertChannelsReq.salesChannelIds()).containsExactly("ch-1");
+        WorkflowDispatch assertStock = findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS);
+        AssertStockPathsStepRequest assertStockReq = (AssertStockPathsStepRequest) assertStock.input();
+        assertThat(assertStockReq.salesChannelIds()).containsExactly("ch-1");
+        assertThat(assertStockReq.trackedSkus()).containsExactly("SKU-1");
+        succeed(executionId, assertChannels, WorkflowUnit.INSTANCE);
+        succeed(executionId, assertStock, WorkflowUnit.INSTANCE);
+
         List<WorkflowDispatch> wave1 = newDispatches(cursor);
         cursor += wave1.size();
         assertThat(wave1).hasSize(1);
@@ -146,26 +163,12 @@ class CreateSellableProductWorkflowHarnessTest {
 
         List<WorkflowDispatch> wave4 = newDispatches(cursor);
         cursor += wave4.size();
-        Set<String> wave4Ops = extractOperations(wave4);
-        assertThat(wave4Ops).containsExactlyInAnyOrder(
-                SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS,
-                SharedSellableProductStepDescriptors.OP_ASSERT_PRODUCT_PUBLISHABLE,
-                SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS
-        );
-        WorkflowDispatch assertChannels = findByOperation(wave4, SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS);
-        AssertPublicationTargetsStepRequest assertChannelsReq = (AssertPublicationTargetsStepRequest) assertChannels.input();
-        assertThat(assertChannelsReq.salesChannelIds()).containsExactly("ch-1");
-        WorkflowDispatch assertPublishable = findByOperation(wave4, SharedSellableProductStepDescriptors.OP_ASSERT_PRODUCT_PUBLISHABLE);
+        assertThat(wave4).hasSize(1);
+        WorkflowDispatch assertPublishable = wave4.get(0);
+        assertThat(assertPublishable.operation()).isEqualTo(SharedSellableProductStepDescriptors.OP_ASSERT_PRODUCT_PUBLISHABLE);
         AssertProductPublishableStepRequest assertPubReq = (AssertProductPublishableStepRequest) assertPublishable.input();
         assertThat(assertPubReq.productId()).isEqualTo("prod-100");
-        WorkflowDispatch assertStock = findByOperation(wave4, SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS);
-        AssertStockPathsStepRequest assertStockReq = (AssertStockPathsStepRequest) assertStock.input();
-        assertThat(assertStockReq.salesChannelIds()).containsExactly("ch-1");
-        assertThat(assertStockReq.trackedSkus()).containsExactly("SKU-1");
-
-        succeed(executionId, assertChannels, WorkflowUnit.INSTANCE);
         succeed(executionId, assertPublishable, WorkflowUnit.INSTANCE);
-        succeed(executionId, assertStock, WorkflowUnit.INSTANCE);
 
         List<WorkflowDispatch> wave5 = newDispatches(cursor);
         cursor += wave5.size();
@@ -242,6 +245,11 @@ class CreateSellableProductWorkflowHarnessTest {
         harness.runtime().start(startCommand, NOW);
 
         int cursor = 0;
+        List<WorkflowDispatch> wave0 = newDispatches(cursor);
+        cursor += wave0.size();
+        succeed(executionId, findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS), WorkflowUnit.INSTANCE);
+        succeed(executionId, findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS), WorkflowUnit.INSTANCE);
+
         List<WorkflowDispatch> wave1 = newDispatches(cursor);
         cursor += wave1.size();
         succeed(executionId, wave1.get(0), new CreateProductSetStepResult(
@@ -274,18 +282,17 @@ class CreateSellableProductWorkflowHarnessTest {
 
         List<WorkflowDispatch> wave4 = newDispatches(cursor);
         cursor += wave4.size();
-        WorkflowDispatch assertChannels = findByOperation(wave4, SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS);
-        WorkflowDispatch assertPublishable = findByOperation(wave4, SharedSellableProductStepDescriptors.OP_ASSERT_PRODUCT_PUBLISHABLE);
-        WorkflowDispatch assertStock = findByOperation(wave4, SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS);
+        assertThat(wave4).hasSize(1);
+        WorkflowDispatch assertPublishable = wave4.get(0);
+        assertThat(assertPublishable.operation()).isEqualTo(SharedSellableProductStepDescriptors.OP_ASSERT_PRODUCT_PUBLISHABLE);
 
-        RuntimeSignalResult failedSignal = failNonRetryable(executionId, assertChannels, "channel.disabled", "Channel disabled");
+        RuntimeSignalResult failedSignal = failNonRetryable(
+                executionId,
+                assertPublishable,
+                "catalog.product_not_publishable",
+                "Product is not publishable"
+        );
         assertThat(failedSignal.status()).isEqualTo(ExecutionStatus.COMPENSATING);
-        assertThat(newDispatches(cursor)).isEmpty();
-
-        succeed(executionId, assertPublishable, WorkflowUnit.INSTANCE);
-        assertThat(newDispatches(cursor)).isEmpty();
-
-        succeed(executionId, assertStock, WorkflowUnit.INSTANCE);
 
         List<WorkflowDispatch> compWave1 = newDispatches(cursor);
         cursor += compWave1.size();
@@ -318,6 +325,62 @@ class CreateSellableProductWorkflowHarnessTest {
     }
 
     @Test
+    void failsFastInWave0WhenPreFlightAssertionFailsWithoutMutatingAnything() {
+        String executionId = "exec-wave0-fail-1";
+        CreateSellableProductInput input = fullActiveInput();
+        StartWorkflowCommand startCommand = startCommand(executionId, "idem-wave0-fail-1", input);
+        harness.runtime().start(startCommand, NOW);
+
+        List<WorkflowDispatch> wave0 = newDispatches(0);
+        assertThat(wave0).hasSize(2);
+        WorkflowDispatch assertChannels = findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS);
+        WorkflowDispatch assertStock = findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS);
+
+        RuntimeSignalResult failed = failNonRetryable(
+                executionId,
+                assertStock,
+                "inventory.missing_stock_path",
+                "Missing channel stock path"
+        );
+        assertThat(failed.status()).isEqualTo(ExecutionStatus.COMPENSATING);
+        assertThat(newDispatches(2)).isEmpty();
+
+        RuntimeSignalResult completedComp = succeed(executionId, assertChannels, WorkflowUnit.INSTANCE);
+        assertThat(completedComp.status()).isEqualTo(ExecutionStatus.COMPENSATED);
+        assertThat(harness.infrastructure().publishedDispatches()).hasSize(2);
+    }
+
+    @Test
+    void excludesUnmanagedVariantsFromWave0TrackedSkus() {
+        String executionId = "exec-wave0-unmanaged-1";
+        CreateSellableProductInput input = new CreateSellableProductInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                new CreateSellableProductInput.ProductInput(
+                        "Digital Course",
+                        "cat-1",
+                        "NEW",
+                        "digital-course",
+                        "ACTIVE",
+                        List.of(new CreateSellableProductInput.VariantInput("SKU-DIG", List.of(), false))
+                ),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(new PublicationLineInput("SKU-DIG", "ch-1")),
+                List.of(),
+                List.of()
+        );
+        StartWorkflowCommand startCommand = startCommand(executionId, "idem-wave0-unmanaged-1", input);
+        harness.runtime().start(startCommand, NOW);
+
+        List<WorkflowDispatch> wave0 = newDispatches(0);
+        WorkflowDispatch assertStock = findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS);
+        AssertStockPathsStepRequest stockReq = (AssertStockPathsStepRequest) assertStock.input();
+        assertThat(stockReq.trackedSkus()).isEmpty();
+    }
+
+    @Test
     void compensatesOnlySucceededBranchWhenWave2PartiallyFails() {
         String executionId = "exec-wave2-fail-1";
         CreateSellableProductInput input = fullActiveInput();
@@ -325,6 +388,11 @@ class CreateSellableProductWorkflowHarnessTest {
         harness.runtime().start(startCommand, NOW);
 
         int cursor = 0;
+        List<WorkflowDispatch> wave0 = newDispatches(cursor);
+        cursor += wave0.size();
+        succeed(executionId, findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS), WorkflowUnit.INSTANCE);
+        succeed(executionId, findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS), WorkflowUnit.INSTANCE);
+
         List<WorkflowDispatch> wave1 = newDispatches(cursor);
         cursor += wave1.size();
         succeed(executionId, wave1.get(0), new CreateProductSetStepResult(

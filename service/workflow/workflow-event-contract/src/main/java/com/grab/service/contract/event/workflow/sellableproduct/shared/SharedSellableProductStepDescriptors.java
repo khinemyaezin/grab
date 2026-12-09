@@ -1,5 +1,9 @@
 package com.grab.service.contract.event.workflow.sellableproduct.shared;
 
+import com.grab.service.contract.event.workflow.sellableproduct.create.ApplyStatusStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepRequest;
+import com.grab.service.contract.event.workflow.sellableproduct.create.CreateInventoryItemsStepResult;
+import com.grab.service.contract.event.workflow.sellableproduct.create.DiscontinueInventoryUndo;
 import io.workflow.domain.core.identity.WorkflowUnit;
 import io.workflow.domain.definition.model.WorkflowStepDescriptor;
 
@@ -10,6 +14,11 @@ public final class SharedSellableProductStepDescriptors {
     public static final int WORKFLOW_VERSION = 1;
     public static final int PAYLOAD_VERSION = 1;
 
+    public static final String OP_REPLACE_MEDIA = "catalog.replace-media";
+    public static final String OP_REPLACE_DESCRIPTIONS = "catalog.replace-descriptions";
+    public static final String OP_APPLY_STATUS = "catalog.apply-status";
+    public static final String OP_CREATE_INVENTORY_ITEMS = "inventory.create-items";
+    public static final String OP_DISCONTINUE_INVENTORY_ITEMS = "inventory.discontinue-items";
     public static final String OP_UPSERT_VARIANT_PRICES = "pricing.upsert-variant-prices";
     public static final String OP_SYNC_INVENTORY_ITEMS = "inventory.sync-items";
     public static final String OP_ASSERT_PUBLICATION_TARGETS = "saleschannel.assert-publication-targets";
@@ -17,6 +26,37 @@ public final class SharedSellableProductStepDescriptors {
     public static final String OP_ASSERT_STOCK_PATHS = "inventory.assert-stock-paths";
     public static final String OP_PUBLISH_TARGETS = "catalog.publish-targets";
     public static final String OP_UNPUBLISH_TARGETS = "catalog.unpublish-targets";
+
+    public static final WorkflowStepDescriptor<ReplaceMediaStepRequest, WorkflowUnit, Void> REPLACE_MEDIA =
+            WorkflowStepDescriptor.subsumed(
+                    OP_REPLACE_MEDIA,
+                    ReplaceMediaStepRequest.class,
+                    WorkflowUnit.class
+            );
+
+    public static final WorkflowStepDescriptor<ReplaceDescriptionsStepRequest, WorkflowUnit, Void> REPLACE_DESCRIPTIONS =
+            WorkflowStepDescriptor.subsumed(
+                    OP_REPLACE_DESCRIPTIONS,
+                    ReplaceDescriptionsStepRequest.class,
+                    WorkflowUnit.class
+            );
+
+    public static final WorkflowStepDescriptor<ApplyStatusStepRequest, WorkflowUnit, Void> APPLY_STATUS =
+            WorkflowStepDescriptor.subsumed(
+                    OP_APPLY_STATUS,
+                    ApplyStatusStepRequest.class,
+                    WorkflowUnit.class
+            );
+
+    public static final WorkflowStepDescriptor<CreateInventoryItemsStepRequest, CreateInventoryItemsStepResult, DiscontinueInventoryUndo> CREATE_INVENTORY_ITEMS =
+            WorkflowStepDescriptor.compensable(
+                    OP_CREATE_INVENTORY_ITEMS,
+                    CreateInventoryItemsStepRequest.class,
+                    CreateInventoryItemsStepResult.class,
+                    OP_DISCONTINUE_INVENTORY_ITEMS,
+                    DiscontinueInventoryUndo.class,
+                    SharedSellableProductStepDescriptors::toDiscontinueInventoryUndo
+            );
 
     public static final WorkflowStepDescriptor<UpsertVariantPricesStepRequest, UpsertVariantPricesStepResult, Void> UPSERT_VARIANT_PRICES =
             WorkflowStepDescriptor.irreversible(
@@ -66,16 +106,28 @@ public final class SharedSellableProductStepDescriptors {
     private SharedSellableProductStepDescriptors() {
     }
 
+    private static DiscontinueInventoryUndo toDiscontinueInventoryUndo(
+            CreateInventoryItemsStepRequest request,
+            CreateInventoryItemsStepResult result
+    ) {
+        String merchantId = request.merchantId();
+        String actorId = request.actorId();
+        List<String> itemIds = result.inventoryItemIds();
+        List<String> immutableIds = itemIds == null ? List.of() : List.copyOf(itemIds);
+        return new DiscontinueInventoryUndo(merchantId, actorId, immutableIds);
+    }
+
     private static UnpublishTargetsUndo toUnpublishTargetsUndo(
             PublishTargetsStepRequest request,
             PublishTargetsStepResult result
     ) {
         String merchantId = request.merchantId();
         String productId = request.productId();
-        List<PublishedTarget> published = result.publishedTargets();
-        List<PublishedTarget> targets = published == null
+        List<PublishedTarget> newlyPublished = result.newlyPublishedTargets();
+        List<PublishedTarget> sourceTargets = newlyPublished != null ? newlyPublished : result.publishedTargets();
+        List<PublishedTarget> targets = sourceTargets == null
                 ? List.of()
-                : List.copyOf(published);
+                : List.copyOf(sourceTargets);
         return new UnpublishTargetsUndo(merchantId, productId, targets);
     }
 }

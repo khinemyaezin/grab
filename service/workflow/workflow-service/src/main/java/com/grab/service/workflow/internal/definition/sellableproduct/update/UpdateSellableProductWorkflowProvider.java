@@ -16,7 +16,7 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.ResolvedV
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SyncInventoryItemsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SyncInventoryItemsStepResult;
-import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsUndo;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.UnpublishTargetsStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepRequest;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateProductStepRequest;
@@ -255,7 +255,7 @@ public final class UpdateSellableProductWorkflowProvider
         return new SyncInventoryItemsStepRequest(input.merchantId(), input.actorId(), List.copyOf(mapped));
     }
 
-    private static UnpublishTargetsUndo toUnpublishTargetsRequest(
+    private static UnpublishTargetsStepRequest toUnpublishTargetsRequest(
             StepContext<UpdateSellableProductInput> ctx,
             StepRef<UpdateProductStepResult> updateProductRef
     ) {
@@ -267,7 +267,7 @@ public final class UpdateSellableProductWorkflowProvider
             String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
             targets.add(new PublishedTarget(variantId, line.salesChannelId()));
         }
-        return new UnpublishTargetsUndo(input.merchantId(), input.productId(), List.copyOf(targets));
+        return new UnpublishTargetsStepRequest(input.merchantId(), input.productId(), List.copyOf(targets));
     }
 
     private static AssertPublicationTargetsStepRequest toAssertPublicationTargetsRequest(

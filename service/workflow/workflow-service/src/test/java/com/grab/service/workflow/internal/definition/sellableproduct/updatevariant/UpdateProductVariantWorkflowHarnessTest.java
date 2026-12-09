@@ -2,6 +2,7 @@ package com.grab.service.workflow.internal.definition.sellableproduct.updatevari
 
 import com.grab.service.contract.event.workflow.sellableproduct.shared.InventorySyncLineInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PricePair;
+import com.grab.service.contract.event.workflow.sellableproduct.shared.PriceRuleInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SharedSellableProductStepDescriptors;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.SyncInventoryItemsStepResult;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.UpsertVariantPricesStepResult;
@@ -29,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UpdateProductVariantWorkflowHarnessTest {
 
@@ -127,6 +129,82 @@ class UpdateProductVariantWorkflowHarnessTest {
                 new PricePair("var-100", "SKU-1-NEW", "ps-200")
         );
         assertThat(result.inventoryItemIds()).containsExactly("inv-200");
+    }
+
+    @Test
+    void validateStart_rejectsInvalidPriceAndInventoryLines() {
+        UpdateProductVariantInput badPriceRange = new UpdateProductVariantInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                "prod-100",
+                "var-100",
+                "SKU-1",
+                true,
+                new UpdateProductVariantInput.PriceInput(
+                        "Retail",
+                        "USD",
+                        BigDecimal.TEN,
+                        5,
+                        2,
+                        List.of(new PriceRuleInput("region", "US", "EQ", 1))
+                ),
+                List.of()
+        );
+        assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, badPriceRange))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("minQuantity must not exceed maxQuantity");
+
+        UpdateProductVariantInput unsupportedOp = new UpdateProductVariantInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                "prod-100",
+                "var-100",
+                "SKU-1",
+                true,
+                null,
+                List.of(new InventorySyncLineInput(
+                        "SKU-1",
+                        "loc-1",
+                        null,
+                        "UNKNOWN_OP",
+                        null,
+                        null
+                ))
+        );
+        assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, unsupportedOp))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unsupported inventory line op");
+
+        UpdateProductVariantInput duplicateAdjust = new UpdateProductVariantInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                "prod-100",
+                "var-100",
+                "SKU-1",
+                true,
+                null,
+                List.of(
+                        new InventorySyncLineInput(
+                                "SKU-1",
+                                "loc-1",
+                                "inv-1",
+                                "ADJUST",
+                                null,
+                                new InventorySyncLineInput.AdjustInventoryInput(5, "CORRECTION")
+                        ),
+                        new InventorySyncLineInput(
+                                "SKU-1",
+                                "loc-1",
+                                "inv-1",
+                                "ADJUST",
+                                null,
+                                new InventorySyncLineInput.AdjustInventoryInput(10, "CORRECTION")
+                        )
+                )
+        );
+        assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, duplicateAdjust))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Duplicate inventory ADJUST line");
     }
 
     private List<WorkflowDispatch> newDispatches(int cursor) {
