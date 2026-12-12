@@ -1,5 +1,6 @@
 package com.grab.service.channel.internal.adapter.outbound.http;
 
+import com.grab.authorization.infrastructure.transport.BearerTokenPropagationExchangeFilter;
 import io.netty.channel.ChannelOption;
 import org.slf4j.MDC;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -31,6 +32,7 @@ public class ChannelHttpClientsConfig {
                 .baseUrl(config.baseUrl())
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .filter(traceIdPropagationFilter())
+                .filter(BearerTokenPropagationExchangeFilter.propagateBearerToken())
                 .build();
     }
 

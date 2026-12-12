@@ -84,6 +84,11 @@
         </dependency>
         <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>authorization-infrastructure</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
             <artifactId>cart-adapter-persistence</artifactId>
             <version>${project.version}</version>
         </dependency>

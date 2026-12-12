@@ -9,6 +9,7 @@ public final class GrabOidcClaims {
     public static final String SCOPE_ID = "scope_id";
     public static final String ROLE = "role";
     public static final String AUTHORITIES = "authorities";
+    public static final String AUTHENTICATION_VERSION = "authentication_version";
     public static final String ONBOARDING_SCOPE = "seller:onboarding";
 
     private GrabOidcClaims() {}

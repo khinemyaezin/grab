@@ -3,6 +3,7 @@ package com.grab.service.merchandising.catalog.internal.config;
 import com.catalog.adapter.persistence.outbox.CatalogOutboxEvent;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.inbox.ProcessedEventRepository;
+import com.grab.framework.outbox.OutboxActorHeaderSupplier;
 import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.scheduling.SingletonJob;
 import com.grab.framework.scheduling.SingletonJobExecutor;
@@ -57,15 +58,18 @@ public class CatalogModuleOutboxConfig {
             @Qualifier("catalogTransactionManager") PlatformTransactionManager transactionManager,
             OutboxEventDispatcher dispatcher,
             Environment environment,
-            ObjectProvider<MeterRegistry> meters
+            ObjectProvider<MeterRegistry> meters,
+            ObjectProvider<OutboxActorHeaderSupplier> actorHeaderSupplierProvider
     ) {
         EntityManager entityManager = context.getEntityManagerByManagedType(CatalogOutboxEvent.class);
+        OutboxActorHeaderSupplier actorHeaderSupplier = actorHeaderSupplierProvider.getIfAvailable();
         return OutboxModule.builder("catalog", CatalogOutboxEvent.class, CatalogOutboxEvent::pending)
                 .entityManager(entityManager)
                 .transactionManager(transactionManager)
                 .dispatcher(dispatcher)
                 .properties(environment)
                 .meterRegistry(meters.getIfAvailable())
+                .actorHeaderSupplier(actorHeaderSupplier)
                 .build();
     }
 

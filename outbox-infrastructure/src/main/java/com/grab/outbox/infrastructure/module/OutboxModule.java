@@ -2,6 +2,7 @@ package com.grab.outbox.infrastructure.module;
 
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.outbox.JsonOutboxEventSerializer;
+import com.grab.framework.outbox.OutboxActorHeaderSupplier;
 import com.grab.framework.outbox.OutboxEntry;
 import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.outbox.OutboxEventSerializer;
@@ -77,7 +78,15 @@ public final class OutboxModule<T extends OutboxEntry<Long>> implements SmartLif
         delivery = new OutboxDeliveryEngine<>(store, serializer, builder.dispatcher, transactions, relay, outcomes,
                 cleaner::cleanupPublished, settings.batchSize(), settings.claimTimeout(), clock);
         administration = new OutboxAdministrationService<>(module, store, transactions, clock);
-        producer = new JpaOutboxDomainEventProducer<>(module, store, serializer, builder.rowFactory, relay, clock);
+        producer = new JpaOutboxDomainEventProducer<>(
+                module,
+                store,
+                serializer,
+                builder.rowFactory,
+                relay,
+                clock,
+                builder.actorHeaderSupplier
+        );
         cleanupJob = new SingletonJob(prefix + ".cleanup", settings.cleanupLockAtMostFor(),
                 settings.cleanupLockAtLeastFor());
         OutboxRelays.bind(relay, delivery);
@@ -149,6 +158,7 @@ public final class OutboxModule<T extends OutboxEntry<Long>> implements SmartLif
         private OutboxEventDispatcher dispatcher;
         private PropertyResolver properties;
         private MeterRegistry meterRegistry;
+        private OutboxActorHeaderSupplier actorHeaderSupplier;
 
         private Builder(String module, Class<T> entityType, OutboxRowFactory<T> rowFactory) {
             this.module = Objects.requireNonNull(module, "module");
@@ -182,6 +192,11 @@ public final class OutboxModule<T extends OutboxEntry<Long>> implements SmartLif
 
         public Builder<T> meterRegistry(MeterRegistry value) {
             meterRegistry = value;
+            return this;
+        }
+
+        public Builder<T> actorHeaderSupplier(OutboxActorHeaderSupplier value) {
+            actorHeaderSupplier = value;
             return this;
         }
 

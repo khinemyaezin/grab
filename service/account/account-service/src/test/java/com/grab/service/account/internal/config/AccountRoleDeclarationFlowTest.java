@@ -18,6 +18,7 @@ import com.grab.framework.security.role.RoleDeclaration;
 import com.grab.framework.security.role.RolePermissionReference;
 import com.grab.outbox.redpanda.adapter.OutboxRedpandaAutoConfiguration;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
+import com.grab.redpanda.adapter.consumer.InboundMessageReader;
 import com.grab.redpanda.adapter.consumer.RedpandaConsumerListener;
 import com.grab.scheduling.infrastructure.LocalSingletonJobExecutor;
 import com.grab.service.account.identity.internal.adapter.inbound.event.IdentityRoleDeclarationRegistrationListener;
@@ -78,7 +79,10 @@ import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -357,6 +361,14 @@ class AccountRoleDeclarationFlowTest {
         @Bean
         RecordingStringKafkaTemplate redpandaKafkaTemplate() {
             return new RecordingStringKafkaTemplate();
+        }
+
+        @Bean
+        InboundMessageReader redpandaInboundMessageReader() {
+            Instant fixedNow = Instant.parse("2026-12-03T12:05:00Z");
+            Clock fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC);
+            Duration replayWindow = Duration.ofDays(7);
+            return new InboundMessageReader(replayWindow, fixedClock);
         }
 
         @Bean

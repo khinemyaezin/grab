@@ -12,6 +12,7 @@ public final class BrokerHeaders {
     public static final String TARGET_RECIPIENT_ID = "target-recipient-id";
     public static final String TARGET_SCOPE_ID = "target-scope-id";
     public static final String EVENT_NAME = "event-name";
+    public static final String ACTOR = "X-Authenticated-Actor";
 
     private BrokerHeaders() {
     }

@@ -19,6 +19,7 @@ import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCo
 import org.springframework.security.oauth2.client.web.AuthorizationRequestRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -40,18 +41,23 @@ class SellerOidcSecurityConfig {
     private static final Logger LOG = Loggers.getLogger(SellerOidcSecurityConfig.class);
 
     @Bean
+    OAuth2AuthorizedClientRepository sellerAuthorizedClientRepository() {
+        return new HttpSessionOAuth2AuthorizedClientRepository();
+    }
+
+    @Bean
     SecurityFilterChain sellerOidcSecurity(HttpSecurity http,
                                            SellerOidcProperties properties,
                                            List<SellerModuleSecurityConfigurer> modules,
                                            DefaultOAuth2AuthorizationRequestResolver requests,
                                            OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> codeClient,
+                                           OAuth2AuthorizedClientRepository clients,
                                            SellerOidcUserService oidcUserService,
                                            AuthenticationEntryPoint entryPoint,
                                            AccessDeniedHandler deniedHandler,
                                            CorsProperties corsProperties,
                                            MeterRegistry metrics
     ) throws Exception {
-        HttpSessionOAuth2AuthorizedClientRepository clients = new HttpSessionOAuth2AuthorizedClientRepository();
         AuthorizationRequestRepository<OAuth2AuthorizationRequest> authorizationRequests =
                 new StateKeyedHttpSessionAuthorizationRequestRepository();
         UrlBasedCorsConfigurationSource source = sellerCors(corsProperties);

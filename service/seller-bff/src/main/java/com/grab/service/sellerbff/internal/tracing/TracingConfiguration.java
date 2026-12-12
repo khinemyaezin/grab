@@ -5,6 +5,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.task.TaskDecorator;
+import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @Configuration(proxyBeanMethods = false)
 public class TracingConfiguration {
@@ -20,7 +23,12 @@ public class TracingConfiguration {
 
     @Bean
     public TaskDecorator mdcCopyingTaskDecorator() {
-        return new MdcCopyingTaskDecorator();
+        TaskDecorator mdcDecorator = new MdcCopyingTaskDecorator();
+        return runnable -> {
+            SecurityContext capturedContext = SecurityContextHolder.getContext();
+            Runnable mdcWrapped = mdcDecorator.decorate(runnable);
+            return DelegatingSecurityContextRunnable.create(mdcWrapped, capturedContext);
+        };
     }
 
     @Bean

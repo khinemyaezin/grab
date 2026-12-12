@@ -1,5 +1,6 @@
 package com.grab.outbox.redpanda.adapter;
 
+import com.grab.framework.messaging.consumer.BrokerActorContextRunner;
 import com.grab.framework.messaging.consumer.BrokerMessageHandler;
 import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
 import org.springframework.beans.factory.ObjectProvider;
@@ -60,9 +61,11 @@ public class OutboxRedpandaAutoConfiguration {
     @ConditionalOnMissingBean(BrokerMessageHandler.class)
     BrokerMessageHandler outboxContextRedpandaMessageHandler(
             RedpandaEventContractRegistry contractRegistry,
-            ApplicationEventPublisher applicationEventPublisher
+            ApplicationEventPublisher applicationEventPublisher,
+            ObjectProvider<BrokerActorContextRunner> actorContextRunnerProvider
     ) {
-        return new OutboxContextRedpandaMessageHandler(contractRegistry, applicationEventPublisher);
+        BrokerActorContextRunner runner = actorContextRunnerProvider.getIfAvailable();
+        return new OutboxContextRedpandaMessageHandler(contractRegistry, applicationEventPublisher, runner);
     }
 
     static final class ConsumerGroupConfiguredCondition extends SpringBootCondition {
