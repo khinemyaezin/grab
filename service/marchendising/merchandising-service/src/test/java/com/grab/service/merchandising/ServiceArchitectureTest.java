@@ -1,5 +1,6 @@
 package com.grab.service.merchandising;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.service.merchandising.catalog.internal.config.CatalogReadTransactional;
@@ -20,6 +21,8 @@ import jakarta.persistence.MappedSuperclass;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.jpa.repository.JpaContext;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RestController;
@@ -144,6 +147,43 @@ class ServiceArchitectureTest {
                 );
 
         kafkaConfinedToInternalConfig.check(classes);
+    }
+
+    @Test
+    void applicationAndCqrsHandlers_mustNotUseScopeAnnotationsOrSecurityContextHolder() {
+        ClassFileImporter importer = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS);
+        JavaClasses classes = importer.importPackages(
+                PACKAGE,
+                "com.catalog.application",
+                "com.inventory.application",
+                "com.pricing.application"
+        );
+
+        ArchRule noSecurityContextHolder = ArchRuleDefinition.noClasses()
+                .that().resideInAnyPackage(
+                        "..command.handler..",
+                        "..query.handler..",
+                        "com.catalog.application..",
+                        "com.inventory.application..",
+                        "com.pricing.application.."
+                )
+                .should().dependOnClassesThat()
+                .areAssignableTo(SecurityContextHolder.class);
+
+        ArchRule noScopeMethodAnnotations = ArchRuleDefinition.noMethods()
+                .that().areDeclaredInClassesThat().resideInAnyPackage(
+                        "..command.handler..",
+                        "..query.handler..",
+                        "com.catalog.application..",
+                        "com.inventory.application..",
+                        "com.pricing.application.."
+                )
+                .should().beAnnotatedWith(RequireScope.class)
+                .orShould().beAnnotatedWith(PreAuthorize.class);
+
+        noSecurityContextHolder.check(classes);
+        noScopeMethodAnnotations.check(classes);
     }
 
     private static JavaClasses importProductionClasses() {

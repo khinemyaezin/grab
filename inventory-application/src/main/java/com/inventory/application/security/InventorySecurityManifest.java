@@ -1,7 +1,7 @@
 package com.inventory.application.security;
 
-import com.grab.framework.security.SecurityDependency;
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.SecurityDependency;
+import com.grab.security.core.SecurityManifest;
 
 import java.util.List;
 

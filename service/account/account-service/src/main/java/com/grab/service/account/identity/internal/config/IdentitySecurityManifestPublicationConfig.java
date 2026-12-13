@@ -1,8 +1,8 @@
 package com.grab.service.account.identity.internal.config;
 
 import com.grab.service.contract.event.account.identity.IdentitySecurityManifestDeclaredIntegrationEvent;
-import com.grab.framework.security.SecurityManifestPublicationPort;
-import com.grab.framework.security.SecurityManifestPublicationQueryPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
 import com.identity.application.port.inbound.GetIdentitySecurityManifestPublicationStatusUseCase;
 import com.identity.application.port.inbound.PublishIdentitySecurityManifestUseCase;
 import com.identity.application.service.GetIdentitySecurityManifestPublicationStatusService;

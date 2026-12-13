@@ -4,7 +4,10 @@ import com.catalog.application.model.read.GetVariantOptionsByNameQuery;
 import com.catalog.application.model.read.GetVariantTypesByNameQuery;
 import com.catalog.application.model.read.VariantOptionResult;
 import com.catalog.application.model.read.VariantTypeResult;
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.inventory.application.security.InventoryScopeManifest;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.catalog.VariantOptionHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.VariantTypeHttpResponse;
 import com.grab.service.merchandising.catalog.internal.adapter.inbound.http.mapper.VariantDefinitionHttpMapper;
@@ -33,6 +36,11 @@ public class CatalogVariantDefinitionHttpAdapter {
     }
 
     @GetMapping("/types")
+    @RequireScope(allowedScopes = {
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY
+    })
     public ResponseEntity<List<VariantTypeHttpResponse>> listVariantTypes(@RequestParam(required = false) String name) {
         GetVariantTypesByNameQuery query = mapper.toTypesQuery(name);
         VariantTypeResult result = queryBus.dispatch(query);
@@ -43,6 +51,11 @@ public class CatalogVariantDefinitionHttpAdapter {
     }
 
     @GetMapping("/options")
+    @RequireScope(allowedScopes = {
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY
+    })
     public ResponseEntity<List<VariantOptionHttpResponse>> listVariantOptions(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String variantTypeId) {

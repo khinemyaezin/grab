@@ -5,6 +5,7 @@ import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.framework.logger.slf4j.TraceContext;
+import com.grab.framework.outbox.OutboxActorHeaderSupplier;
 import com.grab.framework.outbox.OutboxEntry;
 import com.grab.framework.outbox.OutboxEventHeaders;
 import com.grab.framework.outbox.OutboxEventSerializer;
@@ -29,6 +30,7 @@ public final class JpaOutboxDomainEventProducer<T extends OutboxEntry<ID>, ID> i
     private final OutboxRowFactory<T> rowFactory;
     private final OutboxRelay<ID> relay;
     private final Clock clock;
+    private final OutboxActorHeaderSupplier actorHeaderSupplier;
 
     public JpaOutboxDomainEventProducer(
             String module,
@@ -37,7 +39,7 @@ public final class JpaOutboxDomainEventProducer<T extends OutboxEntry<ID>, ID> i
             OutboxRowFactory<T> rowFactory,
             OutboxRelay<ID> relay
     ) {
-        this(module, outboxStore, serializer, rowFactory, relay, Clock.systemUTC());
+        this(module, outboxStore, serializer, rowFactory, relay, Clock.systemUTC(), null);
     }
 
     public JpaOutboxDomainEventProducer(
@@ -46,7 +48,8 @@ public final class JpaOutboxDomainEventProducer<T extends OutboxEntry<ID>, ID> i
             OutboxEventSerializer serializer,
             OutboxRowFactory<T> rowFactory,
             OutboxRelay<ID> relay,
-            Clock clock
+            Clock clock,
+            OutboxActorHeaderSupplier actorHeaderSupplier
     ) {
         this.module = module;
         this.outboxStore = outboxStore;
@@ -54,6 +57,7 @@ public final class JpaOutboxDomainEventProducer<T extends OutboxEntry<ID>, ID> i
         this.rowFactory = rowFactory;
         this.relay = relay == null ? OutboxRelay.noop() : relay;
         this.clock = clock == null ? Clock.systemUTC() : clock;
+        this.actorHeaderSupplier = actorHeaderSupplier;
     }
 
     @Override
@@ -75,7 +79,8 @@ public final class JpaOutboxDomainEventProducer<T extends OutboxEntry<ID>, ID> i
 
     private T toRow(String aggregateType, String aggregateId, Event event, Instant now) {
         UUID eventId = UUID.randomUUID();
-        SerializedEvent serialized = stampHeaders(serializer.serialize(event), eventId);
+        String encodedActor = actorHeaderSupplier == null ? null : actorHeaderSupplier.currentEncodedActor();
+        SerializedEvent serialized = stampHeaders(serializer.serialize(event), eventId, encodedActor);
         return rowFactory.create(eventId, aggregateType, aggregateId, serialized, now);
     }
 
@@ -108,11 +113,14 @@ public final class JpaOutboxDomainEventProducer<T extends OutboxEntry<ID>, ID> i
         });
     }
 
-    private static SerializedEvent stampHeaders(SerializedEvent serialized, UUID eventId) {
+    private static SerializedEvent stampHeaders(SerializedEvent serialized, UUID eventId, String encodedActor) {
         String headers = OutboxEventHeaders.mergeEventId(serialized.headers(), eventId);
         String traceId = TraceContext.current();
         if (traceId != null && !traceId.isBlank()) {
             headers = OutboxEventHeaders.mergeTraceId(headers, traceId);
+        }
+        if (encodedActor != null && !encodedActor.isBlank()) {
+            headers = OutboxEventHeaders.mergeActor(headers, encodedActor);
         }
         return new SerializedEvent(
                 serialized.eventType(),

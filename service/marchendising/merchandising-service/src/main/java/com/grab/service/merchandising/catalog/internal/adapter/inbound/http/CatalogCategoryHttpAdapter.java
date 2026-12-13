@@ -11,10 +11,14 @@ import com.catalog.application.model.read.GetCategoryTreeQuery;
 import com.catalog.application.model.write.DeleteCategoryCommand;
 import com.catalog.application.model.write.SaveCategoryCommand;
 import com.catalog.application.model.write.SaveCategoryResult;
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.grab.security.core.scope.ScopeHierarchyGraph;
+import com.inventory.application.security.InventoryScopeManifest;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.catalog.CatalogCategoryHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.CategoryTreeNodeHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.CreateCategoryHttpRequest;
@@ -71,6 +75,7 @@ public class CatalogCategoryHttpAdapter {
     }
 
     @PostMapping
+    @RequireScope(allowedScopes = ScopeHierarchyGraph.ROOT_SCOPE_KEY)
     public ResponseEntity<CatalogCategoryHttpResponse> createCategory(@RequestBody CreateCategoryHttpRequest request) {
         SaveCategoryCommand command = saveCategoryMapper.toCommand(request);
         SaveCategoryResult result = commandBus.dispatch(command);
@@ -78,6 +83,7 @@ public class CatalogCategoryHttpAdapter {
     }
 
     @DeleteMapping("/{categoryId}")
+    @RequireScope(allowedScopes = ScopeHierarchyGraph.ROOT_SCOPE_KEY)
     public ResponseEntity<Void> deleteCategory(@PathVariable String categoryId) {
         DeleteCategoryCommand command = deleteCategoryMapper.toCommand(categoryId);
         commandBus.dispatch(command);
@@ -85,6 +91,11 @@ public class CatalogCategoryHttpAdapter {
     }
 
     @GetMapping("/{categoryId}")
+    @RequireScope(allowedScopes = {
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY
+    })
     public ResponseEntity<CatalogCategoryHttpResponse> findCategoryById(@PathVariable String categoryId) {
         GetCategoryQuery query = getCategoryMapper.toQuery(categoryId);
         try {
@@ -102,6 +113,11 @@ public class CatalogCategoryHttpAdapter {
     }
 
     @GetMapping("/tree")
+    @RequireScope(allowedScopes = {
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY
+    })
     public ResponseEntity<CategoryTreeNodeHttpResponse> getCategoryTree(
             @RequestParam(required = false) String rootCategoryId) {
         GetCategoryTreeQuery query = getCategoryTreeMapper.toQuery(rootCategoryId);
@@ -113,6 +129,11 @@ public class CatalogCategoryHttpAdapter {
     }
 
     @GetMapping("/{categoryId}/children")
+    @RequireScope(allowedScopes = {
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY
+    })
     public ResponseEntity<List<CatalogCategoryHttpResponse>> getChildCategories(@PathVariable String categoryId) {
         GetCategoryChildrenQuery query = getCategoryChildrenMapper.toQuery(categoryId);
         CategoryChildrenResult result = queryBus.dispatch(query);
@@ -120,6 +141,11 @@ public class CatalogCategoryHttpAdapter {
     }
 
     @GetMapping("/leaves")
+    @RequireScope(allowedScopes = {
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY
+    })
     public ResponseEntity<List<CatalogCategoryHttpResponse>> getLeafCategories(
             @RequestParam(required = false) String name) {
         GetCategoryLeafNodesByNameQuery query = getCategoryLeavesMapper.toQuery(name);

@@ -1,7 +1,10 @@
 package com.grab.service.channel.saleschannel.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.service.channel.saleschannel.internal.security.SalesChannelScopeTargetResolver;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.CreatePublishableKeyHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.ResolvePublishableKeyHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.RevokePublishableKeyHttpMapper;
@@ -51,6 +54,11 @@ public class PublishableApiKeyHttpAdapter {
     }
 
     @PostMapping("/{salesChannelId}/keys")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            resourceType = SalesChannelScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "salesChannelId"
+    )
     public ResponseEntity<PublishableKeyHttpResponse> createPublishableKey(
             @PathVariable String salesChannelId,
             @RequestBody CreatePublishableKeyHttpRequest request) {
@@ -63,6 +71,11 @@ public class PublishableApiKeyHttpAdapter {
     }
 
     @DeleteMapping("/{salesChannelId}/keys/{keyId}")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            resourceType = SalesChannelScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "salesChannelId"
+    )
     public ResponseEntity<Void> revokePublishableKey(
             @PathVariable String salesChannelId,
             @PathVariable String keyId) {
@@ -72,6 +85,7 @@ public class PublishableApiKeyHttpAdapter {
     }
 
     @GetMapping("/keys/resolve")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<KeyResolutionHttpResponse> resolveKey(@RequestParam String rawToken) {
         ResolvePublishableKeyQuery query = resolveKeyMapper.toQuery(rawToken);
         Optional<ResolvedPublishableKeyView> key = queryBus.dispatch(query);

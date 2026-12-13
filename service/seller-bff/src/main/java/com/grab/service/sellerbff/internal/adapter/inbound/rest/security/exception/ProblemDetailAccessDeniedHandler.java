@@ -29,10 +29,9 @@ public class ProblemDetailAccessDeniedHandler implements AccessDeniedHandler {
         if (response.isCommitted()) {
             return;
         }
-        boolean contextRequired = ex instanceof SellerContextRequiredException;
-        HttpStatus status = contextRequired ? HttpStatus.CONFLICT : HttpStatus.FORBIDDEN;
-        String detail = contextRequired ? ex.getMessage() : "Access denied";
-        String code = contextRequired ? "idt.service.auth.access_context_required" : "idt.service.auth.access_denied";
+        HttpStatus status = HttpStatus.FORBIDDEN;
+        String detail = "Access denied";
+        String code = "idt.service.auth.access_denied";
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setProperty("code", code);
         problem.setProperty("args", Map.of());

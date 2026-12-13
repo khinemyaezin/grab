@@ -1,6 +1,6 @@
 package com.identity.domain.valueobject;
 
-import com.grab.framework.security.AccessContext;
+import com.grab.security.core.AccessContext;
 
 import java.time.Instant;
 import java.util.Optional;

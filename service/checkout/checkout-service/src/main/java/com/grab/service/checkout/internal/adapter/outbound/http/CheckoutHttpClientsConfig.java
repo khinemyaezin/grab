@@ -1,5 +1,6 @@
 package com.grab.service.checkout.internal.adapter.outbound.http;
 
+import com.grab.security.adapter.transport.BearerTokenPropagationExchangeFilter;
 import io.netty.channel.ChannelOption;
 import org.slf4j.MDC;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -41,6 +42,7 @@ public class CheckoutHttpClientsConfig {
                 .baseUrl(config.baseUrl())
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .filter(traceIdPropagationFilter())
+                .filter(BearerTokenPropagationExchangeFilter.propagateBearerToken())
                 .build();
     }
 

@@ -3,6 +3,8 @@ package com.grab.outbox.infrastructure.adapter.out.jpa;
 import com.grab.framework.domain.Event;
 import com.grab.framework.logger.slf4j.TraceContext;
 import com.grab.framework.outbox.ClaimedOutboxEvent;
+import com.grab.framework.outbox.OutboxActorHeaderSupplier;
+import com.grab.framework.outbox.OutboxEventHeaders;
 import com.grab.framework.outbox.OutboxEventSerializer;
 import com.grab.framework.outbox.OutboxRelay;
 import com.grab.framework.outbox.OutboxWorkHandler;
@@ -16,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -93,6 +96,31 @@ class JpaOutboxDomainEventProducerTest {
         assertFalse(stamped.headers().equals("{}"));
         assertTrue(stamped.headers().contains("\"eventId\""));
         assertEquals("type", stamped.eventType());
+    }
+
+    @Test
+    void produce_withActorSupplier_stampsActorIntoHeaders() {
+        JpaOutboxDomainEventProducer<StubOutboxEvent, Long> actorAwareProducer =
+                new JpaOutboxDomainEventProducer<>(
+                        "test",
+                        outboxStore,
+                        serializer,
+                        rowFactory,
+                        relay,
+                        Clock.systemUTC(),
+                        () -> "encoded-actor-payload"
+                );
+        Event event = new DummyEvent();
+        SerializedEvent serialized = new SerializedEvent("type", "payload", 1, "{}");
+        when(serializer.serialize(event)).thenReturn(serialized);
+        ArgumentCaptor<SerializedEvent> captor = ArgumentCaptor.forClass(SerializedEvent.class);
+        when(rowFactory.create(any(UUID.class), eq("Product"), eq("p-1"), captor.capture(), any(Instant.class)))
+                .thenReturn(new StubOutboxEvent(1L, "{}"));
+
+        actorAwareProducer.produce("Product", "p-1", List.of(event));
+
+        SerializedEvent stamped = captor.getValue();
+        assertEquals("encoded-actor-payload", OutboxEventHeaders.extractActor(stamped.headers()));
     }
 
     @Test

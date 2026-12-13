@@ -1,9 +1,12 @@
 package com.grab.service.account.merchant.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.grab.service.account.internal.config.AccountAuthorizationConfig;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ChangeMerchantLifecycleHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetC2CApplicationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetFirstPartyRetailerApplicationHttpMapper;
@@ -103,6 +106,11 @@ public class MerchantHttpAdapter {
     }
 
     @PostMapping("/{merchantId}/approve")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<MerchantHttpResponse> approveMerchant(
             @PathVariable String merchantId,
             @RequestParam String actorId) {
@@ -114,6 +122,11 @@ public class MerchantHttpAdapter {
     }
 
     @PostMapping("/{merchantId}/reject")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<MerchantHttpResponse> rejectMerchant(
             @PathVariable String merchantId,
             @RequestParam String actorId,
@@ -126,6 +139,11 @@ public class MerchantHttpAdapter {
     }
 
     @PostMapping("/{merchantId}/request-changes")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<MerchantHttpResponse> requestChanges(
             @PathVariable String merchantId,
             @RequestParam String actorId,
@@ -138,6 +156,11 @@ public class MerchantHttpAdapter {
     }
 
     @PostMapping("/{merchantId}/suspend")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<MerchantHttpResponse> suspendMerchant(
             @PathVariable String merchantId,
             @RequestParam String actorId,
@@ -150,6 +173,11 @@ public class MerchantHttpAdapter {
     }
 
     @PostMapping("/{merchantId}/reactivate")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<MerchantHttpResponse> reactivateMerchant(
             @PathVariable String merchantId,
             @RequestParam String actorId) {
@@ -161,6 +189,11 @@ public class MerchantHttpAdapter {
     }
 
     @PostMapping("/{merchantId}/close")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<MerchantHttpResponse> closeMerchant(
             @PathVariable String merchantId,
             @RequestParam String actorId) {
@@ -172,6 +205,7 @@ public class MerchantHttpAdapter {
     }
 
     @PutMapping("/{merchantId}/profile")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<MerchantHttpResponse> updateProfile(
             @PathVariable String merchantId,
             @RequestBody UpdateMerchantProfileHttpRequest request) {
@@ -181,6 +215,7 @@ public class MerchantHttpAdapter {
     }
 
     @GetMapping("/{merchantId}")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<MerchantHttpResponse> findMerchantById(
             @PathVariable String merchantId,
             @RequestParam(required = false) String actorId,
@@ -215,6 +250,11 @@ public class MerchantHttpAdapter {
     }
 
     @GetMapping("/review-queue")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<List<MerchantHttpResponse>> listReviewQueue(@RequestParam(required = false) String status) {
         ListMerchantReviewQueueQuery query = listReviewQueueMapper.toQuery(status);
         List<MerchantAccountResult> results = queryBus.dispatch(query);

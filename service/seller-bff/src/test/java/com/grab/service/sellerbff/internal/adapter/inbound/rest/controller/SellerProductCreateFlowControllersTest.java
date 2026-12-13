@@ -1,7 +1,7 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.controller;
 
-import com.grab.framework.security.AccessContext;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.FacilityLocationModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.ProductMediaUploadModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.ProductModelAssembler;

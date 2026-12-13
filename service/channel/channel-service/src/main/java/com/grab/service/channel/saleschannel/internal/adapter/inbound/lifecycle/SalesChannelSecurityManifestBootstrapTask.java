@@ -5,7 +5,7 @@ import com.grab.service.channel.internal.bootstrap.PublicationBootstrapOutcome;
 import com.grab.framework.bootstrap.BootstrapTask;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.scheduling.SingletonJobExecutor;
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;

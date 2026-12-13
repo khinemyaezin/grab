@@ -1,9 +1,15 @@
 package com.grab.service.merchandising.inventory.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.grab.service.merchandising.inventory.internal.security.BinScopeTargetResolver;
+import com.grab.service.merchandising.inventory.internal.security.LocationScopeTargetResolver;
+import com.grab.service.merchandising.inventory.internal.security.ZoneScopeTargetResolver;
+import com.inventory.application.security.InventoryScopeManifest;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.inventory.CreateFacilityBinHttpRequest;
 import com.grab.service.contract.http.merchandising.inventory.CreateFacilityLocationHttpRequest;
 import com.grab.service.contract.http.merchandising.inventory.CreateFacilityZoneHttpRequest;
@@ -61,6 +67,7 @@ public class InventoryFacilityHttpAdapter {
     }
 
     @GetMapping("/locations")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<FacilityLocationPageHttpResponse> searchLocations(
             @RequestParam(required = false) String merchantId,
             @RequestParam(required = false) String query,
@@ -77,6 +84,7 @@ public class InventoryFacilityHttpAdapter {
     }
 
     @PostMapping("/locations")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "request.merchantId")
     public ResponseEntity<FacilityLocationHttpResponse> createLocation(
             @RequestBody CreateFacilityLocationHttpRequest request) {
         CreateLocationCommand command = mapper.toCreateLocationCommand(request);
@@ -85,24 +93,44 @@ public class InventoryFacilityHttpAdapter {
     }
 
     @PostMapping("/locations/{locationId}/activate")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = LocationScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "locationId"
+    )
     public ResponseEntity<Void> activateLocation(@PathVariable String locationId) {
         commandBus.dispatch(mapper.toActivateLocationCommand(locationId));
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/locations/{locationId}/deactivate")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = LocationScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "locationId"
+    )
     public ResponseEntity<Void> deactivateLocation(@PathVariable String locationId) {
         commandBus.dispatch(mapper.toDeactivateLocationCommand(locationId));
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/locations/{locationId}")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = LocationScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "locationId"
+    )
     public ResponseEntity<Void> deleteLocation(@PathVariable String locationId) {
         commandBus.dispatch(mapper.toDeleteLocationCommand(locationId));
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/locations/{locationId}")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = LocationScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "locationId"
+    )
     public ResponseEntity<FacilityLocationHttpResponse> findLocationById(@PathVariable String locationId) {
         GetLocationQuery query = mapper.toLocationQuery(locationId);
         try {
@@ -120,6 +148,11 @@ public class InventoryFacilityHttpAdapter {
     }
 
     @PostMapping("/locations/{locationId}/zones")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = LocationScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "locationId"
+    )
     public ResponseEntity<FacilityZoneHttpResponse> createZone(
             @PathVariable String locationId,
             @RequestBody CreateFacilityZoneHttpRequest request) {
@@ -129,24 +162,44 @@ public class InventoryFacilityHttpAdapter {
     }
 
     @PostMapping("/zones/{zoneId}/activate")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = ZoneScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "zoneId"
+    )
     public ResponseEntity<Void> activateZone(@PathVariable String zoneId) {
         commandBus.dispatch(mapper.toActivateZoneCommand(zoneId));
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/zones/{zoneId}/deactivate")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = ZoneScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "zoneId"
+    )
     public ResponseEntity<Void> deactivateZone(@PathVariable String zoneId) {
         commandBus.dispatch(mapper.toDeactivateZoneCommand(zoneId));
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/zones/{zoneId}")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = ZoneScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "zoneId"
+    )
     public ResponseEntity<Void> deleteZone(@PathVariable String zoneId) {
         commandBus.dispatch(mapper.toDeleteZoneCommand(zoneId));
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/zones/{zoneId}")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = ZoneScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "zoneId"
+    )
     public ResponseEntity<FacilityZoneHttpResponse> findZoneById(@PathVariable String zoneId) {
         GetZoneQuery query = mapper.toZoneQuery(zoneId);
         try {
@@ -164,6 +217,11 @@ public class InventoryFacilityHttpAdapter {
     }
 
     @PostMapping("/zones/{zoneId}/bins")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = ZoneScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "zoneId"
+    )
     public ResponseEntity<FacilityBinHttpResponse> createBin(
             @PathVariable String zoneId,
             @RequestBody CreateFacilityBinHttpRequest request) {
@@ -173,24 +231,44 @@ public class InventoryFacilityHttpAdapter {
     }
 
     @PostMapping("/bins/{binId}/activate")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = BinScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "binId"
+    )
     public ResponseEntity<Void> activateBin(@PathVariable String binId) {
         commandBus.dispatch(mapper.toActivateBinCommand(binId));
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/bins/{binId}/deactivate")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = BinScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "binId"
+    )
     public ResponseEntity<Void> deactivateBin(@PathVariable String binId) {
         commandBus.dispatch(mapper.toDeactivateBinCommand(binId));
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/bins/{binId}")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = BinScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "binId"
+    )
     public ResponseEntity<Void> deleteBin(@PathVariable String binId) {
         commandBus.dispatch(mapper.toDeleteBinCommand(binId));
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/bins/{binId}")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = BinScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "binId"
+    )
     public ResponseEntity<FacilityBinHttpResponse> findBinById(@PathVariable String binId) {
         GetBinQuery query = mapper.toBinQuery(binId);
         try {

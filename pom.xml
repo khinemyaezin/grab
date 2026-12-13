@@ -17,6 +17,7 @@
         <module>outbox-infrastructure</module>
         <module>outbox-redpanda-adapter</module>
         <module>scheduling-infrastructure</module>
+        <module>security</module>
         <module>manifest-adapter-persistence</module>
         <module>workflow-domain</module>
         <module>workflow-infrastructure</module>

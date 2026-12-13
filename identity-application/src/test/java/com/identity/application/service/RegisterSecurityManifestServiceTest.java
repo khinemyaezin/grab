@@ -1,7 +1,7 @@
 package com.identity.application.service;
 
 import com.grab.framework.id.impl.CommonId;
-import com.grab.framework.security.*;
+import com.grab.security.core.*;
 import com.identity.application.model.write.RegisterSecurityManifestCommand;
 import com.identity.application.model.write.RegisterSecurityManifestResult;
 import com.identity.application.model.write.RevalidateSecurityManifestCommand;

@@ -1,6 +1,6 @@
 package com.grab.service.account.identity.internal.command.handler;
 
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.grab.service.account.identity.internal.config.IdentityTransactional;
 import com.grab.service.account.shared.security.SecurityManifestPublicationRetryable;
 import com.grab.framework.cqrs.command.CommandHandler;

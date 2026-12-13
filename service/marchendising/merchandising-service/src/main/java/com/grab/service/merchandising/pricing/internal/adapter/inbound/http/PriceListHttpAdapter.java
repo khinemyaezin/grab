@@ -1,9 +1,11 @@
 package com.grab.service.merchandising.pricing.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.pricing.CreatePriceListHttpRequest;
 import com.grab.service.contract.http.merchandising.pricing.PriceListHttpResponse;
 import com.grab.service.merchandising.pricing.internal.adapter.inbound.http.mapper.PriceListHttpMapper;
@@ -42,6 +44,7 @@ public class PriceListHttpAdapter {
     }
 
     @PostMapping
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<PriceListHttpResponse> createPriceList(@RequestBody CreatePriceListHttpRequest request) {
         CreatePriceListCommand command = mapper.toCommand(request);
         PriceListResult result = commandBus.dispatch(command);
@@ -49,6 +52,7 @@ public class PriceListHttpAdapter {
     }
 
     @GetMapping("/{priceListId}")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<PriceListHttpResponse> findPriceListById(@PathVariable String priceListId) {
         GetPriceListQuery query = mapper.toQuery(priceListId);
         try {
@@ -66,6 +70,7 @@ public class PriceListHttpAdapter {
     }
 
     @GetMapping
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<List<PriceListHttpResponse>> listPriceLists() {
         ListPriceListsQuery query = mapper.toListQuery();
         List<PriceListResult> results = queryBus.dispatch(query);

@@ -2,7 +2,7 @@ package com.identity.application.service;
 
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.SecurityManifest;
 import com.identity.application.model.write.RegisterSecurityManifestCommand;
 import com.identity.application.model.write.RegisterSecurityManifestResult;
 import com.identity.application.port.inbound.RegisterSecurityManifestUseCase;

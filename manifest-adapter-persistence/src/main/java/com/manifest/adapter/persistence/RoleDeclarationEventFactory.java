@@ -1,7 +1,7 @@
 package com.manifest.adapter.persistence;
 
 import com.grab.framework.domain.Event;
-import com.grab.framework.security.role.RoleDeclarationPublicationEnvelope;
+import com.grab.security.core.role.RoleDeclarationPublicationEnvelope;
 
 @FunctionalInterface
 public interface RoleDeclarationEventFactory {

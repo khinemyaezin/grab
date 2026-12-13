@@ -1,6 +1,6 @@
 package com.identity.domain.model;
 
-import com.grab.framework.security.AuthorityDefinition;
+import com.grab.security.core.AuthorityDefinition;
 import com.grab.framework.id.impl.CommonId;
 import com.identity.domain.aggregate.Authority;
 import org.junit.jupiter.api.Test;

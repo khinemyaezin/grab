@@ -12,14 +12,20 @@ import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.FormHttpMessageConverter;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProvider;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProviderBuilder;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
 import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.RestClientRefreshTokenTokenResponseClient;
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.core.AuthenticationMethod;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -149,7 +155,32 @@ class SellerOidcClientConfig {
     @Bean
     OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> sellerAuthorizationCodeClient(
             ClientHttpRequestFactory sellerIssuerRequests) {
-        RestClient restClient = RestClient.builder()
+        RestClient restClient = newTokenRestClient(sellerIssuerRequests);
+        RestClientAuthorizationCodeTokenResponseClient client =
+                new RestClientAuthorizationCodeTokenResponseClient();
+        client.setRestClient(restClient);
+        return client;
+    }
+
+    @Bean
+    OAuth2AuthorizedClientManager sellerAuthorizedClientManager(
+            ClientRegistrationRepository registrations,
+            OAuth2AuthorizedClientRepository authorizedClients,
+            ClientHttpRequestFactory sellerIssuerRequests) {
+        RestClient restClient = newTokenRestClient(sellerIssuerRequests);
+        RestClientRefreshTokenTokenResponseClient refreshClient = new RestClientRefreshTokenTokenResponseClient();
+        refreshClient.setRestClient(restClient);
+        OAuth2AuthorizedClientProvider provider = OAuth2AuthorizedClientProviderBuilder.builder()
+                .refreshToken(config -> config.accessTokenResponseClient(refreshClient))
+                .build();
+        DefaultOAuth2AuthorizedClientManager manager =
+                new DefaultOAuth2AuthorizedClientManager(registrations, authorizedClients);
+        manager.setAuthorizedClientProvider(provider);
+        return manager;
+    }
+
+    private static RestClient newTokenRestClient(ClientHttpRequestFactory sellerIssuerRequests) {
+        return RestClient.builder()
                 .requestFactory(sellerIssuerRequests)
                 .requestInterceptor(traceIdInterceptor())
                 .messageConverters(converters -> {
@@ -159,10 +190,6 @@ class SellerOidcClientConfig {
                 })
                 .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
                 .build();
-        RestClientAuthorizationCodeTokenResponseClient client =
-                new RestClientAuthorizationCodeTokenResponseClient();
-        client.setRestClient(restClient);
-        return client;
     }
 
     private static String endpoint(SellerOidcProperties properties, String configured,

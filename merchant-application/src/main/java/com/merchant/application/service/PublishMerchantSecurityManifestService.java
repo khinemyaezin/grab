@@ -1,9 +1,9 @@
 package com.merchant.application.service;
 
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.security.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
 import com.merchant.application.model.write.PublishMerchantSecurityManifestCommand;
 import com.merchant.application.port.inbound.PublishMerchantSecurityManifestUseCase;
 import com.merchant.application.security.MerchantSecurityManifest;

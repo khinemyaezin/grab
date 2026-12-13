@@ -1,7 +1,7 @@
 package com.merchant.application.security;
 
-import com.grab.framework.security.role.RoleDeclaration;
-import com.grab.framework.security.role.RolePermissionReference;
+import com.grab.security.core.role.RoleDeclaration;
+import com.grab.security.core.role.RolePermissionReference;
 
 import java.util.List;
 import java.util.Map;

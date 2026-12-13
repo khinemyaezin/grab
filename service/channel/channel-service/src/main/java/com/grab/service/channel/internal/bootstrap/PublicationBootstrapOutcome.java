@@ -3,8 +3,8 @@ package com.grab.service.channel.internal.bootstrap;
 import com.grab.framework.bootstrap.BootstrapTaskException;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.security.SecurityManifestPublicationPort;
-import com.grab.framework.security.role.RoleDeclarationPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
+import com.grab.security.core.role.RoleDeclarationPublicationPort;
 
 /**
  * Translates a manifest / role-declaration publication result into a bootstrap outcome.

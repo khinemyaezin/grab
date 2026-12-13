@@ -1,9 +1,14 @@
 package com.grab.service.merchandising.inventory.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.grab.service.merchandising.inventory.internal.security.InventoryItemScopeTargetResolver;
+import com.grab.service.merchandising.inventory.internal.security.LocationScopeTargetResolver;
+import com.inventory.application.security.InventoryScopeManifest;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.inventory.CreateInventoryItemHttpRequest;
 import com.grab.service.contract.http.merchandising.inventory.InventoryItemHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.InventoryItemPageHttpResponse;
@@ -59,6 +64,7 @@ public class InventoryItemHttpAdapter {
     }
 
     @GetMapping
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<InventoryItemPageHttpResponse> searchInventoryItems(
             @RequestParam(required = false) String merchantId,
             @RequestParam(required = false) String sku,
@@ -75,6 +81,11 @@ public class InventoryItemHttpAdapter {
     }
 
     @PostMapping
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = LocationScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "request.locationId"
+    )
     public ResponseEntity<InventoryItemHttpResponse> createInventoryItem(
             @RequestBody CreateInventoryItemHttpRequest request) {
         CreateInventoryCommand command = createItemMapper.toCommand(request);
@@ -83,6 +94,11 @@ public class InventoryItemHttpAdapter {
     }
 
     @GetMapping("/{itemId}")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = InventoryItemScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "itemId"
+    )
     public ResponseEntity<InventoryItemHttpResponse> findItemById(@PathVariable String itemId) {
         GetInventoryQuery query = getItemMapper.toQuery(itemId);
         try {
@@ -100,6 +116,11 @@ public class InventoryItemHttpAdapter {
     }
 
     @GetMapping("/{itemId}/movements/latest")
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = InventoryItemScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "itemId"
+    )
     public ResponseEntity<StockMovementHttpResponse> findLatestMovement(@PathVariable String itemId) {
         GetInventoryMovementsQuery query = getMovementMapper.toQuery(itemId);
         Page<GetInventoryMovementsResult> results = queryBus.dispatch(query);

@@ -2,7 +2,7 @@ package com.grab.service.account.identity.internal.query.handler;
 
 import com.grab.service.account.identity.internal.config.IdentityReadTransactional;
 import com.grab.framework.cqrs.query.QueryHandler;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AuthenticatedActor;
 import com.identity.application.model.read.ResolvePlatformUserQuery;
 import com.identity.application.port.inbound.IdentityLookupUseCase;
 import org.springframework.stereotype.Component;

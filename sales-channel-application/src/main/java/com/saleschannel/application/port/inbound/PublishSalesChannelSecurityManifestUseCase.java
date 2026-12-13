@@ -1,6 +1,6 @@
 package com.saleschannel.application.port.inbound;
 
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.saleschannel.application.model.write.PublishSalesChannelSecurityManifestCommand;
 
 public interface PublishSalesChannelSecurityManifestUseCase {

@@ -24,7 +24,7 @@ import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.aggregate.SecurityCatalog;
 import com.identity.domain.security.CatalogScope;
 import com.identity.domain.exception.IdentityDomainValidationException;
-import com.grab.framework.security.ScopeDeclaration.Lifecycle;
+import com.grab.security.core.ScopeDeclaration.Lifecycle;
 import com.identity.domain.valueobject.AccessScope;
 import com.identity.domain.valueobject.Email;
 import com.identity.domain.valueobject.HashedPassword;

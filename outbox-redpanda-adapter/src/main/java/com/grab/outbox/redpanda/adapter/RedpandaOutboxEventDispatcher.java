@@ -2,6 +2,7 @@ package com.grab.outbox.redpanda.adapter;
 
 import com.grab.framework.domain.Event;
 import com.grab.framework.logger.slf4j.TraceContext;
+import com.grab.framework.messaging.message.BrokerHeaders;
 import com.grab.framework.messaging.message.BrokerOutboundMessage;
 import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
 import com.grab.framework.outbox.OutboxDeliveryContext;
@@ -10,6 +11,7 @@ import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.outbox.OutboxEventHeaders;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,6 +66,10 @@ public final class RedpandaOutboxEventDispatcher implements OutboxEventDispatche
         Instant occurredAt = metadata.occurredAt();
         String metadataHeaders = metadata.headers();
         String traceId = resolveTraceId(metadataHeaders);
+        String actorHeader = OutboxEventHeaders.extractActor(metadataHeaders);
+        Map<String, String> customHeaders = actorHeader == null || actorHeader.isBlank()
+                ? Map.of()
+                : Map.of(BrokerHeaders.ACTOR, actorHeader);
         String payload = metadata.payload();
         return new BrokerOutboundMessage(
                 messageId,
@@ -72,6 +78,8 @@ public final class RedpandaOutboxEventDispatcher implements OutboxEventDispatche
                 partitionKey,
                 occurredAt,
                 traceId,
+                BrokerHeaders.JSON_CONTENT_TYPE,
+                customHeaders,
                 payload
         );
     }

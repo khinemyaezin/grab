@@ -2,10 +2,10 @@ package com.identity.application.service;
 
 import com.identity.application.port.inbound.SwitchAccessContextUseCase;
 
-import com.grab.framework.security.AccessContext;
-import com.grab.framework.security.AuthenticatedActor;
-import com.grab.framework.security.ExternalPrincipal;
-import com.grab.framework.security.PlatformIdentityResolver;
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
+import com.identity.application.security.ExternalPrincipal;
+import com.identity.application.security.PlatformIdentityResolver;
 import com.identity.application.model.write.AuthResult;
 import com.identity.application.model.write.SwitchAccessContextCommand;
 import com.identity.application.exception.IdentityServiceError;

@@ -2,7 +2,7 @@ package com.identity.domain.aggregate;
 
 import com.grab.framework.domain.Entity;
 import com.grab.framework.id.Id;
-import com.grab.framework.security.AuthorityDefinition;
+import com.grab.security.core.AuthorityDefinition;
 import lombok.Getter;
 
 import java.util.Objects;

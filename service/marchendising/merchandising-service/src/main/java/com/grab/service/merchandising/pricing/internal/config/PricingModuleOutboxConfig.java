@@ -2,6 +2,7 @@ package com.grab.service.merchandising.pricing.internal.config;
 
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.inbox.ProcessedEventRepository;
+import com.grab.framework.outbox.OutboxActorHeaderSupplier;
 import com.grab.framework.outbox.OutboxEventDispatcher;
 import com.grab.framework.scheduling.SingletonJob;
 import com.grab.framework.scheduling.SingletonJobExecutor;
@@ -56,15 +57,18 @@ public class PricingModuleOutboxConfig {
             @Qualifier("pricingTransactionManager") PlatformTransactionManager transactionManager,
             OutboxEventDispatcher dispatcher,
             Environment environment,
-            ObjectProvider<MeterRegistry> meters
+            ObjectProvider<MeterRegistry> meters,
+            ObjectProvider<OutboxActorHeaderSupplier> actorHeaderSupplierProvider
     ) {
         EntityManager entityManager = context.getEntityManagerByManagedType(PricingOutboxEvent.class);
+        OutboxActorHeaderSupplier actorHeaderSupplier = actorHeaderSupplierProvider.getIfAvailable();
         return OutboxModule.builder("pricing", PricingOutboxEvent.class, PricingOutboxEvent::pending)
                 .entityManager(entityManager)
                 .transactionManager(transactionManager)
                 .dispatcher(dispatcher)
                 .properties(environment)
                 .meterRegistry(meters.getIfAvailable())
+                .actorHeaderSupplier(actorHeaderSupplier)
                 .build();
     }
 

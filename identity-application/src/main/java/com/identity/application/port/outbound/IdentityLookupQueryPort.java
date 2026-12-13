@@ -1,10 +1,10 @@
 package com.identity.application.port.outbound;
 
 import com.grab.framework.id.Id;
-import com.grab.framework.security.AccessContext;
+import com.grab.security.core.AccessContext;
 import com.identity.application.model.read.ActiveSubjectView;
 import com.identity.application.model.read.CredentialView;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AuthenticatedActor;
 
 import java.util.Optional;
 import java.util.Set;

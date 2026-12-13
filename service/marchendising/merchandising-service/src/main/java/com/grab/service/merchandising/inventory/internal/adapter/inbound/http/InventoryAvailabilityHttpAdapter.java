@@ -1,7 +1,9 @@
 package com.grab.service.merchandising.inventory.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.inventory.AllocateStockHttpRequest;
 import com.grab.service.contract.http.merchandising.inventory.DeallocateStockHttpRequest;
 import com.grab.service.contract.http.merchandising.inventory.InventoryAvailabilityHttpResponse;
@@ -58,6 +60,7 @@ public class InventoryAvailabilityHttpAdapter {
     }
 
     @PostMapping("/allocate")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<StockAllocationHttpResponse> allocateStock(@RequestBody AllocateStockHttpRequest request) {
         AllocateStockCommand command = mapper.toAllocateCommand(request);
         AllocateStockResult result = commandBus.dispatch(command);
@@ -65,6 +68,7 @@ public class InventoryAvailabilityHttpAdapter {
     }
 
     @PostMapping("/deallocate")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<Void> deallocateStock(@RequestBody DeallocateStockHttpRequest request) {
         DeallocateStockCommand command = mapper.toDeallocateCommand(request);
         commandBus.dispatch(command);
@@ -72,6 +76,7 @@ public class InventoryAvailabilityHttpAdapter {
     }
 
     @GetMapping("/reorder-suggestions")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<List<ReorderSuggestionHttpResponse>> listReorderSuggestions(
             @RequestParam(required = false) String merchantId,
             @RequestParam(required = false) String locationId,

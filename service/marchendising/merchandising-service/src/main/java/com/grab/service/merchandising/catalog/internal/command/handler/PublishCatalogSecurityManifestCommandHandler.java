@@ -1,6 +1,6 @@
 package com.grab.service.merchandising.catalog.internal.command.handler;
 
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.catalog.application.model.write.PublishCatalogSecurityManifestCommand;
 import com.catalog.application.port.inbound.PublishCatalogSecurityManifestUseCase;
 import com.grab.service.merchandising.catalog.internal.config.CatalogTransactional;

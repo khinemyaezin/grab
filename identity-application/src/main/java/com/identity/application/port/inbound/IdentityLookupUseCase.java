@@ -1,7 +1,7 @@
 package com.identity.application.port.inbound;
 
-import com.grab.framework.security.AccessContext;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
 
 import java.util.Optional;
 import java.util.Set;

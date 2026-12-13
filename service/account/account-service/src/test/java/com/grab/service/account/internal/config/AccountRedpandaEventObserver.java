@@ -1,7 +1,7 @@
 package com.grab.service.account.internal.config;
 
-import com.grab.framework.security.SecurityManifestDeclaredIntegrationEvent;
-import com.grab.framework.security.role.RoleDeclarationDeclaredIntegrationEvent;
+import com.grab.security.core.SecurityManifestDeclaredIntegrationEvent;
+import com.grab.security.core.role.RoleDeclarationDeclaredIntegrationEvent;
 
 import java.util.UUID;
 

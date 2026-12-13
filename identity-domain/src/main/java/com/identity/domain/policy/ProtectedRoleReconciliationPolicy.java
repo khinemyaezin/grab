@@ -1,7 +1,7 @@
 package com.identity.domain.policy;
 
-import com.grab.framework.security.role.RoleDeclaration;
-import com.grab.framework.security.role.RolePermissionReference;
+import com.grab.security.core.role.RoleDeclaration;
+import com.grab.security.core.role.RolePermissionReference;
 import com.identity.domain.aggregate.Authority;
 import com.identity.domain.aggregate.SecurityCatalog;
 import com.identity.domain.exception.IdentityDomainValidationException;

@@ -1,8 +1,8 @@
 package com.identity.domain.aggregate;
 
 import com.grab.framework.id.impl.CommonId;
-import com.grab.framework.security.*;
-import com.grab.framework.security.ScopeDeclaration.Lifecycle;
+import com.grab.security.core.*;
+import com.grab.security.core.ScopeDeclaration.Lifecycle;
 import com.identity.domain.security.*;
 import com.identity.domain.valueobject.AccessScope;
 import org.junit.jupiter.api.Test;

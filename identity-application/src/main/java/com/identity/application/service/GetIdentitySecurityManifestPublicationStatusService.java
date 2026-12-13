@@ -1,7 +1,7 @@
 package com.identity.application.service;
 
-import com.grab.framework.security.SecurityManifestPublicationQueryPort;
-import com.grab.framework.security.SecurityManifestPublicationQueryPort.PublicationStatus;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort.PublicationStatus;
 import com.identity.application.port.inbound.GetIdentitySecurityManifestPublicationStatusUseCase;
 import lombok.RequiredArgsConstructor;
 

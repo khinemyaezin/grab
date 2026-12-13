@@ -1,9 +1,12 @@
 package com.grab.service.merchandising.inventory.internal.adapter.inbound.event;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
+import com.grab.service.merchandising.inventory.internal.security.LocationScopeTargetResolver;
 import com.inventory.application.model.write.DeactivateZoneCommand;
+import com.inventory.application.security.InventoryScopeManifest;
 import com.inventory.domain.aggregate.Zone;
 import com.inventory.domain.event.LocationDeactivatedEvent;
 import com.inventory.domain.port.outbound.ZoneRepository;
@@ -17,7 +20,6 @@ import java.util.List;
 public class LocationDeactivationEventListener {
 
     private static final Logger log = Loggers.getLogger(LocationDeactivationEventListener.class);
-    private static final String FULFILLMENT_LOCATION_SCOPE = "location";
 
     private final ZoneRepository zoneRepository;
     private final CommandBus commandBus;
@@ -31,6 +33,11 @@ public class LocationDeactivationEventListener {
     }
 
     @EventListener
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = LocationScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "event.locationId"
+    )
     public void handleLocationDeactivated(LocationDeactivatedEvent event) {
         log.info("Handling LocationDeactivatedEvent for locationId={}", event.locationId().getValue());
 
@@ -45,11 +52,12 @@ public class LocationDeactivationEventListener {
 
         for (Zone zone : activeZones) {
             try {
+                String locationId = event.locationId().getValue();
                 DeactivateZoneCommand command = new DeactivateZoneCommand(
                         zone.getId(),
                         "system-cascade-deactivation",
-                        FULFILLMENT_LOCATION_SCOPE,
-                        event.locationId().getValue()
+                        InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+                        locationId
                 );
                 commandBus.dispatch(command);
                 log.info("Dispatched DeactivateZoneCommand for zoneId={}", zone.getId().getValue());

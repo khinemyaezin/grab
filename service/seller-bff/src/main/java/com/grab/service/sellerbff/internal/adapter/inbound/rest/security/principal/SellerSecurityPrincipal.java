@@ -1,8 +1,8 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal;
 
-import com.grab.framework.security.AccessContext;
-import com.grab.framework.security.AuthenticatedActor;
-import com.grab.service.contract.http.account.scim.GrabOidcClaims;
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
+import com.grab.security.core.claim.GrabOidcClaims;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;

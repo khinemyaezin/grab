@@ -4,7 +4,7 @@ import com.catalog.adapter.persistence.entity.CatalogSecurityManifestPublication
 import com.catalog.adapter.persistence.outbox.CatalogOutboxEvent;
 import com.catalog.adapter.persistence.repository.config.PostgreSqlTestContainer;
 import com.grab.framework.outbox.OutboxStatus;
-import com.grab.framework.security.SecurityManifestPublicationQueryPort.PublicationStatus;
+import com.grab.security.core.SecurityManifestPublicationQueryPort.PublicationStatus;
 import com.manifest.adapter.persistence.adapter.SecurityManifestPublicationQueryAdapter;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;

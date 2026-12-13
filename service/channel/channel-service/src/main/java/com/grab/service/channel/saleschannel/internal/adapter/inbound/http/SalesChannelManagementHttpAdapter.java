@@ -1,9 +1,12 @@
 package com.grab.service.channel.saleschannel.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.grab.service.channel.saleschannel.internal.security.SalesChannelScopeTargetResolver;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.GetSalesChannelHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.ListSalesChannelsHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.ProvisionSalesChannelHttpMapper;
@@ -51,6 +54,7 @@ public class SalesChannelManagementHttpAdapter {
     }
 
     @PostMapping("/provision-website")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<ProvisionChannelHttpResponse> provisionMerchantWebsiteChannel(
             @RequestParam String merchantId,
             @RequestParam String countryCode) {
@@ -60,6 +64,11 @@ public class SalesChannelManagementHttpAdapter {
     }
 
     @GetMapping("/{salesChannelId}")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            resourceType = SalesChannelScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "salesChannelId"
+    )
     public ResponseEntity<SalesChannelHttpResponse> findChannelById(
             @PathVariable String salesChannelId,
             @RequestParam(required = false) String merchantId) {
@@ -79,6 +88,7 @@ public class SalesChannelManagementHttpAdapter {
     }
 
     @GetMapping
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<List<SalesChannelHttpResponse>> listChannels(
             @RequestParam(required = false) String merchantId,
             @RequestParam(defaultValue = "0") int page,

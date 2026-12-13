@@ -1,9 +1,12 @@
 package com.grab.service.account.identity.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.grab.service.account.internal.config.AccountAuthorizationConfig;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ChangeUserStatusHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.GetUserProfileHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListUsersHttpMapper;
@@ -51,6 +54,11 @@ public class IdentityAdminHttpAdapter {
     }
 
     @GetMapping("/{userId}")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<UserDetailHttpResponse> findUserById(@PathVariable String userId) {
         if (userId == null || userId.isBlank()) {
             return ResponseEntity.notFound().build();
@@ -71,6 +79,11 @@ public class IdentityAdminHttpAdapter {
     }
 
     @GetMapping
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<List<UserSummaryHttpResponse>> listUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -83,6 +96,11 @@ public class IdentityAdminHttpAdapter {
     }
 
     @PutMapping("/{userId}/status")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
+    })
     public ResponseEntity<Void> changeUserStatus(
             @PathVariable String userId,
             @RequestParam String status) {

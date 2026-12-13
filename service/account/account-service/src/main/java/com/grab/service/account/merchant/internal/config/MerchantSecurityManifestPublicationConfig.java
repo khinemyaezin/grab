@@ -2,9 +2,9 @@ package com.grab.service.account.merchant.internal.config;
 
 import com.grab.service.contract.event.account.merchant.MerchantRoleDeclarationDeclaredIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSecurityManifestDeclaredIntegrationEvent;
-import com.grab.framework.security.SecurityManifestPublicationPort;
-import com.grab.framework.security.SecurityManifestPublicationQueryPort;
-import com.grab.framework.security.role.RoleDeclarationPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
+import com.grab.security.core.role.RoleDeclarationPublicationPort;
 import com.manifest.adapter.persistence.RoleDeclarationEventFactory;
 import com.manifest.adapter.persistence.SecurityManifestEventFactory;
 import com.merchant.application.port.inbound.GetMerchantSecurityManifestPublicationStatusUseCase;

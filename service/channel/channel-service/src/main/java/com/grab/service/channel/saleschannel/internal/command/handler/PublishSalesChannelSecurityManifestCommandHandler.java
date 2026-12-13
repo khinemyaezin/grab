@@ -1,6 +1,6 @@
 package com.grab.service.channel.saleschannel.internal.command.handler;
 
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.grab.service.channel.saleschannel.internal.config.SalesChannelTransactional;
 import com.grab.service.channel.shared.security.SecurityManifestPublicationRetryable;
 import com.grab.framework.cqrs.command.CommandHandler;

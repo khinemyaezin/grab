@@ -13,6 +13,7 @@ public final class OutboxEventHeaders {
 
     public static final String TRACE_ID_KEY = "traceId";
     public static final String EVENT_ID_KEY = "eventId";
+    public static final String ACTOR_KEY = "actor";
     public static final String CONTENT_TYPE_KEY = "contentType";
     public static final String JSON_CONTENT_TYPE = "application/json";
 
@@ -27,6 +28,14 @@ public final class OutboxEventHeaders {
 
     public static String extractTraceId(String headersJson) {
         return extract(headersJson, TRACE_ID_KEY);
+    }
+
+    public static String mergeActor(String headersJson, String encodedActor) {
+        return merge(headersJson, ACTOR_KEY, encodedActor);
+    }
+
+    public static String extractActor(String headersJson) {
+        return extract(headersJson, ACTOR_KEY);
     }
 
     public static String mergeEventId(String headersJson, UUID eventId) {

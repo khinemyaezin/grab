@@ -1,6 +1,6 @@
 package com.identity.domain.valueobject;
 
-import com.grab.framework.security.ScopeDeclaration;
+import com.grab.security.core.ScopeDeclaration;
 import com.identity.domain.ScopeHierarchyTestExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

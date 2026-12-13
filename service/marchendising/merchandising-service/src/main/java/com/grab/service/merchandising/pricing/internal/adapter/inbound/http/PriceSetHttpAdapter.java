@@ -1,9 +1,11 @@
 package com.grab.service.merchandising.pricing.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.pricing.CalculatePriceHttpRequest;
 import com.grab.service.contract.http.merchandising.pricing.CalculatedPriceHttpResponse;
 import com.grab.service.contract.http.merchandising.pricing.CreatePricePreferenceHttpRequest;
@@ -70,6 +72,7 @@ public class PriceSetHttpAdapter {
     }
 
     @PostMapping("/price-sets")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<PriceSetHttpResponse> createPriceSet() {
         CreatePriceSetCommand command = mapper.toCreatePriceSetCommand();
         CreatePriceSetResult result = commandBus.dispatch(command);
@@ -77,6 +80,7 @@ public class PriceSetHttpAdapter {
     }
 
     @GetMapping("/price-sets/{priceSetId}")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<PriceSetHttpResponse> findPriceSetById(@PathVariable String priceSetId) {
         GetPriceSetQuery query = mapper.toGetPriceSetQuery(priceSetId);
         try {
@@ -94,6 +98,7 @@ public class PriceSetHttpAdapter {
     }
 
     @PostMapping("/calculate")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<List<CalculatedPriceHttpResponse>> calculatePrices(
             @RequestBody CalculatePriceHttpRequest request) {
         CalculatePricesQuery query = mapper.toCalculateQuery(request);
@@ -105,6 +110,7 @@ public class PriceSetHttpAdapter {
     }
 
     @PostMapping("/preferences")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<PricePreferenceHttpResponse> createPricePreference(
             @RequestBody CreatePricePreferenceHttpRequest request) {
         CreatePricePreferenceCommand command = mapper.toCreatePreferenceCommand(request);
@@ -113,6 +119,7 @@ public class PriceSetHttpAdapter {
     }
 
     @GetMapping("/preferences/{preferenceId}")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<PricePreferenceHttpResponse> findPricePreferenceById(@PathVariable String preferenceId) {
         GetPricePreferenceQuery query = mapper.toGetPreferenceQuery(preferenceId);
         try {
