@@ -4,7 +4,7 @@ import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.inbox.ProcessedEventRepository;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.security.role.RoleDeclarationDeclaredIntegrationEvent;
+import com.grab.security.core.role.RoleDeclarationDeclaredIntegrationEvent;
 import com.grab.outbox.infrastructure.inbox.AbstractIntegrationEventListener;
 import com.identity.application.model.write.RegisterRoleDeclarationCommand;
 import org.springframework.beans.factory.annotation.Qualifier;

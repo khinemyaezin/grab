@@ -4,7 +4,7 @@ import com.grab.service.account.internal.bootstrap.PublicationBootstrapOutcome;
 import com.grab.framework.bootstrap.BootstrapTask;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.scheduling.SingletonJobExecutor;
-import com.grab.framework.security.role.RoleDeclarationPublicationPort.PublicationResult;
+import com.grab.security.core.role.RoleDeclarationPublicationPort.PublicationResult;
 import com.merchant.application.model.write.PublishMerchantRoleDeclarationCommand;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.annotation.Order;

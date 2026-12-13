@@ -1,7 +1,7 @@
 package com.identity.domain.service;
 
 import com.grab.framework.id.Id;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AuthenticatedActor;
 
 public interface TokenLifeCycle {
     TokenPair issue(AuthenticatedActor actor);

@@ -1,6 +1,6 @@
 package com.grab.service.merchandising.inventory.internal.command.handler;
 
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.grab.service.merchandising.inventory.internal.config.InventoryTransactional;
 import com.grab.service.merchandising.shared.security.SecurityManifestPublicationRetryable;
 import com.grab.framework.cqrs.command.CommandHandler;

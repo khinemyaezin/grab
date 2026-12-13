@@ -1,6 +1,6 @@
 package com.identity.adapter.persistence.adapter;
 
-import com.grab.framework.security.AccessContext;
+import com.grab.security.core.AccessContext;
 import com.identity.domain.enums.AccessAssignmentStatus;
 import com.identity.domain.enums.UserStatus;
 import com.identity.adapter.persistence.entity.AccessAssignmentEntity;

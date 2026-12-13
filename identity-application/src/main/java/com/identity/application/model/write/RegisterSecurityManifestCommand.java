@@ -1,7 +1,7 @@
 package com.identity.application.model.write;
 
 import com.grab.framework.cqrs.command.Command;
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.SecurityManifest;
 
 import java.util.Objects;
 import java.time.Instant;

@@ -21,10 +21,14 @@ import com.catalog.application.model.write.UpdateProductCommand;
 import com.catalog.application.model.write.UpdateProductResult;
 import com.catalog.application.model.write.UpdateProductStatusCommand;
 import com.catalog.application.model.write.UpdateProductStatusResult;
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.grab.security.core.scope.ScopeHierarchyGraph;
+import com.grab.service.merchandising.catalog.internal.security.ProductScopeTargetResolver;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.catalog.CatalogProductHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.CatalogVariantHttpResponse;
 import com.grab.service.contract.http.merchandising.catalog.CreateProductHttpRequest;
@@ -112,6 +116,7 @@ public class CatalogProductHttpAdapter {
     }
 
     @PostMapping
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "request.merchantId")
     public ResponseEntity<CatalogProductHttpResponse> createProduct(@RequestBody CreateProductHttpRequest request) {
         CreateProductSetCommand command = createProductMapper.toCommand(request);
         CreateProductSetResult result = commandBus.dispatch(command);
@@ -119,6 +124,12 @@ public class CatalogProductHttpAdapter {
     }
 
     @PutMapping("/{productId}")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            scopeId = "merchantId",
+            resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "productId"
+    )
     public ResponseEntity<CatalogProductHttpResponse> updateProduct(
             @PathVariable String productId,
             @RequestParam String merchantId,
@@ -129,6 +140,12 @@ public class CatalogProductHttpAdapter {
     }
 
     @DeleteMapping("/{productId}")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            scopeId = "merchantId",
+            resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "productId"
+    )
     public ResponseEntity<Void> deleteProduct(
             @PathVariable String productId,
             @RequestParam String merchantId) {
@@ -138,6 +155,12 @@ public class CatalogProductHttpAdapter {
     }
 
     @PatchMapping("/{productId}/status")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            scopeId = "merchantId",
+            resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "productId"
+    )
     public ResponseEntity<CatalogProductHttpResponse> updateProductStatus(
             @PathVariable String productId,
             @RequestParam String merchantId,
@@ -148,6 +171,12 @@ public class CatalogProductHttpAdapter {
     }
 
     @GetMapping("/{productId}")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            scopeId = "merchantId",
+            resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "productId"
+    )
     public ResponseEntity<CatalogProductHttpResponse> findProductById(
             @PathVariable String productId,
             @RequestParam String merchantId) {
@@ -170,6 +199,7 @@ public class CatalogProductHttpAdapter {
     }
 
     @GetMapping("/by-slug/{slug}")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<CatalogProductHttpResponse> findProductBySlug(@PathVariable String slug) {
         GetProductBySlugQuery query = getProductBySlugMapper.toQuery(slug);
         if (query == null) {
@@ -190,6 +220,7 @@ public class CatalogProductHttpAdapter {
     }
 
     @GetMapping("/search")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<ProductSummaryPageHttpResponse> searchProducts(
             @RequestParam(required = false) String merchantId,
             @RequestParam(required = false) String query,
@@ -207,6 +238,12 @@ public class CatalogProductHttpAdapter {
     }
 
     @PutMapping("/{productId}/descriptions")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            scopeId = "request.merchantId",
+            resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "productId"
+    )
     public ResponseEntity<ProductDescriptionsHttpResponse> replaceDescriptions(
             @PathVariable String productId,
             @RequestBody ReplaceProductDescriptionsHttpRequest request) {
@@ -222,6 +259,11 @@ public class CatalogProductHttpAdapter {
     }
 
     @PostMapping("/{productId}/moderate")
+    @RequireScope(
+            allowedScopes = ScopeHierarchyGraph.ROOT_SCOPE_KEY,
+            resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "productId"
+    )
     public ResponseEntity<ModerateProductHttpResponse> moderateProduct(
             @PathVariable String productId,
             @RequestBody ModerateProductHttpRequest request) {
@@ -232,6 +274,12 @@ public class CatalogProductHttpAdapter {
     }
 
     @DeleteMapping("/{productId}/variants/{variantId}")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            scopeId = "merchantId",
+            resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "productId"
+    )
     public ResponseEntity<Void> deleteVariant(
             @PathVariable String productId,
             @PathVariable String variantId,
@@ -242,6 +290,12 @@ public class CatalogProductHttpAdapter {
     }
 
     @PostMapping("/{productId}/variants/{variantId}/restore")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            scopeId = "merchantId",
+            resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "productId"
+    )
     public ResponseEntity<Void> restoreVariant(
             @PathVariable String productId,
             @PathVariable String variantId,
@@ -252,6 +306,12 @@ public class CatalogProductHttpAdapter {
     }
 
     @GetMapping("/{productId}/variants/{variantId}")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            scopeId = "merchantId",
+            resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "productId"
+    )
     public ResponseEntity<CatalogVariantHttpResponse> findVariantById(
             @PathVariable String productId,
             @PathVariable String variantId,

@@ -1,9 +1,9 @@
 package com.inventory.application.service;
 
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.security.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
 import com.inventory.application.model.write.PublishInventorySecurityManifestCommand;
 import com.inventory.application.port.inbound.PublishInventorySecurityManifestUseCase;
 import com.inventory.application.security.InventorySecurityManifest;

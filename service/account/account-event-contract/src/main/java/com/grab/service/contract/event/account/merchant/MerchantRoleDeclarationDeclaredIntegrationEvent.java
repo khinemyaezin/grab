@@ -1,7 +1,7 @@
 package com.grab.service.contract.event.account.merchant;
 
-import com.grab.framework.security.role.RoleDeclaration;
-import com.grab.framework.security.role.RoleDeclarationDeclaredIntegrationEvent;
+import com.grab.security.core.role.RoleDeclaration;
+import com.grab.security.core.role.RoleDeclarationDeclaredIntegrationEvent;
 
 import java.time.Instant;
 import java.util.Objects;

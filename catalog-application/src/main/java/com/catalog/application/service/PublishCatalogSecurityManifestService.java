@@ -1,9 +1,9 @@
 package com.catalog.application.service;
 
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.security.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
 import com.catalog.application.model.write.PublishCatalogSecurityManifestCommand;
 import com.catalog.application.port.inbound.PublishCatalogSecurityManifestUseCase;
 import com.catalog.application.security.CatalogSecurityManifest;

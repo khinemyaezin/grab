@@ -3,7 +3,6 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.config.SellerModuleSecurityConfigurer;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.filters.SellerContextRequiredFilter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
@@ -25,7 +24,6 @@ import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequ
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
-import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -105,8 +103,6 @@ class SellerOidcSecurityConfig {
                             response.sendError(status);
                         }));
 
-        SellerContextRequiredFilter context = new SellerContextRequiredFilter();
-        http.addFilterBefore(context, AuthorizationFilter.class);
         return http.build();
     }
 

@@ -1,6 +1,6 @@
 package com.identity.domain.security;
 
-import com.grab.framework.security.ScopeDeclaration.Lifecycle;
+import com.grab.security.core.ScopeDeclaration.Lifecycle;
 
 public record CatalogAuthority(String code, String owner, Lifecycle lifecycle, boolean locallyEnabled, int sourceRevision) {
     public boolean isEffective() {

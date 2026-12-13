@@ -305,7 +305,9 @@ flowchart TD
     CheckScopeIdMatch -- Yes --> HasResource
 
     HasResource -- No --> Allow
-    HasResource -- Yes --> CheckResId
+    HasResource -- Yes --> IsRootForRes
+    IsRootForRes -- Yes --> Allow
+    IsRootForRes -- No --> CheckResId
     CheckResId -- No --> DenyUnresolvable
     CheckResId -- Yes --> LookupResolver
     LookupResolver -- No --> DenyUnresolvable
@@ -313,9 +315,7 @@ flowchart TD
 
     SwitchRes -- "Unresolvable(reason)" --> DenyUnresolvable
     SwitchRes -- "NotFound()" --> AllowNotFound
-    SwitchRes -- "Owned(bindings)" --> IsRootForRes
-    IsRootForRes -- Yes --> Allow
-    IsRootForRes -- No --> CheckBindings
+    SwitchRes -- "Owned(leaf, ancestors)" --> CheckBindings
     CheckBindings -- Yes --> Allow
     CheckBindings -- No --> DenyNotOwned
 ```

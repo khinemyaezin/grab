@@ -1,9 +1,9 @@
 package com.saleschannel.application.service;
 
-import com.grab.framework.security.SecurityManifestPublicationPort.PublicationResult;
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.security.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
 import com.saleschannel.application.model.write.PublishSalesChannelSecurityManifestCommand;
 import com.saleschannel.application.port.inbound.PublishSalesChannelSecurityManifestUseCase;
 import com.saleschannel.application.security.SalesChannelSecurityManifest;

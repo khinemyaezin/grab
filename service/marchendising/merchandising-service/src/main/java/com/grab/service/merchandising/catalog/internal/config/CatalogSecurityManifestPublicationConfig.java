@@ -5,8 +5,8 @@ import com.catalog.application.port.inbound.PublishCatalogSecurityManifestUseCas
 import com.catalog.application.service.GetCatalogSecurityManifestPublicationStatusService;
 import com.catalog.application.service.PublishCatalogSecurityManifestService;
 import com.grab.service.contract.event.merchandising.catalog.CatalogSecurityManifestDeclaredIntegrationEvent;
-import com.grab.framework.security.SecurityManifestPublicationPort;
-import com.grab.framework.security.SecurityManifestPublicationQueryPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
 import com.manifest.adapter.persistence.SecurityManifestEventFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;

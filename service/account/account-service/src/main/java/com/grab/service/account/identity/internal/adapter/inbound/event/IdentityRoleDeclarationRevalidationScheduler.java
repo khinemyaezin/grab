@@ -6,7 +6,7 @@ import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.framework.scheduling.SingletonJob;
 import com.grab.framework.scheduling.SingletonJobExecutor;
-import com.grab.framework.security.role.RoleDeclaration;
+import com.grab.security.core.role.RoleDeclaration;
 import com.grab.scheduling.infrastructure.ClusterSingletonJob;
 import com.identity.application.model.read.ListWaitingRoleDeclarationsQuery;
 import com.identity.application.model.read.WaitingRoleDeclarationView;

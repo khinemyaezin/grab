@@ -2,7 +2,7 @@ package com.identity.application.service;
 
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.CommonId;
-import com.grab.framework.security.ScopeDeclaration.Lifecycle;
+import com.grab.security.core.ScopeDeclaration.Lifecycle;
 import com.identity.application.exception.IdentityServiceException;
 import com.identity.application.model.write.GrantAccessCommand;
 import com.identity.application.port.outbound.ScopeOwnershipPort;

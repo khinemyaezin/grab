@@ -1,6 +1,6 @@
 package com.identity.domain.port.outbound;
 
-import com.grab.framework.security.AccessContext;
+import com.grab.security.core.AccessContext;
 import com.identity.domain.valueobject.SessionDetails;
 
 import java.time.Instant;

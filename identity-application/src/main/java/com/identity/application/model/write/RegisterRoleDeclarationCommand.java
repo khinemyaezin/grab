@@ -1,7 +1,7 @@
 package com.identity.application.model.write;
 
 import com.grab.framework.cqrs.command.Command;
-import com.grab.framework.security.role.RoleDeclaration;
+import com.grab.security.core.role.RoleDeclaration;
 
 import java.time.Instant;
 import java.util.Objects;

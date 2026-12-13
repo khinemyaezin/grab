@@ -1,7 +1,9 @@
 package com.grab.service.account.merchant.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.AcceptMerchantMemberInvitationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ChangeMerchantMemberRoleHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.InviteMerchantMemberHttpMapper;
@@ -61,6 +63,7 @@ public class MerchantMembershipHttpAdapter {
     }
 
     @PostMapping
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<MemberHttpResponse> inviteMember(
             @PathVariable String merchantId,
             @RequestBody InviteMemberHttpRequest request) {
@@ -73,6 +76,7 @@ public class MerchantMembershipHttpAdapter {
     }
 
     @PostMapping("/{memberId}/accept")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<MemberHttpResponse> acceptInvitation(
             @PathVariable String merchantId,
             @PathVariable String memberId,
@@ -85,6 +89,7 @@ public class MerchantMembershipHttpAdapter {
     }
 
     @PutMapping("/{memberId}/role")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<MemberHttpResponse> updateMemberRole(
             @PathVariable String merchantId,
             @PathVariable String memberId,
@@ -96,6 +101,7 @@ public class MerchantMembershipHttpAdapter {
     }
 
     @DeleteMapping("/{memberId}")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<MemberHttpResponse> removeMember(
             @PathVariable String merchantId,
             @PathVariable String memberId,
@@ -106,6 +112,7 @@ public class MerchantMembershipHttpAdapter {
     }
 
     @GetMapping
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<List<MemberHttpResponse>> listMembers(@PathVariable String merchantId) {
         ListMerchantMembersQuery query = listMembersMapper.toQuery(merchantId);
         List<MerchantMemberResult> results = queryBus.dispatch(query);

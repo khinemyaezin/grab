@@ -2,9 +2,9 @@ package com.identity.adapter.persistence.mapper.jpa;
 
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.CommonId;
-import com.grab.framework.security.AuthorityDefinition;
-import com.grab.framework.security.ScopeDeclaration;
-import com.grab.framework.security.ScopeDeclaration.Lifecycle;
+import com.grab.security.core.AuthorityDefinition;
+import com.grab.security.core.ScopeDeclaration;
+import com.grab.security.core.ScopeDeclaration.Lifecycle;
 import com.identity.adapter.persistence.entity.AuthorityEntity;
 import com.identity.adapter.persistence.entity.ScopeManifestEntity;
 import com.identity.adapter.persistence.entity.SecurityCatalogStateEntity;

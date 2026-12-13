@@ -1,7 +1,7 @@
 package com.manifest.adapter.persistence;
 
 import com.grab.framework.domain.Event;
-import com.grab.framework.security.SecurityManifestEnvelope;
+import com.grab.security.core.SecurityManifestEnvelope;
 
 @FunctionalInterface
 public interface SecurityManifestEventFactory {

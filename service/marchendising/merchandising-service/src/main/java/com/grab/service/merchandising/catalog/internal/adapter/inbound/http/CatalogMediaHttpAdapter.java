@@ -7,7 +7,9 @@ import com.catalog.application.model.write.ProductMediaUploadResult;
 import com.catalog.application.model.write.ReplaceProductMediaCommand;
 import com.catalog.application.model.write.SetVariantMediaCommand;
 import com.catalog.application.model.write.SetVariantMediaResult;
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.catalog.CreateProductMediaUploadHttpRequest;
 import com.grab.service.contract.http.merchandising.catalog.CreateStagedMediaUploadHttpRequest;
 import com.grab.service.contract.http.merchandising.catalog.ProductMediaHttpResponse;
@@ -52,6 +54,7 @@ public class CatalogMediaHttpAdapter {
     }
 
     @PostMapping("/staged-uploads")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "request.merchantId")
     public ResponseEntity<ProductMediaUploadHttpResponse> createStagedMediaUpload(
             @RequestBody CreateStagedMediaUploadHttpRequest request
     ) {
@@ -62,6 +65,7 @@ public class CatalogMediaHttpAdapter {
     }
 
     @PostMapping("/product-uploads")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "request.merchantId")
     public ResponseEntity<ProductMediaUploadHttpResponse> createProductMediaUpload(
             @RequestBody CreateProductMediaUploadHttpRequest request
     ) {
@@ -72,6 +76,7 @@ public class CatalogMediaHttpAdapter {
     }
 
     @PutMapping("/products")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "request.merchantId")
     public ResponseEntity<ProductMediaHttpResponse> replaceProductMedia(
             @RequestBody ReplaceProductMediaHttpRequest request
     ) {
@@ -82,6 +87,7 @@ public class CatalogMediaHttpAdapter {
     }
 
     @PostMapping("/variants/batch")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "request.merchantId")
     public ResponseEntity<SetVariantMediaHttpResponse> setVariantMedia(
             @RequestBody SetVariantMediaHttpRequest request
     ) {

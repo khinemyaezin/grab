@@ -1,7 +1,7 @@
 package com.merchant.application.security;
 
-import com.grab.framework.security.AuthorityDefinition;
-import com.grab.framework.security.AuthorityManifest;
+import com.grab.security.core.AuthorityDefinition;
+import com.grab.security.core.AuthorityManifest;
 
 import java.util.List;
 

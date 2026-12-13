@@ -1,7 +1,7 @@
 package com.identity.application.port.outbound;
 
 import com.grab.framework.id.Id;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AuthenticatedActor;
 import com.identity.application.model.read.AccessContextResult;
 
 import java.util.List;

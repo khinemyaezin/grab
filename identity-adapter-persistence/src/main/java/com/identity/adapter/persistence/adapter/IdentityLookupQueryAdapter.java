@@ -1,11 +1,11 @@
 package com.identity.adapter.persistence.adapter;
 
 import com.grab.framework.id.Id;
-import com.grab.framework.security.AccessContext;
+import com.grab.security.core.AccessContext;
 import com.identity.application.model.read.ActiveSubjectView;
 import com.identity.application.model.read.CredentialView;
 import com.identity.application.model.read.ScopeCatalogView;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AuthenticatedActor;
 import com.identity.domain.enums.UserStatus;
 import com.identity.domain.exception.IdentityDomainError;
 import com.identity.domain.exception.IdentityDomainValidationException;

@@ -5,7 +5,7 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.Use
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.GetUserDetailQuery;
 import com.grab.framework.cqrs.query.QueryBus;
-import com.grab.framework.security.AccessContext;
+import com.grab.security.core.AccessContext;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 

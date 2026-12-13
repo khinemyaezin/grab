@@ -1,7 +1,7 @@
 package com.grab.service.account.identity.internal.adapter.outbound.persistence;
 
 import com.grab.framework.id.Id;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AuthenticatedActor;
 import com.grab.service.account.identity.internal.config.IdentityReadTransactional;
 import com.identity.application.model.read.AccessContextResult;
 import com.identity.application.model.read.ListAccessContextsQuery;

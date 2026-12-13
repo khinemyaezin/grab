@@ -2,7 +2,7 @@ package com.grab.service.account.identity.internal.config;
 
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.outbox.OutboxDeliveryContext;
-import com.grab.framework.security.PlatformIdentityResolver;
+import com.identity.application.security.PlatformIdentityResolver;
 import com.identity.application.port.inbound.AcceptAccessInvitationUseCase;
 import com.identity.application.port.inbound.CancelAccessInvitationUseCase;
 import com.identity.application.port.inbound.ChangeAccessStatusUseCase;

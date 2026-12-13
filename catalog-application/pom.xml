@@ -22,6 +22,11 @@
     <dependencies>
         <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>security-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
             <artifactId>catalog-domain</artifactId>
             <version>${catalog-domain.version}</version>
         </dependency>

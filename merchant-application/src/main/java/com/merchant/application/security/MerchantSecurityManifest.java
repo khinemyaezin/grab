@@ -1,6 +1,6 @@
 package com.merchant.application.security;
 
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.SecurityManifest;
 
 public final class MerchantSecurityManifest {
     public static final int SECURITY_REVISION = 2;

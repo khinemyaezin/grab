@@ -2,8 +2,8 @@ package com.inventory.adapter.persistence.config;
 
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.inbox.ProcessedEventRepository;
-import com.grab.framework.security.SecurityManifestPublicationPort;
-import com.grab.framework.security.SecurityManifestPublicationQueryPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
 import com.grab.framework.support.PersistenceExecutor;
 import com.grab.outbox.infrastructure.inbox.jpa.JpaProcessedEventRepository;
 import com.inventory.adapter.persistence.adapter.*;

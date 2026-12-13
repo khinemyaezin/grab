@@ -1,6 +1,6 @@
 package com.grab.service.channel.internal.adapter.outbound.http;
 
-import com.grab.authorization.infrastructure.transport.BearerTokenPropagationExchangeFilter;
+import com.grab.security.adapter.transport.BearerTokenPropagationExchangeFilter;
 import io.netty.channel.ChannelOption;
 import org.slf4j.MDC;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

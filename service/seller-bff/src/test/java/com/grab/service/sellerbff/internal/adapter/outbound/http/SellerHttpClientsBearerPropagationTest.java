@@ -1,7 +1,7 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
-import com.grab.framework.security.AccessContext;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc.SellerOidcRoutes;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import org.junit.jupiter.api.AfterEach;

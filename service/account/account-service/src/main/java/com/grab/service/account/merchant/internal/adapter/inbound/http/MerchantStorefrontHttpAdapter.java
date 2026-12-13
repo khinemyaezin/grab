@@ -1,9 +1,12 @@
 package com.grab.service.account.merchant.internal.adapter.inbound.http;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.grab.service.account.merchant.internal.security.StorefrontScopeTargetResolver;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ChangeStorefrontLifecycleHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.CreateStorefrontHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetStorefrontHttpMapper;
@@ -63,6 +66,7 @@ public class MerchantStorefrontHttpAdapter {
     }
 
     @PostMapping
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<StorefrontHttpResponse> createStorefront(
             @PathVariable String merchantId,
             @RequestBody CreateStorefrontHttpRequest request) {
@@ -75,6 +79,11 @@ public class MerchantStorefrontHttpAdapter {
     }
 
     @PutMapping("/{storefrontId}")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            resourceType = StorefrontScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "storefrontId"
+    )
     public ResponseEntity<StorefrontHttpResponse> updateStorefront(
             @PathVariable String merchantId,
             @PathVariable String storefrontId,
@@ -85,6 +94,11 @@ public class MerchantStorefrontHttpAdapter {
     }
 
     @PostMapping("/{storefrontId}/activate")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            resourceType = StorefrontScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "storefrontId"
+    )
     public ResponseEntity<Void> activateStorefront(
             @PathVariable String merchantId,
             @PathVariable String storefrontId) {
@@ -96,6 +110,11 @@ public class MerchantStorefrontHttpAdapter {
     }
 
     @PostMapping("/{storefrontId}/suspend")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            resourceType = StorefrontScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "storefrontId"
+    )
     public ResponseEntity<Void> suspendStorefront(
             @PathVariable String merchantId,
             @PathVariable String storefrontId,
@@ -108,6 +127,11 @@ public class MerchantStorefrontHttpAdapter {
     }
 
     @PostMapping("/{storefrontId}/reactivate")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            resourceType = StorefrontScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "storefrontId"
+    )
     public ResponseEntity<Void> reactivateStorefront(
             @PathVariable String merchantId,
             @PathVariable String storefrontId) {
@@ -119,6 +143,11 @@ public class MerchantStorefrontHttpAdapter {
     }
 
     @PostMapping("/{storefrontId}/close")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            resourceType = StorefrontScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "storefrontId"
+    )
     public ResponseEntity<Void> closeStorefront(
             @PathVariable String merchantId,
             @PathVariable String storefrontId) {
@@ -130,6 +159,11 @@ public class MerchantStorefrontHttpAdapter {
     }
 
     @GetMapping("/{storefrontId}")
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.STOREFRONT_SCOPE_KEY,
+            resourceType = StorefrontScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "storefrontId"
+    )
     public ResponseEntity<StorefrontHttpResponse> findStorefrontById(
             @PathVariable String merchantId,
             @PathVariable String storefrontId) {
@@ -149,6 +183,7 @@ public class MerchantStorefrontHttpAdapter {
     }
 
     @GetMapping
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<List<StorefrontHttpResponse>> listStorefrontsByMerchant(@PathVariable String merchantId) {
         ListStorefrontsByMerchantQuery query = listStorefrontsMapper.toQuery(merchantId);
         List<StorefrontResult> results = queryBus.dispatch(query);

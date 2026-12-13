@@ -4,6 +4,14 @@ server:
 spring:
   application:
     name: workflow-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTHORIZATION_JWK_SET_ENDPOINT:http://localhost:9000/oauth2/jwks}
+          issuer-uri: ${AUTHORIZATION_ISSUER:http://localhost:9000}
+          audiences:
+            - ${AUTHORIZATION_AUDIENCE:grab-seller-api}
   profiles:
     default: dev
   main:

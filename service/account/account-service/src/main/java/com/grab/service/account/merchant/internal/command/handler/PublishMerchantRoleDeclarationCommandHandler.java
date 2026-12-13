@@ -1,6 +1,6 @@
 package com.grab.service.account.merchant.internal.command.handler;
 
-import com.grab.framework.security.role.RoleDeclarationPublicationPort.PublicationResult;
+import com.grab.security.core.role.RoleDeclarationPublicationPort.PublicationResult;
 import com.grab.service.account.merchant.internal.config.MerchantTransactional;
 import com.grab.service.account.shared.security.SecurityManifestPublicationRetryable;
 import com.grab.framework.cqrs.command.CommandHandler;

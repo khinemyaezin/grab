@@ -1,7 +1,7 @@
 package com.identity.application.service;
 
-import com.grab.framework.security.AccessContext;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
 import com.identity.application.port.inbound.IdentityLookupUseCase;
 import com.identity.application.port.outbound.IdentityLookupQueryPort;
 import lombok.RequiredArgsConstructor;

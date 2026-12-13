@@ -2,10 +2,10 @@ package com.manifest.adapter.persistence.adapter;
 
 import com.grab.framework.domain.Event;
 import com.grab.framework.event.DomainEventProducer;
-import com.grab.framework.security.role.RoleDeclaration;
-import com.grab.framework.security.role.RoleDeclarationPublicationEnvelope;
-import com.grab.framework.security.role.RoleDeclarationPublicationPort;
-import com.grab.framework.security.role.policy.RoleDeclarationPublicationPolicy;
+import com.grab.security.core.role.RoleDeclaration;
+import com.grab.security.core.role.RoleDeclarationPublicationEnvelope;
+import com.grab.security.core.role.RoleDeclarationPublicationPort;
+import com.grab.security.core.role.policy.RoleDeclarationPublicationPolicy;
 import com.manifest.adapter.persistence.entity.RoleDeclarationPublicationState;
 
 import java.time.Clock;

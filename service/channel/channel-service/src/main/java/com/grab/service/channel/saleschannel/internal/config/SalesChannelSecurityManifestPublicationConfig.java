@@ -1,8 +1,8 @@
 package com.grab.service.channel.saleschannel.internal.config;
 
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelSecurityManifestDeclaredIntegrationEvent;
-import com.grab.framework.security.SecurityManifestPublicationPort;
-import com.grab.framework.security.SecurityManifestPublicationQueryPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
 import com.manifest.adapter.persistence.SecurityManifestEventFactory;
 import com.saleschannel.application.port.inbound.GetSalesChannelSecurityManifestPublicationStatusUseCase;
 import com.saleschannel.application.port.inbound.PublishSalesChannelSecurityManifestUseCase;

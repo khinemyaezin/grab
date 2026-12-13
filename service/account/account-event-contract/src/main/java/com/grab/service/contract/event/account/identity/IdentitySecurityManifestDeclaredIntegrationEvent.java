@@ -1,7 +1,7 @@
 package com.grab.service.contract.event.account.identity;
 
-import com.grab.framework.security.SecurityManifest;
-import com.grab.framework.security.SecurityManifestDeclaredIntegrationEvent;
+import com.grab.security.core.SecurityManifest;
+import com.grab.security.core.SecurityManifestDeclaredIntegrationEvent;
 import java.time.Instant;
 
 public record IdentitySecurityManifestDeclaredIntegrationEvent(SecurityManifest manifest, String eventId,

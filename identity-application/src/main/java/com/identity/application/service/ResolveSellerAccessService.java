@@ -2,7 +2,7 @@ package com.identity.application.service;
 
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.Id;
-import com.grab.framework.security.AuthenticatedActor;
+import com.grab.security.core.AuthenticatedActor;
 import com.identity.application.model.read.ResolveSellerAccessQuery;
 import com.identity.application.model.read.ResolveSellerAuthenticationQuery;
 import com.identity.application.model.read.SellerAccessResult;

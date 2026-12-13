@@ -3,7 +3,7 @@ package com.identity.application.service;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.security.role.RoleDeclaration;
+import com.grab.security.core.role.RoleDeclaration;
 import com.identity.application.model.write.RegisterRoleDeclarationCommand;
 import com.identity.application.model.write.RegisterRoleDeclarationResult;
 import com.identity.application.port.inbound.RegisterRoleDeclarationUseCase;

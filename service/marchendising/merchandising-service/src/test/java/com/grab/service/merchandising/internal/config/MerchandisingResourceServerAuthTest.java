@@ -1,12 +1,12 @@
 package com.grab.service.merchandising.internal.config;
 
-import com.grab.authorization.infrastructure.config.AuthorizationInfrastructureAutoConfiguration;
-import com.grab.authorization.infrastructure.security.ActorAuthenticationToken;
+import com.grab.security.adapter.config.GrabSecurityAutoConfiguration;
+import com.grab.security.adapter.security.ActorAuthenticationToken;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
-import com.grab.framework.security.AccessContext;
-import com.grab.framework.security.AuthenticatedActor;
-import com.grab.service.contract.http.account.scim.GrabOidcClaims;
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
+import com.grab.security.core.claim.GrabOidcClaims;
 import com.grab.service.contract.http.merchandising.inventory.CreateFacilityLocationHttpRequest;
 import com.grab.service.contract.http.merchandising.inventory.FacilityLocationHttpResponse;
 import com.grab.service.merchandising.internal.adapter.inbound.http.exception.InternalHttpExceptionHandler;
@@ -18,6 +18,7 @@ import com.inventory.application.model.write.LocationResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -48,9 +49,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ContextConfiguration(classes = {
         InventoryFacilityHttpAdapter.class,
         InternalHttpExceptionHandler.class,
+        MerchandisingAuthorizationConfig.class,
         MerchandisingResourceServerAuthTest.TestConfig.class
 })
-@ImportAutoConfiguration(AuthorizationInfrastructureAutoConfiguration.class)
+@ImportAutoConfiguration({AopAutoConfiguration.class, GrabSecurityAutoConfiguration.class})
 class MerchandisingResourceServerAuthTest {
 
     @Autowired

@@ -2,8 +2,8 @@ package com.grab.service.account.internal.config;
 
 import com.grab.framework.logger.slf4j.TraceContext;
 import com.grab.framework.outbox.OutboxDeliveryContext;
-import com.grab.framework.security.SecurityManifestDeclaredIntegrationEvent;
-import com.grab.framework.security.role.RoleDeclarationDeclaredIntegrationEvent;
+import com.grab.security.core.SecurityManifestDeclaredIntegrationEvent;
+import com.grab.security.core.role.RoleDeclarationDeclaredIntegrationEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 

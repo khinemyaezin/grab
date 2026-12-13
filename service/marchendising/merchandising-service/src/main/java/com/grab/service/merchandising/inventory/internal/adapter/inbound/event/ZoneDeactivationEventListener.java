@@ -1,9 +1,12 @@
 package com.grab.service.merchandising.inventory.internal.adapter.inbound.event;
 
+import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
+import com.grab.service.merchandising.inventory.internal.security.ZoneScopeTargetResolver;
 import com.inventory.application.model.write.DeactivateBinCommand;
+import com.inventory.application.security.InventoryScopeManifest;
 import com.inventory.domain.aggregate.Bin;
 import com.inventory.domain.event.ZoneDeactivatedEvent;
 import com.inventory.domain.port.outbound.BinRepository;
@@ -30,6 +33,11 @@ public class ZoneDeactivationEventListener {
     }
 
     @EventListener
+    @RequireScope(
+            allowedScopes = InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+            resourceType = ZoneScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "event.zoneId"
+    )
     public void handleZoneDeactivated(ZoneDeactivatedEvent event) {
         log.info("Handling ZoneDeactivatedEvent for zoneId={}", event.zoneId().getValue());
 
@@ -44,11 +52,12 @@ public class ZoneDeactivationEventListener {
 
         for (Bin bin : activeBins) {
             try {
+                String locationId = event.locationId().getValue();
                 DeactivateBinCommand command = new DeactivateBinCommand(
                         bin.getId(),
                         "system-cascade-deactivation",
-                        "UNKNOWN",
-                        "UNKNOWN"
+                        InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY,
+                        locationId
                 );
                 commandBus.dispatch(command);
                 log.info("Dispatched DeactivateBinCommand for binId={}", bin.getId().getValue());

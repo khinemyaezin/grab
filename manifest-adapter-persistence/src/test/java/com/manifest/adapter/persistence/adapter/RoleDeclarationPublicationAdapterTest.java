@@ -2,9 +2,9 @@ package com.manifest.adapter.persistence.adapter;
 
 import com.grab.framework.domain.Event;
 import com.grab.framework.event.DomainEventProducer;
-import com.grab.framework.security.role.RoleDeclaration;
-import com.grab.framework.security.role.RoleDeclarationPublicationPort.PublicationResult;
-import com.grab.framework.security.role.RolePermissionReference;
+import com.grab.security.core.role.RoleDeclaration;
+import com.grab.security.core.role.RoleDeclarationPublicationPort.PublicationResult;
+import com.grab.security.core.role.RolePermissionReference;
 import com.manifest.adapter.persistence.entity.RoleDeclarationPublicationState;
 import org.junit.jupiter.api.Test;
 

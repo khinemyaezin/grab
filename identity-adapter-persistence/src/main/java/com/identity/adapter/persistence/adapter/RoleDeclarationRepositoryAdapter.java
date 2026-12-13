@@ -2,7 +2,7 @@ package com.identity.adapter.persistence.adapter;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.grab.framework.security.role.RoleDeclaration;
+import com.grab.security.core.role.RoleDeclaration;
 import com.identity.adapter.persistence.entity.RoleDeclarationConflictEntity;
 import com.identity.adapter.persistence.entity.RoleDeclarationInboxEntity;
 import com.identity.adapter.persistence.entity.RoleDeclarationRevisionEntity;

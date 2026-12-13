@@ -1,6 +1,6 @@
 package com.grab.service.account.internal.config;
 
-import com.grab.framework.security.SecurityManifestDeclaredIntegrationEvent;
+import com.grab.security.core.SecurityManifestDeclaredIntegrationEvent;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContract;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractContributor;
 import com.grab.service.contract.event.account.identity.IdentitySecurityManifestDeclaredIntegrationEvent;

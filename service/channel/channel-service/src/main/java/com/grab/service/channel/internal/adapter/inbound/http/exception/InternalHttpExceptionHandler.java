@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -56,6 +58,18 @@ public class InternalHttpExceptionHandler {
     })
     public ResponseEntity<ProblemDetail> handleBadRequest(Exception ex) {
         return buildProblem(HttpStatus.BAD_REQUEST, ErrorCategory.BAD_REQUEST, "shr.http.bad_request",
+                ex.getMessage());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex) {
+        return buildProblem(HttpStatus.FORBIDDEN, ErrorCategory.FORBIDDEN, "sec.access.denied",
+                ex.getMessage());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ProblemDetail> handleAuthenticationException(AuthenticationException ex) {
+        return buildProblem(HttpStatus.UNAUTHORIZED, ErrorCategory.UNAUTHORIZED, "sec.auth.unauthenticated",
                 ex.getMessage());
     }
 

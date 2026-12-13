@@ -1,8 +1,8 @@
 package com.identity.domain.policy;
 
-import com.grab.framework.security.ScopeDeclaration;
-import com.grab.framework.security.ScopeDeclaration.Lifecycle;
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.ScopeDeclaration;
+import com.grab.security.core.ScopeDeclaration.Lifecycle;
+import com.grab.security.core.SecurityManifest;
 import com.identity.domain.exception.IdentityDomainError;
 import com.identity.domain.security.CatalogAuthority;
 import com.identity.domain.security.CatalogModule;
