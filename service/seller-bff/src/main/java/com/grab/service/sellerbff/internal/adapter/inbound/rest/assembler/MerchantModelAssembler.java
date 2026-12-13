@@ -29,7 +29,10 @@ public class MerchantModelAssembler implements RepresentationModelAssembler<Merc
         }
         EntityModel<MerchantResponse> model = EntityModel.of(merchant);
         if (merchant.merchantId() != null) {
-            Link retrieval = SellerMerchantApiLinks.getMerchant(merchant.merchantId());
+            boolean applicationPhase = isApplicationStatus(merchant.status());
+            Link retrieval = applicationPhase
+                    ? SellerMerchantApplicationApiLinks.getApplication(merchant.merchantId())
+                    : SellerMerchantApiLinks.getMerchant(merchant.merchantId());
             model.add(canonicalRead ? retrieval.withSelfRel() : retrieval);
             if (isEditableApplication(merchant.status())) {
                 model.add(SellerMerchantApiLinks.updateProfile(merchant.merchantId()));
@@ -38,6 +41,16 @@ public class MerchantModelAssembler implements RepresentationModelAssembler<Merc
         }
         model.add(SellerMerchantApiLinks.listMyMerchants());
         return model;
+    }
+
+    private boolean isApplicationStatus(String status) {
+        if (status == null) {
+            return false;
+        }
+        return "DRAFT".equalsIgnoreCase(status)
+                || "CHANGES_REQUESTED".equalsIgnoreCase(status)
+                || "PENDING_REVIEW".equalsIgnoreCase(status)
+                || "REJECTED".equalsIgnoreCase(status);
     }
 
     private boolean isEditableApplication(String status) {

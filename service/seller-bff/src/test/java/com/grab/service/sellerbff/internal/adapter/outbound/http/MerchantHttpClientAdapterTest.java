@@ -1,0 +1,169 @@
+package com.grab.service.sellerbff.internal.adapter.outbound.http;
+
+import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
+import com.grab.service.contract.http.account.merchant.FirstPartyApplicationHttpResponse;
+import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
+import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
+import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.MerchantHttpClientMapper;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.C2CApplicationOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.FirstPartyRetailerApplicationOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.net.URI;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class MerchantHttpClientAdapterTest {
+
+    @Test
+    void findMyApplicationByIdAndFindMerchantByIdCallDedicatedEndpoints() {
+        AtomicReference<ClientRequest> captured = new AtomicReference<>();
+        MerchantHttpClientAdapter adapter = createAdapter(captured, """
+                {
+                  "merchantId": "mer-1",
+                  "businessType": "C2C",
+                  "status": "DRAFT",
+                  "legalName": "Legal Co",
+                  "displayName": "Display Co",
+                  "createdAt": "2026-12-13T00:00:00Z",
+                  "updatedAt": "2026-12-13T00:00:00Z"
+                }
+                """);
+
+        Optional<MerchantOutboundResult> applicantResult = adapter.findMyApplicationById("mer-1");
+        assertThat(applicantResult).isPresent();
+        ClientRequest applicantReq = captured.get();
+        assertThat(applicantReq.method()).isEqualTo(HttpMethod.GET);
+        URI applicantUri = applicantReq.url();
+        assertThat(applicantUri.getPath()).isEqualTo("/internal/v1/merchants/applications/me/mer-1");
+
+        Optional<MerchantOutboundResult> scopedResult = adapter.findMerchantById("mer-1", "plat-1");
+        assertThat(scopedResult).isPresent();
+        ClientRequest scopedReq = captured.get();
+        assertThat(scopedReq.method()).isEqualTo(HttpMethod.GET);
+        URI scopedUri = scopedReq.url();
+        assertThat(scopedUri.getPath()).isEqualTo("/internal/v1/merchants/mer-1");
+    }
+
+    @Test
+    void onboardingCallsUseSelfServiceEndpointsWithoutCallerUserQueryParams() {
+        AtomicReference<ClientRequest> captured = new AtomicReference<>();
+        MerchantHttpClientAdapter adapter = createAdapter(captured, """
+                {
+                  "merchantId": "mer-1",
+                  "businessType": "C2C",
+                  "status": "PENDING_REVIEW",
+                  "legalName": "Legal Co",
+                  "displayName": "Display Co",
+                  "createdAt": "2026-12-13T00:00:00Z",
+                  "updatedAt": "2026-12-13T00:00:00Z"
+                }
+                """);
+
+        adapter.submitApplication("mer-1", "plat-1");
+        ClientRequest submitReq = captured.get();
+        URI submitUri = submitReq.url();
+        assertThat(submitReq.method()).isEqualTo(HttpMethod.POST);
+        assertThat(submitUri.getPath()).isEqualTo("/internal/v1/merchants/mer-1/submit");
+        assertThat(submitUri.getQuery()).isNull();
+
+        adapter.acceptInvitation("mer-1", "mem-1", "plat-1");
+        ClientRequest acceptReq = captured.get();
+        URI acceptUri = acceptReq.url();
+        assertThat(acceptReq.method()).isEqualTo(HttpMethod.POST);
+        assertThat(acceptUri.getPath()).isEqualTo("/internal/v1/merchants/mer-1/members/mem-1/accept");
+        assertThat(acceptUri.getQuery()).isNull();
+
+        adapter.getC2CApplication("plat-1");
+        ClientRequest c2cReq = captured.get();
+        URI c2cUri = c2cReq.url();
+        assertThat(c2cReq.method()).isEqualTo(HttpMethod.GET);
+        assertThat(c2cUri.getPath()).isEqualTo("/internal/v1/merchants/applications/c2c/me");
+
+        adapter.getFirstPartyApplication("plat-1");
+        ClientRequest firstPartyReq = captured.get();
+        URI firstPartyUri = firstPartyReq.url();
+        assertThat(firstPartyReq.method()).isEqualTo(HttpMethod.GET);
+        assertThat(firstPartyUri.getPath()).isEqualTo("/internal/v1/merchants/applications/first-party/me");
+    }
+
+    @Test
+    void listMyMerchantsCallsSelfEndpoint() {
+        AtomicReference<ClientRequest> captured = new AtomicReference<>();
+        MerchantHttpClientAdapter adapter = createAdapter(captured, """
+                [
+                  {
+                    "merchantId": "mer-1",
+                    "businessType": "C2C",
+                    "status": "DRAFT",
+                    "legalName": "Legal Co",
+                    "displayName": "Display Co",
+                    "createdAt": "2026-12-13T00:00:00Z",
+                    "updatedAt": "2026-12-13T00:00:00Z"
+                  }
+                ]
+                """);
+
+        List<MerchantOutboundResult> results = adapter.listMyMerchants("plat-1");
+
+        assertThat(results).hasSize(1);
+        ClientRequest req = captured.get();
+        URI uri = req.url();
+        assertThat(req.method()).isEqualTo(HttpMethod.GET);
+        assertThat(uri.getPath()).isEqualTo("/internal/v1/merchants/me");
+    }
+
+    private static MerchantHttpClientAdapter createAdapter(AtomicReference<ClientRequest> captured, String jsonBody) {
+        ExchangeFunction exchangeFunction = request -> {
+            captured.set(request);
+            ClientResponse response = ClientResponse.create(HttpStatus.OK)
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .body(jsonBody)
+                    .build();
+            return Mono.just(response);
+        };
+        WebClient webClient = WebClient.builder()
+                .baseUrl("http://account-service:8081")
+                .exchangeFunction(exchangeFunction)
+                .build();
+        WebClientExecutor executor = new WebClientExecutor();
+        MerchantHttpClientMapper mapper = mock(MerchantHttpClientMapper.class);
+        Instant now = Instant.parse("2026-12-13T00:00:00Z");
+        MerchantOutboundResult merchantResult = new MerchantOutboundResult(
+                "mer-1", "C2C", "DRAFT", "Legal Co", "Display Co", now, now
+        );
+        MerchantMemberOutboundResult memberResult = new MerchantMemberOutboundResult(
+                "mem-1", "mer-1", "plat-1", "STAFF", "ACTIVE", "owner-1", null, now, now, now, 1L
+        );
+        C2CApplicationOutboundResult c2cResult = new C2CApplicationOutboundResult(
+                "mer-1", "plat-1", "C2C", "DRAFT", false, true
+        );
+        FirstPartyRetailerApplicationOutboundResult firstPartyResult = new FirstPartyRetailerApplicationOutboundResult(
+                "mer-1", "plat-1", "FIRST_PARTY", "DRAFT", false, true, false
+        );
+        when(mapper.toMerchantResult(any(MerchantHttpResponse.class))).thenReturn(merchantResult);
+        when(mapper.toMerchantResultList(any())).thenReturn(List.of(merchantResult));
+        when(mapper.toMemberResult(any(MemberHttpResponse.class))).thenReturn(memberResult);
+        when(mapper.toC2CResult(any(C2CApplicationHttpResponse.class))).thenReturn(c2cResult);
+        when(mapper.toFirstPartyResult(any(FirstPartyApplicationHttpResponse.class))).thenReturn(firstPartyResult);
+        return new MerchantHttpClientAdapter(webClient, executor, mapper);
+    }
+}

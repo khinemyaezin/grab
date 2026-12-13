@@ -10,14 +10,7 @@ public final class SellerIdentityAdminQueries {
 
     private SellerIdentityAdminQueries() {}
 
-    public record GetUserDetailQuery(
-            String userId
-    ) implements Query<Optional<UserProfileDetailResponse>> {}
-
-    public record ListUsersQuery(
-            int page,
-            int size
-    ) implements Query<List<SellerUserProfileResponse>> {}
+    public record GetCurrentUserProfileQuery() implements Query<Optional<UserProfileDetailResponse>> {}
 
     public record ListRolesQuery(
             String name,
@@ -35,8 +28,6 @@ public final class SellerIdentityAdminQueries {
             String actorScopeId
     ) implements Query<List<AccessAssignmentResponse>> {}
 
-    public record ListAvailableAccessContextsQuery(
-            String userId
-    ) implements Query<List<AccessContextResponse>> {}
+    public record ListCurrentUserAccessContextsQuery() implements Query<List<AccessContextResponse>> {}
 }
 

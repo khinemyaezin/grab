@@ -5,12 +5,10 @@ import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ChangeAccessStatusHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.GrantAccessHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListAccessAssignmentsHttpMapper;
-import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListAccessContextsHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ReplaceAccessHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.RevokeSessionsByScopeHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.SwitchAccessContextHttpMapper;
 import com.grab.service.contract.http.account.identity.AccessAssignmentHttpResponse;
-import com.grab.service.contract.http.account.identity.AccessContextHttpResponse;
 import com.grab.service.contract.http.account.identity.AssignAccessHttpRequest;
 import com.grab.service.contract.http.account.identity.AuthTokensHttpResponse;
 import com.grab.service.contract.http.account.identity.ChangeAssignmentStatusHttpRequest;
@@ -18,9 +16,7 @@ import com.grab.service.contract.http.account.identity.ReplaceAccessHttpRequest;
 import com.grab.service.contract.http.account.identity.RevokeAccessHttpRequest;
 import com.grab.service.contract.http.account.identity.RevokeSessionsByScopeHttpRequest;
 import com.grab.service.contract.http.account.identity.SwitchContextHttpRequest;
-import com.identity.application.model.read.AccessContextResult;
 import com.identity.application.model.read.ListAccessAssignmentsQuery;
-import com.identity.application.model.read.ListAccessContextsQuery;
 import com.identity.application.model.write.AccessAssignmentResult;
 import com.identity.application.model.write.AuthResult;
 import com.identity.application.model.write.ChangeAccessStatusCommand;
@@ -52,7 +48,6 @@ public class AccessAssignmentHttpAdapter {
     private final GrantAccessHttpMapper grantAccessMapper;
     private final ChangeAccessStatusHttpMapper changeAccessStatusMapper;
     private final ListAccessAssignmentsHttpMapper listAssignmentsMapper;
-    private final ListAccessContextsHttpMapper listContextsMapper;
     private final ReplaceAccessHttpMapper replaceAccessMapper;
     private final RevokeSessionsByScopeHttpMapper revokeSessionsMapper;
     private final SwitchAccessContextHttpMapper switchContextMapper;
@@ -63,7 +58,6 @@ public class AccessAssignmentHttpAdapter {
             GrantAccessHttpMapper grantAccessMapper,
             ChangeAccessStatusHttpMapper changeAccessStatusMapper,
             ListAccessAssignmentsHttpMapper listAssignmentsMapper,
-            ListAccessContextsHttpMapper listContextsMapper,
             ReplaceAccessHttpMapper replaceAccessMapper,
             RevokeSessionsByScopeHttpMapper revokeSessionsMapper,
             SwitchAccessContextHttpMapper switchContextMapper) {
@@ -72,7 +66,6 @@ public class AccessAssignmentHttpAdapter {
         this.grantAccessMapper = grantAccessMapper;
         this.changeAccessStatusMapper = changeAccessStatusMapper;
         this.listAssignmentsMapper = listAssignmentsMapper;
-        this.listContextsMapper = listContextsMapper;
         this.replaceAccessMapper = replaceAccessMapper;
         this.revokeSessionsMapper = revokeSessionsMapper;
         this.switchContextMapper = switchContextMapper;
@@ -113,16 +106,6 @@ public class AccessAssignmentHttpAdapter {
             return ResponseEntity.ok(Collections.emptyList());
         }
         return ResponseEntity.ok(results.stream().map(listAssignmentsMapper::toResponse).toList());
-    }
-
-    @GetMapping("/users/{userId}/contexts")
-    public ResponseEntity<List<AccessContextHttpResponse>> listAvailableContexts(@PathVariable String userId) {
-        ListAccessContextsQuery query = listContextsMapper.toQuery(userId);
-        List<AccessContextResult> results = queryBus.dispatch(query);
-        if (results == null || results.isEmpty()) {
-            return ResponseEntity.ok(Collections.emptyList());
-        }
-        return ResponseEntity.ok(results.stream().map(listContextsMapper::toResponse).toList());
     }
 
     @PostMapping("/replace")

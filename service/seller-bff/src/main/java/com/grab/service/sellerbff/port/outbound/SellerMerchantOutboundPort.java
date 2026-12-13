@@ -13,6 +13,8 @@ public interface SellerMerchantOutboundPort {
 
     MerchantOutboundResult submitApplication(String applicationId, String actorId);
 
+    Optional<MerchantOutboundResult> findMyApplicationById(String applicationId);
+
     Optional<MerchantOutboundResult> findMerchantById(String merchantId, String actorId);
 
     List<MerchantOutboundResult> listMyMerchants(String actorId);

@@ -3,11 +3,13 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.service;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantMemberResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.StorefrontResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.GetMyMerchantApplicationMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.GetSellerMerchantMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.GetSellerStorefrontMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ListMySellerMerchantsMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ListSellerMerchantMembersMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ListSellerStorefrontsMapper;
+import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.GetMyMerchantApplicationQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.GetSellerMerchantQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.GetSellerStorefrontQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.ListMySellerMerchantsQuery;
@@ -27,6 +29,7 @@ import java.util.Optional;
 public class SellerMerchantQueryService {
 
     private final QueryBus queryBus;
+    private final GetMyMerchantApplicationMapper getApplicationMapper;
     private final GetSellerMerchantMapper getMerchantMapper;
     private final ListMySellerMerchantsMapper listMyMerchantsMapper;
     private final GetSellerStorefrontMapper getStorefrontMapper;
@@ -35,6 +38,7 @@ public class SellerMerchantQueryService {
 
     public SellerMerchantQueryService(
             @Qualifier("sellerQueryBus") QueryBus queryBus,
+            GetMyMerchantApplicationMapper getApplicationMapper,
             GetSellerMerchantMapper getMerchantMapper,
             ListMySellerMerchantsMapper listMyMerchantsMapper,
             GetSellerStorefrontMapper getStorefrontMapper,
@@ -42,11 +46,18 @@ public class SellerMerchantQueryService {
             ListSellerMerchantMembersMapper listMembersMapper
     ) {
         this.queryBus = queryBus;
+        this.getApplicationMapper = getApplicationMapper;
         this.getMerchantMapper = getMerchantMapper;
         this.listMyMerchantsMapper = listMyMerchantsMapper;
         this.getStorefrontMapper = getStorefrontMapper;
         this.listStorefrontsMapper = listStorefrontsMapper;
         this.listMembersMapper = listMembersMapper;
+    }
+
+    public Optional<MerchantResponse> getMyApplication(String applicationIdStr) {
+        GetMyMerchantApplicationQuery query = getApplicationMapper.toQuery(applicationIdStr);
+        Optional<MerchantOutboundResult> res = queryBus.dispatch(query);
+        return res.map(getApplicationMapper::toResponse);
     }
 
     public Optional<MerchantResponse> getMerchant(String merchantIdStr, String actorIdStr) {

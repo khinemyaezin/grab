@@ -9,7 +9,6 @@ import com.grab.service.contract.http.account.identity.RoleItemHttpResponse;
 import com.grab.service.contract.http.account.identity.RoleSuggestionHttpResponse;
 import com.grab.service.contract.http.account.identity.SwitchContextHttpRequest;
 import com.grab.service.contract.http.account.identity.UserDetailHttpResponse;
-import com.grab.service.contract.http.account.identity.UserSummaryHttpResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateRoleRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.GrantAccessRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessAssignmentResponse;
@@ -17,7 +16,6 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.Acc
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.RoleResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.RoleSearchResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.SellerAuthResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.SellerUserProfileResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.UserProfileDetailResponse;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.IdentityAdminHttpClientMapper;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort;
@@ -50,42 +48,13 @@ public class SellerIdentityAdminHttpClientAdapter implements SellerIdentityAdmin
     }
 
     @Override
-    public Optional<UserProfileDetailResponse> findUserById(String userId) {
-        if (userId == null || userId.isBlank()) {
-            return Optional.empty();
-        }
-        return executor.callOptional(SERVICE_NAME, () ->
-                        accountWebClient.get()
-                                .uri("/internal/v1/identity/users/{userId}", userId)
-                                .retrieve()
-                                .bodyToMono(UserDetailHttpResponse.class))
-                .map(mapper::toUserDetailResponse);
-    }
-
-    @Override
-    public List<SellerUserProfileResponse> listUsers(int page, int size) {
-        List<UserSummaryHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+    public Optional<UserProfileDetailResponse> findCurrentUser() {
+        Optional<UserDetailHttpResponse> response = executor.callOptional(SERVICE_NAME, () ->
                 accountWebClient.get()
-                        .uri(uriBuilder -> uriBuilder
-                                .path("/internal/v1/identity/users")
-                                .queryParam("page", page)
-                                .queryParam("size", size)
-                                .build())
+                        .uri("/internal/v1/identity/users/me")
                         .retrieve()
-                        .bodyToMono(new ParameterizedTypeReference<List<UserSummaryHttpResponse>>() {}));
-        return responses == null ? Collections.emptyList() : mapper.toUserSummaryList(responses);
-    }
-
-    @Override
-    public void changeUserStatus(String userId, String status) {
-        executor.run(SERVICE_NAME, () ->
-                accountWebClient.put()
-                        .uri(uriBuilder -> uriBuilder
-                                .path("/internal/v1/identity/users/{userId}/status")
-                                .queryParam("status", status)
-                                .build(userId))
-                        .retrieve()
-                        .bodyToMono(Void.class));
+                        .bodyToMono(UserDetailHttpResponse.class));
+        return response.map(mapper::toUserDetailResponse);
     }
 
     @Override
@@ -226,10 +195,10 @@ public class SellerIdentityAdminHttpClientAdapter implements SellerIdentityAdmin
     }
 
     @Override
-    public List<AccessContextResponse> listAvailableContexts(String userId) {
+    public List<AccessContextResponse> listCurrentUserContexts() {
         List<AccessContextHttpResponse> responses = executor.call(SERVICE_NAME, () ->
                 accountWebClient.get()
-                        .uri("/internal/v1/identity/access/users/{userId}/contexts", userId)
+                        .uri("/internal/v1/identity/access/me/contexts")
                         .retrieve()
                         .bodyToMono(new ParameterizedTypeReference<List<AccessContextHttpResponse>>() {}));
         return responses == null ? Collections.emptyList() : mapper.toContextResponseList(responses);

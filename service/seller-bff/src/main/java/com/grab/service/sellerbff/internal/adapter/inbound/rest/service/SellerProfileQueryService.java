@@ -3,9 +3,8 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.service;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.CurrentUserProfileResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.UserProfileDetailResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
-import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.GetUserDetailQuery;
+import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.GetCurrentUserProfileQuery;
 import com.grab.framework.cqrs.query.QueryBus;
-import com.grab.security.core.AccessContext;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
@@ -25,8 +24,8 @@ public class SellerProfileQueryService {
         if (principal == null) {
             return Optional.empty();
         }
-        String userId = principal.getPlatformUserId();
-        Optional<UserProfileDetailResponse> detailOpt = queryBus.dispatch(new GetUserDetailQuery(userId));
+        GetCurrentUserProfileQuery query = new GetCurrentUserProfileQuery();
+        Optional<UserProfileDetailResponse> detailOpt = queryBus.dispatch(query);
 
         return detailOpt.map(detail -> {
             List<CurrentUserProfileResponse.AccessContextInfo> contexts = (detail.accessContexts() == null)

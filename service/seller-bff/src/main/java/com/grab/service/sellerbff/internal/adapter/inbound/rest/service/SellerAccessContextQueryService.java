@@ -2,7 +2,7 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.service;
 
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessContextResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
-import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.ListAvailableAccessContextsQuery;
+import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.ListCurrentUserAccessContextsQuery;
 import com.grab.framework.cqrs.query.QueryBus;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -19,7 +19,11 @@ public class SellerAccessContextQueryService {
     }
 
     public List<AccessContextResponse> listContexts(SellerSecurityPrincipal principal) {
-        return queryBus.dispatch(new ListAvailableAccessContextsQuery(principal.getPlatformUserId()));
+        if (principal == null) {
+            return List.of();
+        }
+        ListCurrentUserAccessContextsQuery query = new ListCurrentUserAccessContextsQuery();
+        return queryBus.dispatch(query);
     }
 }
 

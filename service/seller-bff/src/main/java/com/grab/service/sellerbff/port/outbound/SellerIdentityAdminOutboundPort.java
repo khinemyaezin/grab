@@ -13,11 +13,7 @@ import java.util.Set;
  */
 public interface SellerIdentityAdminOutboundPort {
 
-    Optional<UserProfileDetailResponse> findUserById(String userId);
-
-    List<SellerUserProfileResponse> listUsers(int page, int size);
-
-    void changeUserStatus(String userId, String status);
+    Optional<UserProfileDetailResponse> findCurrentUser();
 
     RoleResponse createRole(CreateRoleRequest request);
 
@@ -48,7 +44,7 @@ public interface SellerIdentityAdminOutboundPort {
 
     List<AccessAssignmentResponse> listAssignmentsForUser(String userId, String actorScopeKey, String actorScopeId);
 
-    List<AccessContextResponse> listAvailableContexts(String userId);
+    List<AccessContextResponse> listCurrentUserContexts();
 
     SellerAuthResponse switchAccessContext(String userId, String targetAssignmentId, String currentRefreshToken);
 }

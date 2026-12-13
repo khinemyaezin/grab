@@ -20,12 +20,14 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
         access.requestMatchers(GET, "/api/v1/merchants",
                         "/api/v1/merchants/root",
                         "/api/v1/merchants/applications/c2c",
-                        "/api/v1/merchants/applications/first-party")
+                        "/api/v1/merchants/applications/first-party",
+                        "/api/v1/merchants/applications/{applicationId}")
                 .authenticated();
         access.requestMatchers(HEAD, "/api/v1/merchants",
                         "/api/v1/merchants/root",
                         "/api/v1/merchants/applications/c2c",
-                        "/api/v1/merchants/applications/first-party")
+                        "/api/v1/merchants/applications/first-party",
+                        "/api/v1/merchants/applications/{applicationId}")
                 .authenticated();
         access.requestMatchers(POST, "/api/v1/merchants/applications",
                         "/api/v1/merchants/applications/c2c",
@@ -42,9 +44,10 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_READ);
         access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}/members")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_READ);
-        access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/members/invite",
-                        "/api/v1/merchants/{merchantId}/members/{memberId}/accept")
+        access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/members/invite")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_WRITE);
+        access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/members/{memberId}/accept")
+                .authenticated();
         access.requestMatchers(PATCH, "/api/v1/merchants/{merchantId}/members/{memberId}/role")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_WRITE);
         access.requestMatchers(DELETE, "/api/v1/merchants/{merchantId}/members/{memberId}")

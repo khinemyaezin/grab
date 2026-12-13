@@ -1,9 +1,11 @@
 package com.grab.service.account.merchant.internal.adapter.inbound.http;
 
+import com.grab.security.core.AuthenticatedActor;
 import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.merchant.application.security.MerchantScopeManifest;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.AcceptMerchantMemberInvitationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ChangeMerchantMemberRoleHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.InviteMerchantMemberHttpMapper;
@@ -76,16 +78,17 @@ public class MerchantMembershipHttpAdapter {
     }
 
     @PostMapping("/{memberId}/accept")
-    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
     public ResponseEntity<MemberHttpResponse> acceptInvitation(
             @PathVariable String merchantId,
             @PathVariable String memberId,
-            @RequestParam String actorUserId) {
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        String authenticatedUserId = actor.platformUserId();
         AcceptMerchantMemberInvitationCommand command = acceptInvitationMapper.toCommand(
-                merchantId, memberId, actorUserId
+                merchantId, memberId, authenticatedUserId
         );
         MerchantMemberResult result = commandBus.dispatch(command);
-        return ResponseEntity.ok(acceptInvitationMapper.toResponse(result));
+        MemberHttpResponse response = acceptInvitationMapper.toResponse(result);
+        return ResponseEntity.ok(response);
     }
 
     @PutMapping("/{memberId}/role")

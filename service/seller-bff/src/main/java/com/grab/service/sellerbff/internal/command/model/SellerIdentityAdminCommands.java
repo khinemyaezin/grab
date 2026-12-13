@@ -13,11 +13,6 @@ public final class SellerIdentityAdminCommands {
 
     private SellerIdentityAdminCommands() {}
 
-    public record ChangeUserStatusCommand(
-            String userId,
-            String status
-    ) implements Command<Void> {}
-
     public record CreateRoleCommand(
             CreateRoleRequest request
     ) implements Command<RoleResponse> {}
