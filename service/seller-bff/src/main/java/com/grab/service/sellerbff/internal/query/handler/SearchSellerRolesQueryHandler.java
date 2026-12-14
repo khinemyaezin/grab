@@ -1,15 +1,15 @@
 package com.grab.service.sellerbff.internal.query.handler;
 
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.RoleSearchResponse;
+import com.grab.framework.cqrs.query.QueryHandler;
 import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.SearchRolesQuery;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort;
-import com.grab.framework.cqrs.query.QueryHandler;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleSearchOutboundResult;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
-public class SearchSellerRolesQueryHandler implements QueryHandler<SearchRolesQuery, List<RoleSearchResponse>> {
+public class SearchSellerRolesQueryHandler implements QueryHandler<SearchRolesQuery, List<RoleSearchOutboundResult>> {
 
     private final SellerIdentityAdminOutboundPort outboundPort;
 
@@ -18,7 +18,7 @@ public class SearchSellerRolesQueryHandler implements QueryHandler<SearchRolesQu
     }
 
     @Override
-    public List<RoleSearchResponse> handle(SearchRolesQuery query) {
+    public List<RoleSearchOutboundResult> handle(SearchRolesQuery query) {
         return outboundPort.searchRoles(query.name());
     }
 
@@ -27,4 +27,3 @@ public class SearchSellerRolesQueryHandler implements QueryHandler<SearchRolesQu
         return SearchRolesQuery.class;
     }
 }
-

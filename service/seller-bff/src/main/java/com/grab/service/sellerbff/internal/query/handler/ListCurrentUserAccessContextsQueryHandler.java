@@ -1,16 +1,16 @@
 package com.grab.service.sellerbff.internal.query.handler;
 
 import com.grab.framework.cqrs.query.QueryHandler;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessContextResponse;
 import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.ListCurrentUserAccessContextsQuery;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessContextOutboundResult;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
 public class ListCurrentUserAccessContextsQueryHandler
-        implements QueryHandler<ListCurrentUserAccessContextsQuery, List<AccessContextResponse>> {
+        implements QueryHandler<ListCurrentUserAccessContextsQuery, List<AccessContextOutboundResult>> {
 
     private final SellerIdentityAdminOutboundPort outboundPort;
 
@@ -19,7 +19,7 @@ public class ListCurrentUserAccessContextsQueryHandler
     }
 
     @Override
-    public List<AccessContextResponse> handle(ListCurrentUserAccessContextsQuery query) {
+    public List<AccessContextOutboundResult> handle(ListCurrentUserAccessContextsQuery query) {
         return outboundPort.listCurrentUserContexts();
     }
 

@@ -1,13 +1,13 @@
 package com.grab.service.sellerbff.internal.command.handler;
 
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.SellerAuthResponse;
+import com.grab.framework.cqrs.command.CommandHandler;
 import com.grab.service.sellerbff.internal.command.model.SellerIdentityAdminCommands.SwitchAccessContextCommand;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort;
-import com.grab.framework.cqrs.command.CommandHandler;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.SellerAuthOutboundResult;
 import org.springframework.stereotype.Component;
 
 @Component
-public class SwitchSellerAccessContextCommandHandler implements CommandHandler<SwitchAccessContextCommand, SellerAuthResponse> {
+public class SwitchSellerAccessContextCommandHandler implements CommandHandler<SwitchAccessContextCommand, SellerAuthOutboundResult> {
 
     private final SellerIdentityAdminOutboundPort outboundPort;
 
@@ -16,7 +16,7 @@ public class SwitchSellerAccessContextCommandHandler implements CommandHandler<S
     }
 
     @Override
-    public SellerAuthResponse handle(SwitchAccessContextCommand command) {
+    public SellerAuthOutboundResult handle(SwitchAccessContextCommand command) {
         return outboundPort.switchAccessContext(
                 command.userId(),
                 command.targetAssignmentId(),
@@ -29,4 +29,3 @@ public class SwitchSellerAccessContextCommandHandler implements CommandHandler<S
         return SwitchAccessContextCommand.class;
     }
 }
-

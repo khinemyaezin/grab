@@ -2,10 +2,12 @@ package com.grab.service.account.internal.config;
 
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.framework.id.impl.CommonId;
 import com.grab.security.adapter.config.GrabSecurityAutoConfiguration;
 import com.grab.security.core.claim.GrabOidcClaims;
 import com.grab.service.account.identity.internal.adapter.inbound.http.AccessAssignmentHttpAdapter;
 import com.grab.service.account.identity.internal.adapter.inbound.http.IdentitySelfAccessHttpAdapter;
+import com.grab.service.account.identity.internal.adapter.inbound.http.ScimUserHttpAdapter;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ChangeAccessStatusHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.GrantAccessHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListAccessAssignmentsHttpMapper;
@@ -39,14 +41,20 @@ import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
 import com.grab.service.contract.http.account.merchant.StartMerchantHttpRequest;
 import com.grab.service.contract.http.account.merchant.UpdateMerchantProfileHttpRequest;
 import com.identity.application.model.read.AccessContextResult;
+import com.identity.application.model.read.ExternalUserView;
+import com.identity.application.model.read.GetExternalUserQuery;
+import com.identity.application.model.read.GetUserAccessContextsQuery;
 import com.identity.application.model.read.ListAccessContextsQuery;
+import com.identity.application.model.read.UserAccessContextsResult;
 import com.merchant.application.model.read.GetC2CApplicationQuery;
 import com.merchant.application.model.read.GetC2CApplicationResult;
 import com.merchant.application.model.read.GetFirstPartyRetailerApplicationQuery;
 import com.merchant.application.model.read.GetFirstPartyRetailerApplicationResult;
 import com.merchant.application.model.read.GetMerchantQuery;
+import com.merchant.application.model.read.ListMerchantReviewQueueQuery;
 import com.merchant.application.model.read.ListMyMerchantsQuery;
 import com.merchant.application.model.write.AcceptMerchantMemberInvitationCommand;
+import com.merchant.application.model.write.ChangeMerchantLifecycleCommand;
 import com.merchant.application.model.write.MerchantAccountResult;
 import com.merchant.application.model.write.MerchantMemberResult;
 import com.merchant.application.model.write.StartMerchantApplicationCommand;
@@ -86,7 +94,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         MerchantHttpAdapter.class,
         MerchantMembershipHttpAdapter.class,
         IdentitySelfAccessHttpAdapter.class,
-        AccessAssignmentHttpAdapter.class
+        AccessAssignmentHttpAdapter.class,
+        ScimUserHttpAdapter.class
 })
 @ContextConfiguration(classes = {
         MerchantApplicantQueryHttpAdapter.class,
@@ -94,6 +103,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         MerchantMembershipHttpAdapter.class,
         IdentitySelfAccessHttpAdapter.class,
         AccessAssignmentHttpAdapter.class,
+        ScimUserHttpAdapter.class,
         InternalHttpExceptionHandler.class,
         AccountAuthorizationConfig.class,
         OnboardingScopeEnforcementTest.TestConfig.class
@@ -392,6 +402,79 @@ class OnboardingScopeEnforcementTest {
     }
 
     @Test
+    void platformGovernanceAccessAssignmentAndScimEndpointsEnforceScopesOnly() throws Exception {
+        stubScopedToken("tok-mer1-lifecycle", "plat-1", "merchant.account", "mer-1");
+        mockMvc.perform(post("/internal/v1/merchants/mer-1/approve")
+                        .header("Authorization", "Bearer tok-mer1-lifecycle"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("sec.scope.denied"));
+        mockMvc.perform(get("/internal/v1/merchants/review-queue")
+                        .header("Authorization", "Bearer tok-mer1-lifecycle"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("sec.scope.denied"));
+
+        ChangeMerchantLifecycleCommand approveCmd = mock(ChangeMerchantLifecycleCommand.class);
+        MerchantAccountResult activeResult = mock(MerchantAccountResult.class);
+        MerchantHttpResponse activeResponse = merchantResponse("mer-1", "ACTIVE");
+        when(lifecycleMapper.toCommand("mer-1", "reviewer-1", ChangeMerchantLifecycleCommand.Action.APPROVE, null))
+                .thenReturn(approveCmd);
+        when(commandBus.dispatch(approveCmd)).thenReturn(activeResult);
+        when(lifecycleMapper.toResponse(activeResult)).thenReturn(activeResponse);
+
+        stubScopedToken("tok-reviewer", "reviewer-1", "identity.platform", "*");
+        mockMvc.perform(post("/internal/v1/merchants/mer-1/approve")
+                        .param("actorId", "spoofed-actor")
+                        .header("Authorization", "Bearer tok-reviewer"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        verify(lifecycleMapper).toCommand("mer-1", "reviewer-1", ChangeMerchantLifecycleCommand.Action.APPROVE, null);
+
+        ListMerchantReviewQueueQuery queueQuery = mock(ListMerchantReviewQueueQuery.class);
+        when(listReviewQueueMapper.toQuery(null)).thenReturn(queueQuery);
+        when(queryBus.dispatch(queueQuery)).thenReturn(List.of());
+        mockMvc.perform(get("/internal/v1/merchants/review-queue")
+                        .header("Authorization", "Bearer tok-reviewer"))
+                .andExpect(status().isOk());
+
+        stubScopedToken("tok-sf-only", "plat-1", "merchant.storefront", "sf-1");
+        String assignPayload = """
+                {
+                  "userId": "plat-2",
+                  "roleCode": "STAFF",
+                  "scopeKey": "merchant.account",
+                  "scopeId": "mer-1",
+                  "assignedBy": "plat-1"
+                }
+                """;
+        mockMvc.perform(post("/internal/v1/identity/access/assignments")
+                        .header("Authorization", "Bearer tok-sf-only")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(assignPayload))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("sec.scope.denied"));
+
+        mockMvc.perform(get("/internal/v1/identity/scim/users/by-identifier/plat-1/access-contexts"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/internal/v1/identity/scim/users/by-identifier/plat-1/access-contexts")
+                        .header("Authorization", "Bearer tok-mer1-lifecycle"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("sec.scope.denied"));
+
+        ExternalUserView userView = mock(ExternalUserView.class);
+        CommonId userId = new CommonId("plat-1");
+        when(userView.userId()).thenReturn(userId);
+        when(queryBus.dispatch(new GetExternalUserQuery("plat-1"))).thenReturn(userView);
+        when(queryBus.dispatch(new GetUserAccessContextsQuery(userId)))
+                .thenReturn(new UserAccessContextsResult(userId, List.of()));
+
+        stubScopedToken("tok-scim", "authorization-server", AccountAuthorizationConfig.INTERNAL_SCIM_SCOPE_KEY, "*");
+        mockMvc.perform(get("/internal/v1/identity/scim/users/by-identifier/plat-1/access-contexts")
+                        .header("Authorization", "Bearer tok-scim"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void memberInvitationAcceptanceIsActorBoundWithoutScopeWhileInviteRemainsScoped() throws Exception {
         AcceptMerchantMemberInvitationCommand acceptCmd = mock(AcceptMerchantMemberInvitationCommand.class);
         MerchantMemberResult memberResult = mock(MerchantMemberResult.class);
@@ -489,10 +572,10 @@ class OnboardingScopeEnforcementTest {
         when(jwtDecoder.decode(tokenValue)).thenReturn(jwt);
     }
 
-    private void stubScopedToken(String tokenValue, String platformUserId, String scopeKey, String scopeId) {
+    private void stubScopedToken(String tokenValue, String platformUserId, String scopeKey, String scopeId, String... authorities) {
         Instant now = Instant.parse("2026-12-13T00:00:00Z");
         Instant expiresAt = now.plusSeconds(600);
-        Jwt jwt = Jwt.withTokenValue(tokenValue)
+        Jwt.Builder builder = Jwt.withTokenValue(tokenValue)
                 .header("alg", "RS256")
                 .subject("sub-" + platformUserId)
                 .issuer("http://localhost:9000")
@@ -502,8 +585,11 @@ class OnboardingScopeEnforcementTest {
                 .claim(GrabOidcClaims.EMAIL, "seller@grab.test")
                 .claim(GrabOidcClaims.ASSIGNMENT_ID, "assign-1")
                 .claim(GrabOidcClaims.SCOPE_KEY, scopeKey)
-                .claim(GrabOidcClaims.SCOPE_ID, scopeId)
-                .build();
+                .claim(GrabOidcClaims.SCOPE_ID, scopeId);
+        if (authorities != null && authorities.length > 0) {
+            builder.claim(GrabOidcClaims.AUTHORITIES, List.of(authorities));
+        }
+        Jwt jwt = builder.build();
         when(jwtDecoder.decode(tokenValue)).thenReturn(jwt);
     }
 

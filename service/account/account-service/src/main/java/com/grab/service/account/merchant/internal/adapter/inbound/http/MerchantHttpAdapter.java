@@ -101,99 +101,87 @@ public class MerchantHttpAdapter {
     }
 
     @PostMapping("/{merchantId}/approve")
-    @RequireScope(allowedScopes = {
-            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
-            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
-            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
-    })
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY)
     public ResponseEntity<MerchantHttpResponse> approveMerchant(
             @PathVariable String merchantId,
-            @RequestParam String actorId) {
+            @RequestParam(required = false) String actorId,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        String resolvedActorId = resolveActorId(actor, actorId);
         ChangeMerchantLifecycleCommand command = lifecycleMapper.toCommand(
-                merchantId, actorId, ChangeMerchantLifecycleCommand.Action.APPROVE, null
+                merchantId, resolvedActorId, ChangeMerchantLifecycleCommand.Action.APPROVE, null
         );
         MerchantAccountResult result = commandBus.dispatch(command);
         return ResponseEntity.ok(lifecycleMapper.toResponse(result));
     }
 
     @PostMapping("/{merchantId}/reject")
-    @RequireScope(allowedScopes = {
-            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
-            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
-            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
-    })
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY)
     public ResponseEntity<MerchantHttpResponse> rejectMerchant(
             @PathVariable String merchantId,
-            @RequestParam String actorId,
-            @RequestParam(required = false) String reason) {
+            @RequestParam(required = false) String actorId,
+            @RequestParam(required = false) String reason,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        String resolvedActorId = resolveActorId(actor, actorId);
         ChangeMerchantLifecycleCommand command = lifecycleMapper.toCommand(
-                merchantId, actorId, ChangeMerchantLifecycleCommand.Action.REJECT, reason
+                merchantId, resolvedActorId, ChangeMerchantLifecycleCommand.Action.REJECT, reason
         );
         MerchantAccountResult result = commandBus.dispatch(command);
         return ResponseEntity.ok(lifecycleMapper.toResponse(result));
     }
 
     @PostMapping("/{merchantId}/request-changes")
-    @RequireScope(allowedScopes = {
-            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
-            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
-            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
-    })
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY)
     public ResponseEntity<MerchantHttpResponse> requestChanges(
             @PathVariable String merchantId,
-            @RequestParam String actorId,
-            @RequestParam(required = false) String comments) {
+            @RequestParam(required = false) String actorId,
+            @RequestParam(required = false) String comments,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        String resolvedActorId = resolveActorId(actor, actorId);
         ChangeMerchantLifecycleCommand command = lifecycleMapper.toCommand(
-                merchantId, actorId, ChangeMerchantLifecycleCommand.Action.REQUEST_CHANGES, comments
+                merchantId, resolvedActorId, ChangeMerchantLifecycleCommand.Action.REQUEST_CHANGES, comments
         );
         MerchantAccountResult result = commandBus.dispatch(command);
         return ResponseEntity.ok(lifecycleMapper.toResponse(result));
     }
 
     @PostMapping("/{merchantId}/suspend")
-    @RequireScope(allowedScopes = {
-            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
-            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
-            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
-    })
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY)
     public ResponseEntity<MerchantHttpResponse> suspendMerchant(
             @PathVariable String merchantId,
-            @RequestParam String actorId,
-            @RequestParam(required = false) String reason) {
+            @RequestParam(required = false) String actorId,
+            @RequestParam(required = false) String reason,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        String resolvedActorId = resolveActorId(actor, actorId);
         ChangeMerchantLifecycleCommand command = lifecycleMapper.toCommand(
-                merchantId, actorId, ChangeMerchantLifecycleCommand.Action.SUSPEND, reason
+                merchantId, resolvedActorId, ChangeMerchantLifecycleCommand.Action.SUSPEND, reason
         );
         MerchantAccountResult result = commandBus.dispatch(command);
         return ResponseEntity.ok(lifecycleMapper.toResponse(result));
     }
 
     @PostMapping("/{merchantId}/reactivate")
-    @RequireScope(allowedScopes = {
-            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
-            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
-            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
-    })
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY)
     public ResponseEntity<MerchantHttpResponse> reactivateMerchant(
             @PathVariable String merchantId,
-            @RequestParam String actorId) {
+            @RequestParam(required = false) String actorId,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        String resolvedActorId = resolveActorId(actor, actorId);
         ChangeMerchantLifecycleCommand command = lifecycleMapper.toCommand(
-                merchantId, actorId, ChangeMerchantLifecycleCommand.Action.REACTIVATE, null
+                merchantId, resolvedActorId, ChangeMerchantLifecycleCommand.Action.REACTIVATE, null
         );
         MerchantAccountResult result = commandBus.dispatch(command);
         return ResponseEntity.ok(lifecycleMapper.toResponse(result));
     }
 
     @PostMapping("/{merchantId}/close")
-    @RequireScope(allowedScopes = {
-            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
-            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
-            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
-    })
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY)
     public ResponseEntity<MerchantHttpResponse> closeMerchant(
             @PathVariable String merchantId,
-            @RequestParam String actorId) {
+            @RequestParam(required = false) String actorId,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        String resolvedActorId = resolveActorId(actor, actorId);
         ChangeMerchantLifecycleCommand command = lifecycleMapper.toCommand(
-                merchantId, actorId, ChangeMerchantLifecycleCommand.Action.CLOSE, null
+                merchantId, resolvedActorId, ChangeMerchantLifecycleCommand.Action.CLOSE, null
         );
         MerchantAccountResult result = commandBus.dispatch(command);
         return ResponseEntity.ok(lifecycleMapper.toResponse(result));
@@ -253,11 +241,7 @@ public class MerchantHttpAdapter {
     }
 
     @GetMapping("/review-queue")
-    @RequireScope(allowedScopes = {
-            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
-            MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
-            MerchantScopeManifest.STOREFRONT_SCOPE_KEY
-    })
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY)
     public ResponseEntity<List<MerchantHttpResponse>> listReviewQueue(@RequestParam(required = false) String status) {
         ListMerchantReviewQueueQuery query = listReviewQueueMapper.toQuery(status);
         List<MerchantAccountResult> results = queryBus.dispatch(query);
@@ -265,5 +249,12 @@ public class MerchantHttpAdapter {
             return ResponseEntity.ok(Collections.emptyList());
         }
         return ResponseEntity.ok(results.stream().map(listReviewQueueMapper::toResponse).toList());
+    }
+
+    private static String resolveActorId(AuthenticatedActor actor, String fallbackActorId) {
+        if (actor != null && actor.platformUserId() != null && !actor.platformUserId().isBlank()) {
+            return actor.platformUserId();
+        }
+        return fallbackActorId;
     }
 }

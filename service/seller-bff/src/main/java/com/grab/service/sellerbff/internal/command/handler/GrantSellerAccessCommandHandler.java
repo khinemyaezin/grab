@@ -1,13 +1,13 @@
 package com.grab.service.sellerbff.internal.command.handler;
 
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessAssignmentResponse;
+import com.grab.framework.cqrs.command.CommandHandler;
 import com.grab.service.sellerbff.internal.command.model.SellerIdentityAdminCommands.GrantAccessCommand;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort;
-import com.grab.framework.cqrs.command.CommandHandler;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessAssignmentOutboundResult;
 import org.springframework.stereotype.Component;
 
 @Component
-public class GrantSellerAccessCommandHandler implements CommandHandler<GrantAccessCommand, AccessAssignmentResponse> {
+public class GrantSellerAccessCommandHandler implements CommandHandler<GrantAccessCommand, AccessAssignmentOutboundResult> {
 
     private final SellerIdentityAdminOutboundPort outboundPort;
 
@@ -16,7 +16,7 @@ public class GrantSellerAccessCommandHandler implements CommandHandler<GrantAcce
     }
 
     @Override
-    public AccessAssignmentResponse handle(GrantAccessCommand command) {
+    public AccessAssignmentOutboundResult handle(GrantAccessCommand command) {
         return outboundPort.grantAccess(
                 command.request(),
                 command.actorUserId(),
@@ -31,4 +31,3 @@ public class GrantSellerAccessCommandHandler implements CommandHandler<GrantAcce
         return GrantAccessCommand.class;
     }
 }
-

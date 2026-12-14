@@ -1,11 +1,11 @@
 package com.grab.service.sellerbff.internal.command.model;
 
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateRoleRequest;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.GrantAccessRequest;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessAssignmentResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.RoleResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.SellerAuthResponse;
 import com.grab.framework.cqrs.command.Command;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessAssignmentOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.CreateRoleRecord;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.GrantAccessRecord;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.SellerAuthOutboundResult;
 
 import java.util.Set;
 
@@ -14,8 +14,8 @@ public final class SellerIdentityAdminCommands {
     private SellerIdentityAdminCommands() {}
 
     public record CreateRoleCommand(
-            CreateRoleRequest request
-    ) implements Command<RoleResponse> {}
+            CreateRoleRecord request
+    ) implements Command<RoleOutboundResult> {}
 
     public record GrantAuthorityCommand(
             String roleCode,
@@ -28,12 +28,12 @@ public final class SellerIdentityAdminCommands {
     ) implements Command<Void> {}
 
     public record GrantAccessCommand(
-            GrantAccessRequest request,
+            GrantAccessRecord request,
             String actorUserId,
             String actorScopeKey,
             String actorScopeId,
             Set<String> actorRoles
-    ) implements Command<AccessAssignmentResponse> {}
+    ) implements Command<AccessAssignmentOutboundResult> {}
 
     public record ChangeAssignmentStatusCommand(
             String assignmentId,
@@ -42,12 +42,11 @@ public final class SellerIdentityAdminCommands {
             String actorScopeKey,
             String actorScopeId,
             Set<String> actorRoles
-    ) implements Command<AccessAssignmentResponse> {}
+    ) implements Command<AccessAssignmentOutboundResult> {}
 
     public record SwitchAccessContextCommand(
             String userId,
             String targetAssignmentId,
             String currentRefreshToken
-    ) implements Command<SellerAuthResponse> {}
+    ) implements Command<SellerAuthOutboundResult> {}
 }
-

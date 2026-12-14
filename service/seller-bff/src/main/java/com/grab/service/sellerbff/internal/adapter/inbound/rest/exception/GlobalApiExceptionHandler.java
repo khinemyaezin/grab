@@ -19,6 +19,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.security.access.AccessDeniedException;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc.SellerOidcFailure;
+import com.grab.service.sellerbff.port.outbound.SellerAuthOutboundPort.SellerAuthRegistrationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -120,6 +121,16 @@ public class GlobalApiExceptionHandler {
     @ExceptionHandler(SellerOidcFailure.class)
     public ProblemDetail handleOidcFailure(SellerOidcFailure failure) {
         return failure.getBody();
+    }
+
+    @ExceptionHandler(SellerAuthRegistrationException.class)
+    public ProblemDetail handleAuthRegistrationException(SellerAuthRegistrationException exception) {
+        SellerOidcFailure mapped = switch (exception.reason()) {
+            case EMAIL_EXISTS -> SellerOidcFailure.emailExists();
+            case INVALID_INPUT -> SellerOidcFailure.invalidRegistration();
+            case UNAVAILABLE -> SellerOidcFailure.unavailable();
+        };
+        return mapped.getBody();
     }
 
     @ExceptionHandler(DownstreamServiceException.class)

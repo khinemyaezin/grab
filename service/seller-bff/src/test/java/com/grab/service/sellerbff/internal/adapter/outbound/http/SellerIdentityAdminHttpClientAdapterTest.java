@@ -2,9 +2,9 @@ package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
 import com.grab.service.contract.http.account.identity.AccessContextHttpResponse;
 import com.grab.service.contract.http.account.identity.UserDetailHttpResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessContextResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.UserProfileDetailResponse;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.IdentityAdminHttpClientMapper;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessContextOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.UserProfileDetailOutboundResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -61,14 +61,14 @@ class SellerIdentityAdminHttpClientAdapterTest {
                 "2026-12-13T00:00:00Z",
                 List.of()
         );
-        UserProfileDetailResponse mapped = new UserProfileDetailResponse(
+        UserProfileDetailOutboundResult mapped = new UserProfileDetailOutboundResult(
                 "plat-1",
                 "seller@grab.test",
                 "ACTIVE",
                 "2026-12-13T00:00:00Z",
                 List.of()
         );
-        when(mapper.toUserDetailResponse(httpResponse)).thenReturn(mapped);
+        when(mapper.toUserDetailResult(httpResponse)).thenReturn(mapped);
 
         SellerIdentityAdminHttpClientAdapter adapter = new SellerIdentityAdminHttpClientAdapter(
                 webClient,
@@ -76,7 +76,7 @@ class SellerIdentityAdminHttpClientAdapterTest {
                 mapper
         );
 
-        Optional<UserProfileDetailResponse> actual = adapter.findCurrentUser();
+        Optional<UserProfileDetailOutboundResult> actual = adapter.findCurrentUser();
 
         assertThat(actual).contains(mapped);
         ClientRequest sentRequest = captured.get();
@@ -105,7 +105,7 @@ class SellerIdentityAdminHttpClientAdapterTest {
                 mapper
         );
 
-        Optional<UserProfileDetailResponse> actual = adapter.findCurrentUser();
+        Optional<UserProfileDetailOutboundResult> actual = adapter.findCurrentUser();
 
         assertThat(actual).isEmpty();
     }
@@ -145,12 +145,12 @@ class SellerIdentityAdminHttpClientAdapterTest {
                         "assign-1", Set.of("MERCHANT_OWNER"), "merchant.account", "mer-1", null, "Merchant 1", "Owner"
                 )
         );
-        List<AccessContextResponse> mapped = List.of(
-                new AccessContextResponse(
+        List<AccessContextOutboundResult> mapped = List.of(
+                new AccessContextOutboundResult(
                         "assign-1", Set.of("MERCHANT_OWNER"), "merchant.account", "mer-1", null, "Merchant 1", "Owner"
                 )
         );
-        when(mapper.toContextResponseList(httpResponses)).thenReturn(mapped);
+        when(mapper.toContextResultList(httpResponses)).thenReturn(mapped);
 
         SellerIdentityAdminHttpClientAdapter adapter = new SellerIdentityAdminHttpClientAdapter(
                 webClient,
@@ -158,7 +158,7 @@ class SellerIdentityAdminHttpClientAdapterTest {
                 mapper
         );
 
-        List<AccessContextResponse> actual = adapter.listCurrentUserContexts();
+        List<AccessContextOutboundResult> actual = adapter.listCurrentUserContexts();
 
         assertThat(actual).isEqualTo(mapped);
         ClientRequest sentRequest = captured.get();

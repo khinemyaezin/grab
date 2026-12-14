@@ -1,13 +1,13 @@
 package com.grab.service.sellerbff.internal.command.handler;
 
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessAssignmentResponse;
+import com.grab.framework.cqrs.command.CommandHandler;
 import com.grab.service.sellerbff.internal.command.model.SellerIdentityAdminCommands.ChangeAssignmentStatusCommand;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort;
-import com.grab.framework.cqrs.command.CommandHandler;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessAssignmentOutboundResult;
 import org.springframework.stereotype.Component;
 
 @Component
-public class ChangeAssignmentStatusCommandHandler implements CommandHandler<ChangeAssignmentStatusCommand, AccessAssignmentResponse> {
+public class ChangeAssignmentStatusCommandHandler implements CommandHandler<ChangeAssignmentStatusCommand, AccessAssignmentOutboundResult> {
 
     private final SellerIdentityAdminOutboundPort outboundPort;
 
@@ -16,7 +16,7 @@ public class ChangeAssignmentStatusCommandHandler implements CommandHandler<Chan
     }
 
     @Override
-    public AccessAssignmentResponse handle(ChangeAssignmentStatusCommand command) {
+    public AccessAssignmentOutboundResult handle(ChangeAssignmentStatusCommand command) {
         return outboundPort.changeAssignmentStatus(
                 command.assignmentId(),
                 command.status(),
@@ -32,4 +32,3 @@ public class ChangeAssignmentStatusCommandHandler implements CommandHandler<Chan
         return ChangeAssignmentStatusCommand.class;
     }
 }
-

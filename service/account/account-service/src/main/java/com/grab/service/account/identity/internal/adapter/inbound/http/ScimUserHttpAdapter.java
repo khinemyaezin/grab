@@ -2,6 +2,8 @@ package com.grab.service.account.identity.internal.adapter.inbound.http;
 
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.security.core.scope.RequireScope;
+import com.grab.service.account.internal.config.AccountAuthorizationConfig;
 import com.grab.service.contract.http.account.scim.ScimAccessContext;
 import com.grab.service.contract.http.account.scim.ScimAccessContextExtension;
 import com.grab.service.contract.http.account.scim.ScimEmail;
@@ -42,6 +44,7 @@ public class ScimUserHttpAdapter {
     }
 
     @PostMapping
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.INTERNAL_SCIM_SCOPE_KEY)
     public ResponseEntity<ScimUser> provisionUser(@RequestBody ScimUser request) {
         String email = request.userName();
         if ((email == null || email.isBlank()) && request.emails() != null && !request.emails().isEmpty()) {
@@ -67,6 +70,7 @@ public class ScimUserHttpAdapter {
     }
 
     @GetMapping("/by-identifier/{idOrExternalId}")
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.INTERNAL_SCIM_SCOPE_KEY)
     public ResponseEntity<ScimUser> getUser(@PathVariable String idOrExternalId) {
         if (idOrExternalId == null || idOrExternalId.isBlank()) {
             return ResponseEntity.notFound().build();
@@ -89,6 +93,7 @@ public class ScimUserHttpAdapter {
     }
 
     @PatchMapping("/by-identifier/{idOrExternalId}/status")
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.INTERNAL_SCIM_SCOPE_KEY)
     public ResponseEntity<ScimUser> updateUserStatus(
             @PathVariable String idOrExternalId,
             @RequestBody UpdateScimStatusHttpRequest request) {
@@ -108,6 +113,7 @@ public class ScimUserHttpAdapter {
     }
 
     @GetMapping("/by-identifier/{idOrExternalId}/access-contexts")
+    @RequireScope(allowedScopes = AccountAuthorizationConfig.INTERNAL_SCIM_SCOPE_KEY)
     public ResponseEntity<ScimAccessContextExtension> getUserAccessContexts(@PathVariable String idOrExternalId) {
         if (idOrExternalId == null || idOrExternalId.isBlank()) {
             return ResponseEntity.ok(new ScimAccessContextExtension(List.of()));

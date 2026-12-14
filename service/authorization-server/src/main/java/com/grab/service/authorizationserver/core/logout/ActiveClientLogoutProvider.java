@@ -1,5 +1,6 @@
 package com.grab.service.authorizationserver.core.logout;
 
+import com.grab.service.authorizationserver.core.grant.AuthorizationTokenSupport;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -32,7 +33,9 @@ public class ActiveClientLogoutProvider implements AuthenticationProvider {
         if (authorization == null || clients.findById(authorization.getRegisteredClientId()) == null) {
             throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_TOKEN);
         }
-        return delegate.authenticate(authentication);
+        Authentication authenticated = delegate.authenticate(authentication);
+        AuthorizationTokenSupport.invalidate(authorizations, authorization);
+        return authenticated;
     }
 
     @Override

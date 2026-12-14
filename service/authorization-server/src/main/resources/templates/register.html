@@ -23,24 +23,28 @@
             <div class="form-group">
                 <label for="email" class="form-label">Email Address</label>
                 <input type="email" id="email" name="email" class="form-input"
+                       th:value="${email}"
                        placeholder="you@example.com" autocomplete="email" required autofocus />
             </div>
 
             <div class="form-group">
                 <label for="username" class="form-label">Username (optional)</label>
                 <input type="text" id="username" name="username" class="form-input"
+                       th:value="${username}"
                        placeholder="Username" autocomplete="username" />
             </div>
 
             <div class="form-group">
                 <label for="firstName" class="form-label">First Name</label>
                 <input type="text" id="firstName" name="firstName" class="form-input"
+                       th:value="${firstName}"
                        placeholder="John" autocomplete="given-name" />
             </div>
 
             <div class="form-group">
                 <label for="lastName" class="form-label">Last Name</label>
                 <input type="text" id="lastName" name="lastName" class="form-input"
+                       th:value="${lastName}"
                        placeholder="Doe" autocomplete="family-name" />
             </div>
 

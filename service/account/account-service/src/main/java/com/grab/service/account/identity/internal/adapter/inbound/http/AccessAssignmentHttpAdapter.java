@@ -2,12 +2,14 @@ package com.grab.service.account.identity.internal.adapter.inbound.http;
 
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.security.core.scope.RequireScope;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ChangeAccessStatusHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.GrantAccessHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListAccessAssignmentsHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ReplaceAccessHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.RevokeSessionsByScopeHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.SwitchAccessContextHttpMapper;
+import com.grab.service.account.internal.config.AccountAuthorizationConfig;
 import com.grab.service.contract.http.account.identity.AccessAssignmentHttpResponse;
 import com.grab.service.contract.http.account.identity.AssignAccessHttpRequest;
 import com.grab.service.contract.http.account.identity.AuthTokensHttpResponse;
@@ -24,6 +26,7 @@ import com.identity.application.model.write.GrantAccessCommand;
 import com.identity.application.model.write.ReplaceAccessCommand;
 import com.identity.application.model.write.RevokeSessionsByScopeCommand;
 import com.identity.application.model.write.SwitchAccessContextCommand;
+import com.merchant.application.security.MerchantScopeManifest;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -72,6 +75,10 @@ public class AccessAssignmentHttpAdapter {
     }
 
     @PostMapping("/assignments")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<AccessAssignmentHttpResponse> assignAccess(@RequestBody AssignAccessHttpRequest request) {
         GrantAccessCommand command = grantAccessMapper.toCommand(request);
         AccessAssignmentResult result = commandBus.dispatch(command);
@@ -79,6 +86,10 @@ public class AccessAssignmentHttpAdapter {
     }
 
     @PutMapping("/assignments/{assignmentId}/status")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<AccessAssignmentHttpResponse> changeAssignmentStatus(
             @PathVariable String assignmentId,
             @RequestBody ChangeAssignmentStatusHttpRequest request) {
@@ -96,6 +107,10 @@ public class AccessAssignmentHttpAdapter {
     }
 
     @GetMapping("/users/{userId}/assignments")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<List<AccessAssignmentHttpResponse>> listAssignmentsForUser(
             @PathVariable String userId,
             @RequestParam(required = false) String actorScopeKey,
@@ -109,6 +124,10 @@ public class AccessAssignmentHttpAdapter {
     }
 
     @PostMapping("/replace")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<Void> replaceAccess(@RequestBody ReplaceAccessHttpRequest request) {
         ReplaceAccessCommand command = replaceAccessMapper.toCommand(request);
         commandBus.dispatch(command);
@@ -116,6 +135,10 @@ public class AccessAssignmentHttpAdapter {
     }
 
     @PostMapping("/revoke")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<Void> revokeAccess(@RequestBody RevokeAccessHttpRequest request) {
         ReplaceAccessCommand command = replaceAccessMapper.toRevokeCommand(request);
         commandBus.dispatch(command);
@@ -123,6 +146,10 @@ public class AccessAssignmentHttpAdapter {
     }
 
     @PostMapping("/revoke-sessions")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<Void> revokeSessionsByScope(@RequestBody RevokeSessionsByScopeHttpRequest request) {
         RevokeSessionsByScopeCommand command = revokeSessionsMapper.toCommand(request);
         commandBus.dispatch(command);

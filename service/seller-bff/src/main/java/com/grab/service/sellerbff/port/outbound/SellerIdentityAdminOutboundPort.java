@@ -1,9 +1,6 @@
 package com.grab.service.sellerbff.port.outbound;
 
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateRoleRequest;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.GrantAccessRequest;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.*;
-
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -13,27 +10,27 @@ import java.util.Set;
  */
 public interface SellerIdentityAdminOutboundPort {
 
-    Optional<UserProfileDetailResponse> findCurrentUser();
+    Optional<UserProfileDetailOutboundResult> findCurrentUser();
 
-    RoleResponse createRole(CreateRoleRequest request);
+    RoleOutboundResult createRole(CreateRoleRecord request);
 
     void grantAuthorityToRole(String roleCode, String authorityCode);
 
     void revokeAuthorityFromRole(String roleCode, String authorityCode);
 
-    List<RoleResponse> listRoles(String name, int page, int size);
+    List<RoleOutboundResult> listRoles(String name, int page, int size);
 
-    List<RoleSearchResponse> searchRoles(String name);
+    List<RoleSearchOutboundResult> searchRoles(String name);
 
-    AccessAssignmentResponse grantAccess(
-            GrantAccessRequest request,
+    AccessAssignmentOutboundResult grantAccess(
+            GrantAccessRecord request,
             String actorUserId,
             String actorScopeKey,
             String actorScopeId,
             Set<String> actorRoles
     );
 
-    AccessAssignmentResponse changeAssignmentStatus(
+    AccessAssignmentOutboundResult changeAssignmentStatus(
             String assignmentId,
             String status,
             String actorUserId,
@@ -42,10 +39,90 @@ public interface SellerIdentityAdminOutboundPort {
             Set<String> actorRoles
     );
 
-    List<AccessAssignmentResponse> listAssignmentsForUser(String userId, String actorScopeKey, String actorScopeId);
+    List<AccessAssignmentOutboundResult> listAssignmentsForUser(String userId, String actorScopeKey, String actorScopeId);
 
-    List<AccessContextResponse> listCurrentUserContexts();
+    List<AccessContextOutboundResult> listCurrentUserContexts();
 
-    SellerAuthResponse switchAccessContext(String userId, String targetAssignmentId, String currentRefreshToken);
+    SellerAuthOutboundResult switchAccessContext(String userId, String targetAssignmentId, String currentRefreshToken);
+
+    record CreateRoleRecord(
+            String code,
+            String name,
+            String description,
+            Set<String> authorityCodes
+    ) {}
+
+    record GrantAccessRecord(
+            String userId,
+            String roleCode,
+            String scopeKey,
+            String scopeId,
+            Instant expiresAt
+    ) {}
+
+    record UserProfileDetailOutboundResult(
+            String id,
+            String email,
+            String status,
+            String createdAt,
+            List<AccessContextInfoOutboundResult> accessContexts
+    ) {
+        public record AccessContextInfoOutboundResult(
+                String assignmentId,
+                String roleCode,
+                String scopeKey,
+                String scopeId,
+                String status
+        ) {}
+    }
+
+    record RoleOutboundResult(
+            String code,
+            String name,
+            String description,
+            String kind,
+            boolean active,
+            boolean assignable,
+            Set<String> authorities
+    ) {}
+
+    record RoleSearchOutboundResult(
+            Long id,
+            String name,
+            String code
+    ) {}
+
+    record AccessAssignmentOutboundResult(
+            String id,
+            String userId,
+            String roleCode,
+            String scopeKey,
+            String scopeId,
+            String status,
+            String assignedBy,
+            String createdAt,
+            String updatedAt,
+            String expiresAt
+    ) {}
+
+    record AccessContextOutboundResult(
+            String assignmentId,
+            Set<String> roleCodes,
+            String scopeKey,
+            String scopeId,
+            String expiresAt,
+            String title,
+            String subtitle
+    ) {}
+
+    record SellerAuthOutboundResult(
+            String accessToken,
+            String refreshToken,
+            long expiresInMs,
+            String userId,
+            String email,
+            Set<String> roles,
+            String status,
+            boolean contextSelectionRequired
+    ) {}
 }
-
