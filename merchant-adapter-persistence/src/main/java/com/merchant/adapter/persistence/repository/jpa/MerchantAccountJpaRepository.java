@@ -13,7 +13,7 @@ import java.util.Optional;
 public interface MerchantAccountJpaRepository extends JpaRepository<MerchantAccountEntity, Long> {
     Optional<MerchantAccountEntity> findByUuid(String uuid);
     List<MerchantAccountEntity> findByApplicantUserIdOrderByCreatedAtDesc(String applicantUserId);
-    Optional<MerchantAccountEntity> findByApplicantUserIdAndType(String applicantUserId, MerchantType type);
+    List<MerchantAccountEntity> findByApplicantUserIdAndTypeOrderByCreatedAtDesc(String applicantUserId, MerchantType type);
     List<MerchantAccountEntity> findByStatusOrderByCreatedAt(MerchantStatus status);
 
     @Query("""
@@ -36,6 +36,10 @@ public interface MerchantAccountJpaRepository extends JpaRepository<MerchantAcco
             where merchant.registrationCountryCode = :countryCode
               and merchant.registrationNumber = :registrationNumber
               and merchant.uuid <> :excludingUuid
+              and merchant.status not in (
+                com.merchant.domain.enums.MerchantStatus.REJECTED,
+                com.merchant.domain.enums.MerchantStatus.CLOSED
+              )
             """)
     boolean existsRegistration(@Param("countryCode") String countryCode,
                                @Param("registrationNumber") String registrationNumber,

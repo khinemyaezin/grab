@@ -5,17 +5,17 @@ import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
 import com.grab.framework.exception.MessageSource;
 import com.grab.security.core.AuthenticatedActor;
+import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetBusinessMerchantApplicationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetC2CApplicationHttpMapper;
-import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetFirstPartyRetailerApplicationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetMerchantHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMyMerchantsHttpMapper;
+import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
-import com.grab.service.contract.http.account.merchant.FirstPartyApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
+import com.merchant.application.model.read.GetBusinessMerchantApplicationQuery;
+import com.merchant.application.model.read.GetBusinessMerchantApplicationResult;
 import com.merchant.application.model.read.GetC2CApplicationQuery;
 import com.merchant.application.model.read.GetC2CApplicationResult;
-import com.merchant.application.model.read.GetFirstPartyRetailerApplicationQuery;
-import com.merchant.application.model.read.GetFirstPartyRetailerApplicationResult;
 import com.merchant.application.model.read.GetMerchantQuery;
 import com.merchant.application.model.read.ListMyMerchantsQuery;
 import com.merchant.application.model.write.MerchantAccountResult;
@@ -38,19 +38,19 @@ public class MerchantApplicantQueryHttpAdapter {
     private final GetMerchantHttpMapper getMerchantMapper;
     private final ListMyMerchantsHttpMapper listMyMerchantsMapper;
     private final GetC2CApplicationHttpMapper getC2CAppMapper;
-    private final GetFirstPartyRetailerApplicationHttpMapper getFirstPartyAppMapper;
+    private final GetBusinessMerchantApplicationHttpMapper getBusinessAppMapper;
 
     public MerchantApplicantQueryHttpAdapter(
             @Qualifier("accountQueryBus") QueryBus queryBus,
             GetMerchantHttpMapper getMerchantMapper,
             ListMyMerchantsHttpMapper listMyMerchantsMapper,
             GetC2CApplicationHttpMapper getC2CAppMapper,
-            GetFirstPartyRetailerApplicationHttpMapper getFirstPartyAppMapper) {
+            GetBusinessMerchantApplicationHttpMapper getBusinessAppMapper) {
         this.queryBus = queryBus;
         this.getMerchantMapper = getMerchantMapper;
         this.listMyMerchantsMapper = listMyMerchantsMapper;
         this.getC2CAppMapper = getC2CAppMapper;
-        this.getFirstPartyAppMapper = getFirstPartyAppMapper;
+        this.getBusinessAppMapper = getBusinessAppMapper;
     }
 
     @GetMapping("/me")
@@ -115,17 +115,17 @@ public class MerchantApplicantQueryHttpAdapter {
         }
     }
 
-    @GetMapping("/applications/first-party/me")
-    public ResponseEntity<FirstPartyApplicationHttpResponse> getMyFirstPartyApplication(
+    @GetMapping("/applications/business/me")
+    public ResponseEntity<BusinessMerchantApplicationHttpResponse> getMyBusinessApplication(
             @AuthenticationPrincipal AuthenticatedActor actor) {
         String applicantUserId = actor.platformUserId();
-        GetFirstPartyRetailerApplicationQuery query = getFirstPartyAppMapper.toQuery(applicantUserId);
+        GetBusinessMerchantApplicationQuery query = getBusinessAppMapper.toQuery(applicantUserId);
         try {
-            GetFirstPartyRetailerApplicationResult result = queryBus.dispatch(query);
+            GetBusinessMerchantApplicationResult result = queryBus.dispatch(query);
             if (result == null) {
                 return ResponseEntity.notFound().build();
             }
-            FirstPartyApplicationHttpResponse response = getFirstPartyAppMapper.toResponse(result);
+            BusinessMerchantApplicationHttpResponse response = getBusinessAppMapper.toResponse(result);
             return ResponseEntity.ok(response);
         } catch (DomainException exception) {
             MessageSource messageSource = exception.getMessageSource();

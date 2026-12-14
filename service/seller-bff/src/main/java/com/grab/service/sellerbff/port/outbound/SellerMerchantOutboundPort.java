@@ -59,7 +59,7 @@ public interface SellerMerchantOutboundPort {
 
     C2CApplicationOutboundResult getC2CApplication(String applicantUserId);
 
-    FirstPartyRetailerApplicationOutboundResult getFirstPartyApplication(String applicantUserId);
+    BusinessMerchantApplicationOutboundResult getBusinessApplication(String applicantUserId);
 
     record StartApplicationRecord(
             String actorId,
@@ -158,11 +158,19 @@ public interface SellerMerchantOutboundPort {
             boolean completedBasicInfo
     ) {}
 
-    record FirstPartyRetailerApplicationOutboundResult(
+    record BusinessMerchantApplicationOutboundResult(
             String merchantId,
             String applicantUserId,
             String type,
             String status,
+            String primaryMarketCountryCode,
+            String legalName,
+            String displayName,
+            String contactEmail,
+            String contactPhone,
+            String registrationCountryCode,
+            String registrationNumber,
+            String lifecycleReason,
             boolean completedContactInfo,
             boolean completedBasicInfo,
             boolean completedBusinessRegistration

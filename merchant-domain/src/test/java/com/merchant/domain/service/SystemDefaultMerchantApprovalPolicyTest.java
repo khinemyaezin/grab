@@ -24,6 +24,22 @@ class SystemDefaultMerchantApprovalPolicyTest {
     }
 
     @Test
+    void canAutoApprove_thirdPartyBusinessMerchant_returnsFalse() {
+        MerchantAccount merchant = mock(MerchantAccount.class);
+        when(merchant.getType()).thenReturn(MerchantType.THIRD_PARTY);
+
+        assertFalse(policy.canAutoApprove(merchant));
+    }
+
+    @Test
+    void canAutoApprove_firstPartyRetailer_returnsFalse() {
+        MerchantAccount merchant = mock(MerchantAccount.class);
+        when(merchant.getType()).thenReturn(MerchantType.FIRST_PARTY_RETAILER);
+
+        assertFalse(policy.canAutoApprove(merchant));
+    }
+
+    @Test
     void canAutoApprove_nullMerchant_returnsFalse() {
         assertFalse(policy.canAutoApprove(null));
     }

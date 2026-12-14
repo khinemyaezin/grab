@@ -1,8 +1,8 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.security.config;
 
 import com.grab.security.core.AuthenticatedActor;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.BusinessMerchantApplicationAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.C2CApplicationAssembler;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.FirstPartyRetailerApplicationAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.MerchantMemberModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.MerchantModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerMerchantApplicationController;
@@ -10,10 +10,10 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.Selle
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantMemberResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerBusinessMerchantApplicationCommandService;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerBusinessMerchantApplicationQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerC2CApplicationCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerC2CApplicationQueryService;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerFirstPartyRetailerApplicationCommandService;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerFirstPartyRetailerApplicationQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantQueryService;
 import org.junit.jupiter.api.Test;
@@ -82,10 +82,10 @@ class SellerMerchantSecurityConfigurerTest {
     private SellerC2CApplicationQueryService c2CApplicationQueryService;
 
     @MockitoBean
-    private SellerFirstPartyRetailerApplicationCommandService firstPartyCommandService;
+    private SellerBusinessMerchantApplicationCommandService businessCommandService;
 
     @MockitoBean
-    private SellerFirstPartyRetailerApplicationQueryService firstPartyQueryService;
+    private SellerBusinessMerchantApplicationQueryService businessQueryService;
 
     @MockitoBean
     private MerchantMemberModelAssembler memberModelAssembler;
@@ -97,7 +97,7 @@ class SellerMerchantSecurityConfigurerTest {
     private C2CApplicationAssembler c2CApplicationAssembler;
 
     @MockitoBean
-    private FirstPartyRetailerApplicationAssembler firstPartyRetailerApplicationAssembler;
+    private BusinessMerchantApplicationAssembler businessMerchantApplicationAssembler;
 
     @Test
     void onboardingEndpointsAllowAuthenticatedUserWithoutAuthoritiesWhileInviteRequiresAuthority() throws Exception {

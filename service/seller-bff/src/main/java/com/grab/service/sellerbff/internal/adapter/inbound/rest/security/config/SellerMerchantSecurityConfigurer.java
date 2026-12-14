@@ -20,18 +20,18 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
         access.requestMatchers(GET, "/api/v1/merchants",
                         "/api/v1/merchants/root",
                         "/api/v1/merchants/applications/c2c",
-                        "/api/v1/merchants/applications/first-party",
+                        "/api/v1/merchants/applications/business",
                         "/api/v1/merchants/applications/{applicationId}")
                 .authenticated();
         access.requestMatchers(HEAD, "/api/v1/merchants",
                         "/api/v1/merchants/root",
                         "/api/v1/merchants/applications/c2c",
-                        "/api/v1/merchants/applications/first-party",
+                        "/api/v1/merchants/applications/business",
                         "/api/v1/merchants/applications/{applicationId}")
                 .authenticated();
         access.requestMatchers(POST, "/api/v1/merchants/applications",
                         "/api/v1/merchants/applications/c2c",
-                        "/api/v1/merchants/applications/first-party",
+                        "/api/v1/merchants/applications/business",
                         "/api/v1/merchants/applications/{applicationId}/submit")
                 .authenticated();
         access.requestMatchers(GET, "/api/v1/merchants/{merchantId}")

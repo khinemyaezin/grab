@@ -1,9 +1,9 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http.mapper;
 
 import com.grab.framework.mapper.IdMapper;
+import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.CreateStorefrontHttpRequest;
-import com.grab.service.contract.http.account.merchant.FirstPartyApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.InviteMemberHttpRequest;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
@@ -12,9 +12,9 @@ import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
 import com.grab.service.contract.http.account.merchant.UpdateMerchantProfileHttpRequest;
 import com.grab.service.contract.http.account.merchant.UpdateStorefrontHttpRequest;
 import com.grab.service.sellerbff.internal.config.CentralMapperConfig;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.BusinessMerchantApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.C2CApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.CreateStorefrontRecord;
-import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.FirstPartyRetailerApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.InviteMemberRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
@@ -56,5 +56,5 @@ public abstract class MerchantHttpClientMapper {
 
     public abstract C2CApplicationOutboundResult toC2CResult(C2CApplicationHttpResponse response);
 
-    public abstract FirstPartyRetailerApplicationOutboundResult toFirstPartyResult(FirstPartyApplicationHttpResponse response);
+    public abstract BusinessMerchantApplicationOutboundResult toBusinessResult(BusinessMerchantApplicationHttpResponse response);
 }

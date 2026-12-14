@@ -9,6 +9,7 @@ import com.merchant.application.exception.MerchantServiceError;
 import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
+import com.merchant.domain.service.MerchantRegistrationPolicy;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
@@ -17,6 +18,8 @@ import java.time.Instant;
 public class SubmitMerchantApplicationService implements SubmitMerchantApplicationUseCase {
 
     private final MerchantAccountRepository merchants;
+    private final MerchantRegistrationPolicy registrationPolicy;
+
     public MerchantAccountResult execute(SubmitMerchantApplicationCommand command) {
         Id merchantId = command.merchantId();
         MerchantAccount merchant = merchants.findById(merchantId).orElseThrow(() -> notFound(merchantId));
@@ -24,6 +27,7 @@ public class SubmitMerchantApplicationService implements SubmitMerchantApplicati
         merchant.requireApplicant(applicantId);
         Instant now = Instant.now();
         merchant.submit(applicantId, now);
+        registrationPolicy.requireRegistrationAvailable(merchant);
         MerchantAccount saved = merchants.save(merchant);
         return MerchantAccountResult.from(saved);
     }

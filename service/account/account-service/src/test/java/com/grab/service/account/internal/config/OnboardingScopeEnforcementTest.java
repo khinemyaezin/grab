@@ -23,7 +23,7 @@ import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.Ac
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ChangeMerchantLifecycleHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ChangeMerchantMemberRoleHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetC2CApplicationHttpMapper;
-import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetFirstPartyRetailerApplicationHttpMapper;
+import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetBusinessMerchantApplicationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetMerchantHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.InviteMerchantMemberHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMerchantMembersHttpMapper;
@@ -35,7 +35,7 @@ import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.Su
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.UpdateMerchantProfileHttpMapper;
 import com.grab.service.contract.http.account.identity.AccessContextHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
-import com.grab.service.contract.http.account.merchant.FirstPartyApplicationHttpResponse;
+import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
 import com.grab.service.contract.http.account.merchant.StartMerchantHttpRequest;
@@ -48,8 +48,8 @@ import com.identity.application.model.read.ListAccessContextsQuery;
 import com.identity.application.model.read.UserAccessContextsResult;
 import com.merchant.application.model.read.GetC2CApplicationQuery;
 import com.merchant.application.model.read.GetC2CApplicationResult;
-import com.merchant.application.model.read.GetFirstPartyRetailerApplicationQuery;
-import com.merchant.application.model.read.GetFirstPartyRetailerApplicationResult;
+import com.merchant.application.model.read.GetBusinessMerchantApplicationQuery;
+import com.merchant.application.model.read.GetBusinessMerchantApplicationResult;
 import com.merchant.application.model.read.GetMerchantQuery;
 import com.merchant.application.model.read.ListMerchantReviewQueueQuery;
 import com.merchant.application.model.read.ListMyMerchantsQuery;
@@ -145,7 +145,7 @@ class OnboardingScopeEnforcementTest {
     private GetC2CApplicationHttpMapper getC2CAppMapper;
 
     @MockitoBean
-    private GetFirstPartyRetailerApplicationHttpMapper getFirstPartyAppMapper;
+    private GetBusinessMerchantApplicationHttpMapper getBusinessAppMapper;
 
     @MockitoBean
     private InviteMerchantMemberHttpMapper inviteMemberMapper;
@@ -199,7 +199,7 @@ class OnboardingScopeEnforcementTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/internal/v1/merchants/applications/c2c/me"))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/internal/v1/merchants/applications/first-party/me"))
+        mockMvc.perform(get("/internal/v1/merchants/applications/business/me"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/internal/v1/identity/access/me/contexts"))
                 .andExpect(status().isUnauthorized());
@@ -365,15 +365,18 @@ class OnboardingScopeEnforcementTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.merchantId").value("mer-1"));
 
-        GetFirstPartyRetailerApplicationQuery firstPartyQuery = mock(GetFirstPartyRetailerApplicationQuery.class);
-        GetFirstPartyRetailerApplicationResult firstPartyResult = mock(GetFirstPartyRetailerApplicationResult.class);
-        FirstPartyApplicationHttpResponse firstPartyResponse =
-                new FirstPartyApplicationHttpResponse("mer-2", "plat-1", "FIRST_PARTY", "DRAFT", false, true, false);
-        when(getFirstPartyAppMapper.toQuery("plat-1")).thenReturn(firstPartyQuery);
-        when(queryBus.dispatch(firstPartyQuery)).thenReturn(firstPartyResult);
-        when(getFirstPartyAppMapper.toResponse(firstPartyResult)).thenReturn(firstPartyResponse);
+        GetBusinessMerchantApplicationQuery businessQuery = mock(GetBusinessMerchantApplicationQuery.class);
+        GetBusinessMerchantApplicationResult businessResult = mock(GetBusinessMerchantApplicationResult.class);
+        BusinessMerchantApplicationHttpResponse businessResponse = new BusinessMerchantApplicationHttpResponse(
+                "mer-2", "plat-1", "THIRD_PARTY", "DRAFT", "SG",
+                null, "Biz", null, null, null, null, null,
+                false, true, false
+        );
+        when(getBusinessAppMapper.toQuery("plat-1")).thenReturn(businessQuery);
+        when(queryBus.dispatch(businessQuery)).thenReturn(businessResult);
+        when(getBusinessAppMapper.toResponse(businessResult)).thenReturn(businessResponse);
 
-        mockMvc.perform(get("/internal/v1/merchants/applications/first-party/me")
+        mockMvc.perform(get("/internal/v1/merchants/applications/business/me")
                         .header("Authorization", "Bearer tok-inv"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.merchantId").value("mer-2"));

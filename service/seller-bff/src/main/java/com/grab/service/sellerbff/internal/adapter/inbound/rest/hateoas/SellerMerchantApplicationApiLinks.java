@@ -26,9 +26,9 @@ public final class SellerMerchantApplicationApiLinks {
                 .withRel("submit-merchant-application");
     }
 
-    public static Link getFirstPartyApplication() {
-        return linkTo(methodOn(SellerMerchantApplicationController.class).getFirstPartyApplication(null))
-                .withRel("get-first-party-retailer-application");
+    public static Link getBusinessApplication() {
+        return linkTo(methodOn(SellerMerchantApplicationController.class).getBusinessApplication(null))
+                .withRel("get-business-merchant-application");
     }
 
     public static Link startApplication() {
@@ -41,8 +41,8 @@ public final class SellerMerchantApplicationApiLinks {
                 .withRel("create-c2c-application");
     }
 
-    public static Link startFirstPartyApplication() {
-        return linkTo(methodOn(SellerMerchantApplicationController.class).startFirstPartyApplication(null, null))
-                .withRel("create-first-party-retailer-application");
+    public static Link startBusinessApplication() {
+        return linkTo(methodOn(SellerMerchantApplicationController.class).startBusinessApplication(null, null))
+                .withRel("create-business-merchant-application");
     }
 }
