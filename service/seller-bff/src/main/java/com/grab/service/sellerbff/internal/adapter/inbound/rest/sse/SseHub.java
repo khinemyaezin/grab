@@ -3,6 +3,7 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.sse;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -18,6 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 
 @Component
+@EnableConfigurationProperties(SellerSseProperties.class)
 public class SseHub {
 
     private static final Logger log = Loggers.getLogger(SseHub.class);

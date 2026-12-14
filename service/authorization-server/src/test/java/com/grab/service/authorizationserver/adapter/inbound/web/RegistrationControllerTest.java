@@ -18,6 +18,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -118,8 +119,28 @@ class RegistrationControllerTest {
         assertThat(saved.firstName()).isEqualTo("Jane");
         assertThat(saved.lastName()).isEqualTo("Doe");
         assertThat(saved.enabled()).isTrue();
+        assertThat(saved.platformUserId()).isEqualTo("plat-user-uuid");
 
         verify(scimClient).provisionUser(any(ScimUser.class));
-        verify(userRepository).updatePlatformUserId(saved.id(), "plat-user-uuid");
+        verify(userRepository, never()).updatePlatformUserId(any(), any());
+    }
+
+    @Test
+    void abortsRegistrationAndPreservesFieldsWhenScimProvisioningFails() {
+        when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
+        when(userRepository.existsByUsername("user1")).thenReturn(false);
+        when(passwordEncoder.encode("ValidPass123!")).thenReturn("bcrypt-hash");
+        when(scimClient.provisionUser(any(ScimUser.class))).thenThrow(new RuntimeException("SCIM down"));
+
+        Model model = new ConcurrentModel();
+        String view = controller.handleRegister("jane@example.com", "user1", "ValidPass123!", "Jane", "Doe", model);
+
+        assertThat(view).isEqualTo("register");
+        assertThat(model.getAttribute("error")).isEqualTo("Unable to complete account setup right now. Please try again.");
+        assertThat(model.getAttribute("email")).isEqualTo("jane@example.com");
+        assertThat(model.getAttribute("username")).isEqualTo("user1");
+        assertThat(model.getAttribute("firstName")).isEqualTo("Jane");
+        assertThat(model.getAttribute("lastName")).isEqualTo("Doe");
+        verify(userRepository, never()).save(any());
     }
 }

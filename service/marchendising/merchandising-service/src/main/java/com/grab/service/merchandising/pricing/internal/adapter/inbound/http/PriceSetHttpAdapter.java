@@ -1,10 +1,13 @@
 package com.grab.service.merchandising.pricing.internal.adapter.inbound.http;
 
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
 import com.grab.security.core.scope.RequireScope;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
+import com.grab.service.merchandising.pricing.internal.security.PriceSetScopeTargetResolver;
 import com.merchant.application.security.MerchantScopeManifest;
 import com.grab.service.contract.http.merchandising.pricing.CalculatePriceHttpRequest;
 import com.grab.service.contract.http.merchandising.pricing.CalculatedPriceHttpResponse;
@@ -29,6 +32,7 @@ import com.pricing.application.model.write.PriceSetResult;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,15 +64,19 @@ public class PriceSetHttpAdapter {
     }
 
     @PostMapping("/variant-price-links")
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
     public ResponseEntity<List<VariantPriceSetLinkHttpResponse>> listVariantPriceLinks(
-            @RequestBody ListVariantPriceSetLinksHttpRequest request) {
+            @RequestBody ListVariantPriceSetLinksHttpRequest request,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
         ListVariantPriceSetLinksQuery query = listVariantPriceSetLinksMapper.toQuery(request);
         List<VariantPriceSetLinkResult> results = queryBus.dispatch(query);
         if (results == null || results.isEmpty()) {
-            return ResponseEntity.ok(Collections.emptyList());
+            List<VariantPriceSetLinkHttpResponse> empty = Collections.emptyList();
+            return ResponseEntity.ok(empty);
         }
         List<VariantPriceSetLinkHttpResponse> response = listVariantPriceSetLinksMapper.toResponse(results);
-        return ResponseEntity.ok(response);
+        List<VariantPriceSetLinkHttpResponse> scopedResponse = filterByMerchantScope(response, actor);
+        return ResponseEntity.ok(scopedResponse);
     }
 
     @PostMapping("/price-sets")
@@ -80,7 +88,11 @@ public class PriceSetHttpAdapter {
     }
 
     @GetMapping("/price-sets/{priceSetId}")
-    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
+    @RequireScope(
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            resourceType = PriceSetScopeTargetResolver.RESOURCE_TYPE,
+            resourceId = "priceSetId"
+    )
     public ResponseEntity<PriceSetHttpResponse> findPriceSetById(@PathVariable String priceSetId) {
         GetPriceSetQuery query = mapper.toGetPriceSetQuery(priceSetId);
         try {
@@ -134,5 +146,22 @@ public class PriceSetHttpAdapter {
             }
             throw e;
         }
+    }
+
+    private static List<VariantPriceSetLinkHttpResponse> filterByMerchantScope(
+            List<VariantPriceSetLinkHttpResponse> responses,
+            AuthenticatedActor actor) {
+        if (actor == null || actor.accessContext() == null) {
+            return List.of();
+        }
+        AccessContext accessContext = actor.accessContext();
+        String scopeKey = accessContext.scopeKey();
+        if ("global".equalsIgnoreCase(scopeKey)) {
+            return responses;
+        }
+        String actorScopeId = accessContext.scopeId();
+        return responses.stream()
+                .filter(link -> actorScopeId != null && actorScopeId.equals(link.merchantId()))
+                .toList();
     }
 }

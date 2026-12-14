@@ -11,6 +11,11 @@ public final class SellerMerchantApplicationApiLinks {
     private SellerMerchantApplicationApiLinks() {
     }
 
+    public static Link getApplication(String applicationId) {
+        return linkTo(methodOn(SellerMerchantApplicationController.class).getApplication(applicationId))
+                .withRel("get-merchant-application");
+    }
+
     public static Link getC2CApplication() {
         return linkTo(methodOn(SellerMerchantApplicationController.class).getC2CApplication(null))
                 .withRel("get-c2c-application");

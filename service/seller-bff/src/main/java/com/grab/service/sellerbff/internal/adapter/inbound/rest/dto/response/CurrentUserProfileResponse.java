@@ -9,6 +9,9 @@ public record CurrentUserProfileResponse(
         String email,
         String status,
         String createdAt,
+        List<String> roles,
+        List<String> permissions,
+        String merchantType,
         List<AccessContextInfo> accessContexts,
         AccessContextInfo currentAccessContext
 ) {

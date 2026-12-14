@@ -1,16 +1,16 @@
 package com.grab.service.sellerbff.internal.query.handler;
 
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessAssignmentResponse;
+import com.grab.framework.cqrs.query.QueryHandler;
 import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.ListAccessAssignmentsForUserQuery;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort;
-import com.grab.framework.cqrs.query.QueryHandler;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessAssignmentOutboundResult;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
 public class ListAccessAssignmentsForUserQueryHandler
-        implements QueryHandler<ListAccessAssignmentsForUserQuery, List<AccessAssignmentResponse>> {
+        implements QueryHandler<ListAccessAssignmentsForUserQuery, List<AccessAssignmentOutboundResult>> {
 
     private final SellerIdentityAdminOutboundPort outboundPort;
 
@@ -19,7 +19,7 @@ public class ListAccessAssignmentsForUserQueryHandler
     }
 
     @Override
-    public List<AccessAssignmentResponse> handle(ListAccessAssignmentsForUserQuery query) {
+    public List<AccessAssignmentOutboundResult> handle(ListAccessAssignmentsForUserQuery query) {
         return outboundPort.listAssignmentsForUser(query.userId(), query.actorScopeKey(), query.actorScopeId());
     }
 
@@ -28,4 +28,3 @@ public class ListAccessAssignmentsForUserQueryHandler
         return ListAccessAssignmentsForUserQuery.class;
     }
 }
-

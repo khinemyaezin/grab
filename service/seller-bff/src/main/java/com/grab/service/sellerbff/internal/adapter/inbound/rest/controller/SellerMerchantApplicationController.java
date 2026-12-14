@@ -13,6 +13,7 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerC2
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerFirstPartyRetailerApplicationCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerFirstPartyRetailerApplicationQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantCommandService;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantQueryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.hateoas.EntityModel;
@@ -31,6 +32,7 @@ import java.net.URI;
 public class SellerMerchantApplicationController {
 
     private final SellerMerchantCommandService merchantCommandService;
+    private final SellerMerchantQueryService merchantQueryService;
     private final SellerC2CApplicationCommandService c2CApplicationCommandService;
     private final SellerC2CApplicationQueryService c2CApplicationQueryService;
     private final SellerFirstPartyRetailerApplicationCommandService firstPartyCommandService;
@@ -50,6 +52,14 @@ public class SellerMerchantApplicationController {
                 .buildAndExpand(response.merchantId())
                 .toUri();
         return ResponseEntity.created(location).body(merchantModelAssembler.toCommandModel(response));
+    }
+
+    @GetMapping("/{applicationId}")
+    public ResponseEntity<EntityModel<MerchantResponse>> getApplication(@PathVariable String applicationId) {
+        return merchantQueryService.getMyApplication(applicationId)
+                .map(merchantModelAssembler::toModel)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PostMapping("/{applicationId}/submit")

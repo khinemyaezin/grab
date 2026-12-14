@@ -49,13 +49,23 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
     public MerchantOutboundResult submitApplication(String applicationId, String actorId) {
         MerchantHttpResponse response = executor.call(SERVICE_NAME, () ->
                 accountWebClient.post()
-                        .uri(uriBuilder -> uriBuilder
-                                .path("/internal/v1/merchants/{merchantId}/submit")
-                                .queryParam("applicantUserId", actorId)
-                                .build(applicationId))
+                        .uri("/internal/v1/merchants/{merchantId}/submit", applicationId)
                         .retrieve()
                         .bodyToMono(MerchantHttpResponse.class));
         return mapper.toMerchantResult(response);
+    }
+
+    @Override
+    public Optional<MerchantOutboundResult> findMyApplicationById(String applicationId) {
+        if (applicationId == null || applicationId.isBlank()) {
+            return Optional.empty();
+        }
+        Optional<MerchantHttpResponse> response = executor.callOptional(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/merchants/applications/me/{merchantId}", applicationId)
+                        .retrieve()
+                        .bodyToMono(MerchantHttpResponse.class));
+        return response.map(mapper::toMerchantResult);
     }
 
     @Override
@@ -63,20 +73,12 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
         if (merchantId == null || merchantId.isBlank()) {
             return Optional.empty();
         }
-        return executor.callOptional(SERVICE_NAME, () ->
-                        accountWebClient.get()
-                                .uri(uriBuilder -> {
-                                    var b = uriBuilder.path("/internal/v1/merchants/{merchantId}")
-                                            .queryParam("reviewerAccess", false)
-                                            .queryParam("scopedAccess", true);
-                                    if (actorId != null && !actorId.isBlank()) {
-                                        b.queryParam("actorId", actorId);
-                                    }
-                                    return b.build(merchantId);
-                                })
-                                .retrieve()
-                                .bodyToMono(MerchantHttpResponse.class))
-                .map(mapper::toMerchantResult);
+        Optional<MerchantHttpResponse> response = executor.callOptional(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/merchants/{merchantId}", merchantId)
+                        .retrieve()
+                        .bodyToMono(MerchantHttpResponse.class));
+        return response.map(mapper::toMerchantResult);
     }
 
     @Override
@@ -86,7 +88,7 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
         }
         List<MerchantHttpResponse> responses = executor.call(SERVICE_NAME, () ->
                 accountWebClient.get()
-                        .uri("/internal/v1/merchants/by-applicant/{applicantUserId}", actorId)
+                        .uri("/internal/v1/merchants/me")
                         .retrieve()
                         .bodyToMono(new ParameterizedTypeReference<List<MerchantHttpResponse>>() {}));
         return responses == null ? Collections.emptyList() : mapper.toMerchantResultList(responses);
@@ -182,10 +184,7 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
     public MerchantMemberOutboundResult acceptInvitation(String merchantId, String memberId, String actorId) {
         MemberHttpResponse response = executor.call(SERVICE_NAME, () ->
                 accountWebClient.post()
-                        .uri(uriBuilder -> uriBuilder
-                                .path("/internal/v1/merchants/{merchantId}/members/{memberId}/accept")
-                                .queryParam("actorUserId", actorId)
-                                .build(merchantId, memberId))
+                        .uri("/internal/v1/merchants/{merchantId}/members/{memberId}/accept", merchantId, memberId)
                         .retrieve()
                         .bodyToMono(MemberHttpResponse.class));
         return mapper.toMemberResult(response);
@@ -295,23 +294,21 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
 
     @Override
     public C2CApplicationOutboundResult getC2CApplication(String applicantUserId) {
-        return executor.callOptional(SERVICE_NAME, () ->
-                        accountWebClient.get()
-                                .uri("/internal/v1/merchants/applications/c2c/{applicantUserId}", applicantUserId)
-                                .retrieve()
-                                .bodyToMono(C2CApplicationHttpResponse.class))
-                .map(mapper::toC2CResult)
-                .orElse(null);
+        Optional<C2CApplicationHttpResponse> response = executor.callOptional(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/merchants/applications/c2c/me")
+                        .retrieve()
+                        .bodyToMono(C2CApplicationHttpResponse.class));
+        return response.map(mapper::toC2CResult).orElse(null);
     }
 
     @Override
     public FirstPartyRetailerApplicationOutboundResult getFirstPartyApplication(String applicantUserId) {
-        return executor.callOptional(SERVICE_NAME, () ->
-                        accountWebClient.get()
-                                .uri("/internal/v1/merchants/applications/first-party/{applicantUserId}", applicantUserId)
-                                .retrieve()
-                                .bodyToMono(FirstPartyApplicationHttpResponse.class))
-                .map(mapper::toFirstPartyResult)
-                .orElse(null);
+        Optional<FirstPartyApplicationHttpResponse> response = executor.callOptional(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/merchants/applications/first-party/me")
+                        .retrieve()
+                        .bodyToMono(FirstPartyApplicationHttpResponse.class));
+        return response.map(mapper::toFirstPartyResult).orElse(null);
     }
 }

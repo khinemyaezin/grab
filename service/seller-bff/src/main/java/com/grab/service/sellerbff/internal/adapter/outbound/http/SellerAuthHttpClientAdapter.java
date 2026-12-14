@@ -6,9 +6,9 @@ import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.service.contract.http.account.identity.RegisterSellerUserHttpRequest;
 import com.grab.service.contract.http.account.identity.SellerRegistrationHttpResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc.SellerOidcFailure;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.SellerAuthHttpClientMapper;
 import com.grab.service.sellerbff.port.outbound.SellerAuthOutboundPort;
+import com.grab.service.sellerbff.port.outbound.SellerAuthOutboundPort.SellerAuthRegistrationException.Reason;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -43,18 +43,30 @@ public class SellerAuthHttpClientAdapter implements SellerAuthOutboundPort {
                             .retrieve()
                             .bodyToMono(SellerRegistrationHttpResponse.class));
             if (result == null) {
-                throw SellerOidcFailure.unavailable();
+                throw new SellerAuthRegistrationException(
+                        Reason.UNAVAILABLE,
+                        "Authentication is temporarily unavailable"
+                );
             }
             if ("EMAIL_EXISTS".equalsIgnoreCase(result.status())) {
-                throw SellerOidcFailure.emailExists();
+                throw new SellerAuthRegistrationException(
+                        Reason.EMAIL_EXISTS,
+                        "A user with this email already exists"
+                );
             }
             if ("INVALID_INPUT".equalsIgnoreCase(result.status())) {
-                throw SellerOidcFailure.invalidRegistration();
+                throw new SellerAuthRegistrationException(
+                        Reason.INVALID_INPUT,
+                        "Registration details are invalid"
+                );
             }
             return mapper.toResult(result);
         } catch (DownstreamServiceException | RemoteDomainException exception) {
             log.warn("Account registration HTTP call failed: {}", exception.getMessage());
-            throw SellerOidcFailure.unavailable();
+            throw new SellerAuthRegistrationException(
+                    Reason.UNAVAILABLE,
+                    "Authentication is temporarily unavailable"
+            );
         }
     }
 }

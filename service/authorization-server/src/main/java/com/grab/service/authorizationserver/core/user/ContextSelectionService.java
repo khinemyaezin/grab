@@ -5,6 +5,7 @@ import com.grab.framework.logger.Loggers;
 import com.grab.service.authorizationserver.port.outbound.ScimClientPort;
 import com.grab.service.contract.http.account.scim.ScimAccessContext;
 import com.grab.service.contract.http.account.scim.ScimAccessContextExtension;
+import com.grab.service.contract.http.account.scim.ScimUser;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -30,9 +31,7 @@ public class ContextSelectionService {
         IamUser user = users.findById(iamUserId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found for ID: " + iamUserId));
 
-        String lookupId = user.platformUserId() != null && !user.platformUserId().isBlank()
-                ? user.platformUserId()
-                : user.id();
+        String lookupId = resolveOrBackfillPlatformUserId(user);
 
         try {
             ScimAccessContextExtension extension = scimClient.getUserAccessContexts(lookupId);
@@ -149,5 +148,23 @@ public class ContextSelectionService {
                 context.authorities(),
                 false
         );
+    }
+
+    private String resolveOrBackfillPlatformUserId(IamUser user) {
+        String existingId = user.platformUserId();
+        if (existingId != null && !existingId.isBlank()) {
+            return existingId;
+        }
+        String iamUserId = user.id();
+        try {
+            ScimUser found = scimClient.getUser(iamUserId);
+            if (found != null && found.id() != null && !found.id().isBlank()) {
+                users.updatePlatformUserId(iamUserId, found.id());
+                return found.id();
+            }
+        } catch (Exception exception) {
+            LOG.warn("Failed to backfill platformUserId for {}: {}", iamUserId, exception.getMessage());
+        }
+        return iamUserId;
     }
 }

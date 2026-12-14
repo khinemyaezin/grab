@@ -1,7 +1,11 @@
 package com.grab.service.sellerbff.internal.query.model;
 
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.*;
 import com.grab.framework.cqrs.query.Query;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessAssignmentOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessContextOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleSearchOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.UserProfileDetailOutboundResult;
 
 import java.util.List;
 import java.util.Optional;
@@ -10,33 +14,36 @@ public final class SellerIdentityAdminQueries {
 
     private SellerIdentityAdminQueries() {}
 
-    public record GetUserDetailQuery(
-            String userId
-    ) implements Query<Optional<UserProfileDetailResponse>> {}
+    public record GetCurrentUserProfileQuery(
+            String scopeKey,
+            String scopeId,
+            String platformUserId
+    ) implements Query<Optional<CurrentUserProfileResult>> {
+        public GetCurrentUserProfileQuery() {
+            this(null, null, null);
+        }
+    }
 
-    public record ListUsersQuery(
-            int page,
-            int size
-    ) implements Query<List<SellerUserProfileResponse>> {}
+    public record CurrentUserProfileResult(
+            UserProfileDetailOutboundResult userDetail,
+            String merchantType
+    ) {}
 
     public record ListRolesQuery(
             String name,
             int page,
             int size
-    ) implements Query<List<RoleResponse>> {}
+    ) implements Query<List<RoleOutboundResult>> {}
 
     public record SearchRolesQuery(
             String name
-    ) implements Query<List<RoleSearchResponse>> {}
+    ) implements Query<List<RoleSearchOutboundResult>> {}
 
     public record ListAccessAssignmentsForUserQuery(
             String userId,
             String actorScopeKey,
             String actorScopeId
-    ) implements Query<List<AccessAssignmentResponse>> {}
+    ) implements Query<List<AccessAssignmentOutboundResult>> {}
 
-    public record ListAvailableAccessContextsQuery(
-            String userId
-    ) implements Query<List<AccessContextResponse>> {}
+    public record ListCurrentUserAccessContextsQuery() implements Query<List<AccessContextOutboundResult>> {}
 }
-

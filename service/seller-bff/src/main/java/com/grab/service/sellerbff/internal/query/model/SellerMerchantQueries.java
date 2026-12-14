@@ -14,6 +14,10 @@ public final class SellerMerchantQueries {
 
     private SellerMerchantQueries() {}
 
+    public record GetMyMerchantApplicationQuery(
+            String applicationId
+    ) implements Query<Optional<MerchantOutboundResult>> {}
+
     public record GetSellerMerchantQuery(
             String merchantId,
             String actorId

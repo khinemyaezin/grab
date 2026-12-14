@@ -2,10 +2,12 @@ package com.grab.service.account.identity.internal.adapter.inbound.http;
 
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.security.core.scope.RequireScope;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.CreateRoleHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListRolesHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ManageAuthorityHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.SearchRolesHttpMapper;
+import com.grab.service.account.internal.config.AccountAuthorizationConfig;
 import com.grab.service.contract.http.account.identity.CreateRoleHttpRequest;
 import com.grab.service.contract.http.account.identity.RoleItemHttpResponse;
 import com.grab.service.contract.http.account.identity.RoleSuggestionHttpResponse;
@@ -16,6 +18,7 @@ import com.identity.application.model.read.SearchRolesResult;
 import com.identity.application.model.write.CreateRoleCommand;
 import com.identity.application.model.write.ManageAuthorityCommand;
 import com.identity.application.model.write.RoleResult;
+import com.merchant.application.security.MerchantScopeManifest;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -59,6 +62,10 @@ public class RolePermissionHttpAdapter {
     }
 
     @PostMapping
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<RoleItemHttpResponse> createRole(@RequestBody CreateRoleHttpRequest request) {
         CreateRoleCommand command = createRoleMapper.toCommand(request);
         RoleResult result = commandBus.dispatch(command);
@@ -66,6 +73,10 @@ public class RolePermissionHttpAdapter {
     }
 
     @PostMapping("/{roleCode}/authorities/{authorityCode}")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<Void> grantAuthorityToRole(
             @PathVariable String roleCode,
             @PathVariable String authorityCode) {
@@ -75,6 +86,10 @@ public class RolePermissionHttpAdapter {
     }
 
     @DeleteMapping("/{roleCode}/authorities/{authorityCode}")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<Void> revokeAuthorityFromRole(
             @PathVariable String roleCode,
             @PathVariable String authorityCode) {
@@ -84,6 +99,10 @@ public class RolePermissionHttpAdapter {
     }
 
     @GetMapping
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<List<RoleItemHttpResponse>> listRoles(
             @RequestParam(required = false) String name,
             @RequestParam(defaultValue = "0") int page,
@@ -97,6 +116,10 @@ public class RolePermissionHttpAdapter {
     }
 
     @GetMapping("/search")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
     public ResponseEntity<List<RoleSuggestionHttpResponse>> searchRoles(
             @RequestParam(required = false) String name) {
         SearchRolesQuery searchQuery = searchRolesMapper.toQuery(name);

@@ -30,7 +30,8 @@ public class SellerMerchantController {
     public ResponseEntity<EntityModel<MerchantResponse>> getMerchant(
             @PathVariable String merchantId,
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
-        return queryService.getMerchant(merchantId, principal.getPlatformUserId())
+        String platformUserId = principal.getPlatformUserId();
+        return queryService.getMerchant(merchantId, platformUserId)
                 .map(modelAssembler::toModel)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
