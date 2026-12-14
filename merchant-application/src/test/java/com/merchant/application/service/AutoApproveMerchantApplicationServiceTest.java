@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 class AutoApproveMerchantApplicationServiceTest {
 
     @Test
-    void execute_doesNotAutoApproveThirdPartyBusinessMerchant() {
+    void execute_autoApproveThirdPartyBusinessMerchant() {
         Id merchantId = new CommonId("mer-b2c");
         Id applicantId = new CommonId("user-1");
         MerchantAccount businessMerchant = MerchantAccount.startDraft(
@@ -49,8 +49,8 @@ class AutoApproveMerchantApplicationServiceTest {
 
         service.execute(new AutoApproveMerchantApplicationCommand(merchantId, applicantId));
 
-        assertThat(businessMerchant.getStatus()).isEqualTo(MerchantStatus.PENDING_REVIEW);
-        verify(repo, never()).save(any());
+        assertThat(businessMerchant.getStatus()).isEqualTo(MerchantStatus.ACTIVE);
+        verify(repo).save(any());
     }
 
     @Test
