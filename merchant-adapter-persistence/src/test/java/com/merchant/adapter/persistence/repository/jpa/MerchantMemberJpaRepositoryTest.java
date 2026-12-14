@@ -3,6 +3,7 @@ package com.merchant.adapter.persistence.repository.jpa;
 import com.merchant.adapter.persistence.entity.MerchantMemberEntity;
 import com.merchant.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
 import com.merchant.domain.enums.MemberStatus;
+import jakarta.persistence.EntityManager;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,12 +21,17 @@ class MerchantMemberJpaRepositoryTest extends RepositoryTestConfig {
     @Autowired
     private MerchantMemberJpaRepository repository;
 
+    @Autowired
+    private EntityManager entityManager;
+
     private final Instant now = Instant.parse("2026-09-23T10:00:00Z");
 
     @BeforeEach
     void setUp() {
         repository.deleteAll();
         repository.save(member("mem-1", "mer-1", "usr-1", "MERCHANT_ADMIN", MemberStatus.ACTIVE));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

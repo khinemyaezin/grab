@@ -62,6 +62,8 @@ public class LocationSearchSpecificationTest extends RepositoryTestConfig {
         inactiveWarehouse.setActive(false);
 
         locationJpaRepository.saveAll(List.of(activeWarehouse, activeStore, inactiveWarehouse));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

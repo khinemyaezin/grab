@@ -3,7 +3,9 @@ package com.catalog.adapter.persistence.repository.config;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
+@Testcontainers(disabledWithoutDocker = true)
 public abstract class PostgreSqlTestContainer {
 
     protected static final PostgreSQLContainer<?> POSTGRESQL;
@@ -13,11 +15,17 @@ public abstract class PostgreSqlTestContainer {
                 .withDatabaseName("catalog")
                 .withUsername("catalog")
                 .withPassword("catalog");
-        POSTGRESQL.start();
+    }
+
+    protected static synchronized void ensureStarted() {
+        if (!POSTGRESQL.isRunning()) {
+            POSTGRESQL.start();
+        }
     }
 
     @DynamicPropertySource
     protected static void registerPostgresProperties(DynamicPropertyRegistry registry) {
+        ensureStarted();
         registry.add("spring.datasource.url", POSTGRESQL::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRESQL::getUsername);
         registry.add("spring.datasource.password", POSTGRESQL::getPassword);

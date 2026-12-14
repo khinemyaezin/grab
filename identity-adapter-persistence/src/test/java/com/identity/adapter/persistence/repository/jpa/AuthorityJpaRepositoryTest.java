@@ -48,6 +48,8 @@ public class AuthorityJpaRepositoryTest extends RepositoryTestConfig {
         writeAuthority.setActive(false);
 
         authorityJpaRepository.saveAll(List.of(readAuthority, writeAuthority));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
@@ -99,8 +101,10 @@ public class AuthorityJpaRepositoryTest extends RepositoryTestConfig {
         deleteAuthority.setActive(true);
 
         AuthorityEntity saved = authorityJpaRepository.save(deleteAuthority);
+        entityManager.flush();
+        entityManager.clear();
 
-        assertThat(saved.getId()).isNotNull();
+        assertThat(saved.getUuid()).isEqualTo("authority-delete");
         assertThat(authorityJpaRepository.findByCode("DELETE")).isPresent();
     }
 

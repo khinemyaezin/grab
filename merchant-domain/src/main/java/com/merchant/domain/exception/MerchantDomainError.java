@@ -20,7 +20,8 @@ public sealed interface MerchantDomainError extends MessageSource permits
         MerchantDomainError.DuplicateMerchantMember,
         MerchantDomainError.InvalidMemberStatusTransition,
         MerchantDomainError.InvitationExpired,
-        MerchantDomainError.MemberNotFound {
+        MerchantDomainError.MemberNotFound,
+        MerchantDomainError.TeamManagementNotSupported {
 
     record InvalidField(String field) implements MerchantDomainError {
         public ErrorCategory kind() { return ErrorCategory.BAD_REQUEST; }
@@ -129,6 +130,14 @@ public sealed interface MerchantDomainError extends MessageSource permits
         public String code() { return "mer.domain.member.not_found"; }
         public Map<String, Object> args() {
             return Map.of("memberId", memberId);
+        }
+    }
+
+    record TeamManagementNotSupported(String merchantId, String merchantType) implements MerchantDomainError {
+        public ErrorCategory kind() { return ErrorCategory.FORBIDDEN; }
+        public String code() { return "mer.domain.team_management_not_supported"; }
+        public Map<String, Object> args() {
+            return Map.of("merchantId", merchantId, "merchantType", merchantType);
         }
     }
 }

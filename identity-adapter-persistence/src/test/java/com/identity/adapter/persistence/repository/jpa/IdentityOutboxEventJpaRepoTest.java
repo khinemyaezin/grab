@@ -3,6 +3,7 @@ package com.identity.adapter.persistence.repository.jpa;
 import com.grab.framework.outbox.SerializedEvent;
 import com.identity.adapter.persistence.outbox.IdentityOutboxEvent;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,9 @@ public class IdentityOutboxEventJpaRepoTest extends RepositoryTestConfig {
     @Autowired
     private IdentityOutboxEventJpaRepo outboxEventJpaRepo;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @BeforeEach
     void setUp() {
         outboxEventJpaRepo.deleteAll();
@@ -32,6 +36,8 @@ public class IdentityOutboxEventJpaRepoTest extends RepositoryTestConfig {
         IdentityOutboxEvent event3 = row("Role", "role-1", "RoleCreated", "{\"uuid\":\"role-1\"}", now.minus(3, ChronoUnit.MINUTES));
 
         outboxEventJpaRepo.saveAll(List.of(event1, event2, event3));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

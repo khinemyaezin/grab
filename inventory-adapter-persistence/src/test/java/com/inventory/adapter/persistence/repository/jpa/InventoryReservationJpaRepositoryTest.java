@@ -4,6 +4,7 @@ import com.inventory.domain.enums.InventoryReservationStatus;
 import com.inventory.adapter.persistence.entity.InventoryReservationEntity;
 import com.inventory.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
 import com.inventory.application.model.read.InventoryReservationView;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,9 @@ public class InventoryReservationJpaRepositoryTest extends RepositoryTestConfig 
 
     @Autowired
     private InventoryReservationJpaRepository inventoryReservationJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private InventoryReservationEntity activeReservation1;
     private InventoryReservationEntity activeReservation2;
@@ -79,6 +83,8 @@ public class InventoryReservationJpaRepositoryTest extends RepositoryTestConfig 
         cancelledReservation.setUpdatedAt(now);
 
         inventoryReservationJpaRepository.saveAll(List.of(activeReservation1, activeReservation2, fulfilledReservation, cancelledReservation));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

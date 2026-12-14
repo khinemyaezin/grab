@@ -355,7 +355,12 @@ class OnboardingScopeEnforcementTest {
 
         GetC2CApplicationQuery c2cQuery = mock(GetC2CApplicationQuery.class);
         GetC2CApplicationResult c2cResult = mock(GetC2CApplicationResult.class);
-        C2CApplicationHttpResponse c2cResponse = new C2CApplicationHttpResponse("mer-1", "plat-1", "C2C", "DRAFT", false, true);
+        C2CApplicationHttpResponse c2cResponse = new C2CApplicationHttpResponse(
+                "mer-1", "plat-1", "C2C_SELLER", "DRAFT", "SG",
+                null, "Alex Closet", null, null,
+                null, null, null, null, null, null, null,
+                false, true, false
+        );
         when(getC2CAppMapper.toQuery("plat-1")).thenReturn(c2cQuery);
         when(queryBus.dispatch(c2cQuery)).thenReturn(c2cResult);
         when(getC2CAppMapper.toResponse(c2cResult)).thenReturn(c2cResponse);

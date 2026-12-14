@@ -3,6 +3,7 @@ package com.identity.adapter.persistence.repository.jpa;
 import com.identity.adapter.persistence.entity.ScopeDisplayEntity;
 import com.identity.application.model.read.ScopeDisplayView;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -14,11 +15,15 @@ class ScopeDisplayJpaRepositoryTest extends RepositoryTestConfig {
     @Autowired
     private ScopeDisplayJpaRepository displays;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @Test
     void findDisplays_bulkLoadsSnapshotsWithCompositeKeysAndNullableSubtitle() {
         displays.saveAndFlush(display("merchant.account", "shared-1", "Merchant", null));
         displays.saveAndFlush(display("merchant.storefront", "shared-1", "Store", "store-slug"));
         displays.saveAndFlush(display("inventory.fulfillment-location", "loc-1", "Warehouse", "WH-01"));
+        entityManager.clear();
 
         List<ScopeDisplayView> result = displays.findDisplays(
                 List.of("shared-1", "loc-1"));
@@ -32,6 +37,7 @@ class ScopeDisplayJpaRepositoryTest extends RepositoryTestConfig {
     @Test
     void findByScopeKeyAndScopeId_returnsMatchingEntity() {
         displays.saveAndFlush(display("merchant.account", "merchant-2", "Another Merchant", null));
+        entityManager.clear();
 
         assertThat(displays.findByScopeKeyAndScopeId("merchant.account", "merchant-2")).isPresent()
                 .hasValueSatisfying(entity -> assertThat(entity.getTitle()).isEqualTo("Another Merchant"));

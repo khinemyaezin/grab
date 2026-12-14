@@ -87,6 +87,8 @@ public class ZoneSearchSpecificationTest extends RepositoryTestConfig {
         inactiveStorageZone.setLocationId("loc-uuid-2");
 
         zoneJpaRepository.saveAll(List.of(activePickingZone, activeStorageZone, inactiveStorageZone));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

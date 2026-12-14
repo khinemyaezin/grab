@@ -39,6 +39,8 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
             );
         }
 
+        merchant.requireSupportsTeamManagement();
+
         requireCanInvite(merchant, command.actorId(), command.role());
 
         if (members.existsByMerchantIdAndUserId(command.merchantId(), command.targetUserId())) {

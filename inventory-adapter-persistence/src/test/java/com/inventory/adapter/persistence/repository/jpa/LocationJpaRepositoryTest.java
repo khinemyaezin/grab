@@ -4,12 +4,14 @@ import com.inventory.domain.enums.LocationType;
 import com.inventory.adapter.persistence.entity.LocationEntity;
 import com.inventory.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
 import com.inventory.application.model.read.LocationView;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +20,9 @@ public class LocationJpaRepositoryTest extends RepositoryTestConfig {
 
     @Autowired
     private LocationJpaRepository locationJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @BeforeEach
     void setUp() {
@@ -62,7 +67,9 @@ public class LocationJpaRepositoryTest extends RepositoryTestConfig {
         inactiveWarehouse.setCountry("US");
         inactiveWarehouse.setActive(false);
 
-        locationJpaRepository.saveAll(java.util.List.of(activeWarehouse, activeStore, inactiveWarehouse));
+        locationJpaRepository.saveAll(List.of(activeWarehouse, activeStore, inactiveWarehouse));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

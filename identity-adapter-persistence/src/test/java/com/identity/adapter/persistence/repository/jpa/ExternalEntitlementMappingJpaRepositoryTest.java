@@ -3,6 +3,7 @@ package com.identity.adapter.persistence.repository.jpa;
 import com.identity.adapter.persistence.entity.ExternalEntitlementMappingEntity;
 import com.identity.adapter.persistence.entity.RoleEntity;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,9 @@ public class ExternalEntitlementMappingJpaRepositoryTest extends RepositoryTestC
 
     @Autowired
     private RoleJpaRepository roleJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private RoleEntity adminRole;
     private RoleEntity viewerRole;
@@ -57,6 +61,8 @@ public class ExternalEntitlementMappingJpaRepositoryTest extends RepositoryTestC
         mapping3.setRole(adminRole);
 
         mappingJpaRepository.saveAll(List.of(mapping1, mapping2, mapping3));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

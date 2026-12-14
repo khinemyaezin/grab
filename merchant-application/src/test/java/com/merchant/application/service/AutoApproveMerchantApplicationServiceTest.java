@@ -11,6 +11,7 @@ import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.valueobject.BusinessRegistration;
 import com.merchant.domain.valueobject.ContactInformation;
 import com.merchant.domain.valueobject.MerchantName;
+import com.merchant.domain.valueobject.RegisteredAddress;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -19,7 +20,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -64,7 +64,7 @@ class AutoApproveMerchantApplicationServiceTest {
                 new MerchantName("Alex Tan", "Alex Closet"),
                 null,
                 new ContactInformation("alex@test.com", "+6591112222"),
-                null,
+                new RegisteredAddress("12 Orchard Rd", null, "Singapore", null, "238858", "SG"),
                 Instant.now()
         );
         c2cMerchant.submit(applicantId, Instant.now());

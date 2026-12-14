@@ -3,8 +3,6 @@ package com.merchant.application.service;
 import com.merchant.application.port.inbound.UpdateMerchantProfileUseCase;
 
 import com.grab.framework.id.Id;
-import com.grab.framework.logger.Logger;
-import com.grab.framework.logger.Loggers;
 import com.merchant.application.model.write.MerchantAccountResult;
 import com.merchant.application.model.write.UpdateMerchantProfileCommand;
 import com.merchant.application.exception.MerchantServiceError;
@@ -21,7 +19,6 @@ import java.time.Instant;
 
 @RequiredArgsConstructor
 public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCase {
-    private static final Logger log = Loggers.getLogger(UpdateMerchantProfileService.class);
     private final MerchantAccountRepository merchants;
     private final MerchantRegistrationPolicy registrationPolicy;
 
@@ -33,7 +30,7 @@ public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCas
         ContactInformation contact = new ContactInformation(command.contactEmail(), command.contactPhone());
 
         BusinessRegistration registration = registration(command, merchant.getType().requiresBusinessRegistration());
-        RegisteredAddress address = getRegisterAddress(command);
+        RegisteredAddress address = resolveRegisteredAddress(command, merchant.getType().requiresRegisteredAddress());
 
         Instant now = Instant.now();
         merchant.updateProfile(
@@ -61,15 +58,15 @@ public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCas
         return new BusinessRegistration(command.registrationCountryCode(), command.registrationNumber());
     }
 
-    private RegisteredAddress getRegisterAddress(UpdateMerchantProfileCommand command){
-        try {
-            return new RegisteredAddress(
-                    command.addressLine1(), command.addressLine2(), command.addressCity(),
-                    command.addressRegion(), command.addressPostalCode(), command.addressCountryCode());
-        }catch (MerchantDomainException exception) {
-            log.warn("Unable to get register address", exception);
-            return null;
-        }
+    private RegisteredAddress resolveRegisteredAddress(UpdateMerchantProfileCommand command, boolean required) {
+        return new RegisteredAddress(
+                command.addressLine1(),
+                command.addressLine2(),
+                command.addressCity(),
+                command.addressRegion(),
+                command.addressPostalCode(),
+                command.addressCountryCode()
+        );
     }
 
     private boolean isBlank(String value) {

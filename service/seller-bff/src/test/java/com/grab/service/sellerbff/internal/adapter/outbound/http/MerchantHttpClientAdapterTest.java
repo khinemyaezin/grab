@@ -154,7 +154,10 @@ class MerchantHttpClientAdapterTest {
                 "mem-1", "mer-1", "plat-1", "STAFF", "ACTIVE", "owner-1", null, now, now, now, 1L
         );
         C2CApplicationOutboundResult c2cResult = new C2CApplicationOutboundResult(
-                "mer-1", "plat-1", "C2C", "DRAFT", false, true
+                "mer-1", "plat-1", "C2C_SELLER", "DRAFT", "SG",
+                null, "Alex Closet", null, null,
+                null, null, null, null, null, null, null,
+                false, true, false
         );
         BusinessMerchantApplicationOutboundResult businessResult = new BusinessMerchantApplicationOutboundResult(
                 "mer-1", "plat-1", "THIRD_PARTY", "DRAFT", "SG",

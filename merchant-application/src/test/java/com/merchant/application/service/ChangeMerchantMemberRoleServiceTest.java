@@ -12,7 +12,10 @@ import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.policy.MerchantOwnershipPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
+import com.merchant.domain.valueobject.ContactInformation;
+import com.merchant.domain.valueobject.MerchantName;
 import com.merchant.domain.valueobject.MerchantRole;
+import com.merchant.domain.valueobject.RegisteredAddress;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -112,5 +115,30 @@ class ChangeMerchantMemberRoleServiceTest {
 
         assertThatThrownBy(() -> service.execute(command))
                 .isInstanceOf(MerchantDomainException.class);
+    }
+
+    @Test
+    void changeRole_onC2CSeller_shouldFailTeamManagementNotSupported() {
+        MerchantAccount c2cMerchant = MerchantAccount.startDraft(
+                merchantId, applicantId, MerchantType.C2C_SELLER, "SG", "Alex Closet", now
+        );
+        c2cMerchant.updateProfile(
+                new MerchantName("Alex Tan", "Alex Closet"),
+                null,
+                new ContactInformation("alex@test.com", "+6591112222"),
+                new RegisteredAddress("12 Orchard Rd", null, "Singapore", null, "238858", "SG"),
+                now
+        );
+        when(merchants.findById(merchantId)).thenReturn(Optional.of(c2cMerchant));
+
+        MerchantRole supervisorRole = MerchantRole.of("SUPERVISOR");
+        ChangeMerchantMemberRoleCommand command = new ChangeMerchantMemberRoleCommand(
+                merchantId, targetMemberId, applicantId, supervisorRole
+        );
+
+        assertThatThrownBy(() -> service.execute(command))
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource().code())
+                        .isEqualTo("mer.domain.team_management_not_supported"));
     }
 }

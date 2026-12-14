@@ -239,12 +239,24 @@ public class MerchantAccount extends AggregateRoot<Id> {
         return status == MerchantStatus.ACTIVE;
     }
 
+    public void requireSupportsTeamManagement() {
+        if (!type.supportsStaffManagement()) {
+            throw new MerchantDomainException(
+                    new MerchantDomainError.TeamManagementNotSupported(getId().getValue(), type.name()),
+                    "Casual C2C seller accounts do not support team management"
+            );
+        }
+    }
+
     private void requireCompleteProfile() {
         if (name.legalName() == null) throw incomplete("legalName");
         if (contact == null) throw incomplete("contact");
 
         if (type.requiresBusinessRegistration() && registration == null) {
             throw incomplete("businessRegistration");
+        }
+        if (type.requiresRegisteredAddress() && registeredAddress == null) {
+            throw incomplete("registeredAddress");
         }
     }
 

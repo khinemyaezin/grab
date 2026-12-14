@@ -9,7 +9,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
+@Testcontainers(disabledWithoutDocker = true)
 @ContextConfiguration(classes = PostgresOutboxContract.Config.class)
 abstract class PostgresOutboxContract extends OutboxStoreContract<CatalogOutboxEvent> {
 
