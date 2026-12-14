@@ -10,8 +10,10 @@ import com.merchant.application.model.write.UpdateMerchantProfileCommand;
 import com.merchant.application.exception.MerchantServiceError;
 import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.domain.aggregate.MerchantAccount;
+import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
+import com.merchant.domain.service.MerchantRegistrationPolicy;
 import com.merchant.domain.valueobject.*;
 import lombok.RequiredArgsConstructor;
 
@@ -21,6 +23,8 @@ import java.time.Instant;
 public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCase {
     private static final Logger log = Loggers.getLogger(UpdateMerchantProfileService.class);
     private final MerchantAccountRepository merchants;
+    private final MerchantRegistrationPolicy registrationPolicy;
+
     public MerchantAccountResult execute(UpdateMerchantProfileCommand command) {
         MerchantAccount merchant = find(command.merchantId());
         merchant.requireApplicant(command.applicantUserId());
@@ -28,7 +32,7 @@ public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCas
         MerchantName name = new MerchantName(command.legalName(), command.displayName());
         ContactInformation contact = new ContactInformation(command.contactEmail(), command.contactPhone());
 
-        BusinessRegistration registration = registration(command);
+        BusinessRegistration registration = registration(command, merchant.getType().requiresBusinessRegistration());
         RegisteredAddress address = getRegisterAddress(command);
 
         Instant now = Instant.now();
@@ -39,12 +43,21 @@ public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCas
                 address,
                 now
         );
+        registrationPolicy.requireRegistrationAvailable(merchant);
         MerchantAccount saved = merchants.save(merchant);
         return MerchantAccountResult.from(saved);
     }
 
-    private BusinessRegistration registration(UpdateMerchantProfileCommand command) {
-        if (isBlank(command.registrationCountryCode()) && isBlank(command.registrationNumber())) return null;
+    private BusinessRegistration registration(UpdateMerchantProfileCommand command, boolean required) {
+        if (isBlank(command.registrationCountryCode()) && isBlank(command.registrationNumber())) {
+            if (required) {
+                throw new MerchantDomainException(
+                        new MerchantDomainError.InvalidField("businessRegistration"),
+                        "Business registration is required for business merchants"
+                );
+            }
+            return null;
+        }
         return new BusinessRegistration(command.registrationCountryCode(), command.registrationNumber());
     }
 

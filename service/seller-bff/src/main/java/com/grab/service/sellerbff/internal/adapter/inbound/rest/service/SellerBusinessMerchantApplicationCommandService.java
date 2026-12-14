@@ -1,23 +1,23 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.service;
 
+import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.StartMerchantApplicationRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.StartSellerMerchantApplicationMapper;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.StartSellerMerchantApplicationCommand;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
-import com.grab.framework.cqrs.command.CommandBus;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 @Service
-public class SellerFirstPartyRetailerApplicationCommandService {
+public class SellerBusinessMerchantApplicationCommandService {
 
-    private static final String FIRST_PARTY_BUSINESS_TYPE = "FIRST_PARTY_RETAILER";
+    private static final String BUSINESS_MERCHANT_TYPE = "THIRD_PARTY";
 
     private final CommandBus commandBus;
     private final StartSellerMerchantApplicationMapper mapper;
 
-    public SellerFirstPartyRetailerApplicationCommandService(
+    public SellerBusinessMerchantApplicationCommandService(
             @Qualifier("sellerCommandBus") CommandBus commandBus,
             StartSellerMerchantApplicationMapper mapper
     ) {
@@ -25,10 +25,10 @@ public class SellerFirstPartyRetailerApplicationCommandService {
         this.mapper = mapper;
     }
 
-    public MerchantResponse startFirstPartyApplication(String applicantUserId, StartMerchantApplicationRequest request) {
+    public MerchantResponse startBusinessApplication(String applicantUserId, StartMerchantApplicationRequest request) {
         StartSellerMerchantApplicationCommand command = new StartSellerMerchantApplicationCommand(
                 applicantUserId,
-                FIRST_PARTY_BUSINESS_TYPE,
+                BUSINESS_MERCHANT_TYPE,
                 request.displayName(),
                 request.primaryMarketCountryCode()
         );
@@ -36,4 +36,3 @@ public class SellerFirstPartyRetailerApplicationCommandService {
         return mapper.toResponse(result);
     }
 }
-

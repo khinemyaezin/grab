@@ -1,12 +1,12 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
+import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
-import com.grab.service.contract.http.account.merchant.FirstPartyApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.MerchantHttpClientMapper;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.BusinessMerchantApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.C2CApplicationOutboundResult;
-import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.FirstPartyRetailerApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
 import org.junit.jupiter.api.Test;
@@ -98,11 +98,11 @@ class MerchantHttpClientAdapterTest {
         assertThat(c2cReq.method()).isEqualTo(HttpMethod.GET);
         assertThat(c2cUri.getPath()).isEqualTo("/internal/v1/merchants/applications/c2c/me");
 
-        adapter.getFirstPartyApplication("plat-1");
-        ClientRequest firstPartyReq = captured.get();
-        URI firstPartyUri = firstPartyReq.url();
-        assertThat(firstPartyReq.method()).isEqualTo(HttpMethod.GET);
-        assertThat(firstPartyUri.getPath()).isEqualTo("/internal/v1/merchants/applications/first-party/me");
+        adapter.getBusinessApplication("plat-1");
+        ClientRequest businessReq = captured.get();
+        URI businessUri = businessReq.url();
+        assertThat(businessReq.method()).isEqualTo(HttpMethod.GET);
+        assertThat(businessUri.getPath()).isEqualTo("/internal/v1/merchants/applications/business/me");
     }
 
     @Test
@@ -156,14 +156,16 @@ class MerchantHttpClientAdapterTest {
         C2CApplicationOutboundResult c2cResult = new C2CApplicationOutboundResult(
                 "mer-1", "plat-1", "C2C", "DRAFT", false, true
         );
-        FirstPartyRetailerApplicationOutboundResult firstPartyResult = new FirstPartyRetailerApplicationOutboundResult(
-                "mer-1", "plat-1", "FIRST_PARTY", "DRAFT", false, true, false
+        BusinessMerchantApplicationOutboundResult businessResult = new BusinessMerchantApplicationOutboundResult(
+                "mer-1", "plat-1", "THIRD_PARTY", "DRAFT", "SG",
+                null, "Biz", null, null, null, null, null,
+                false, true, false
         );
         when(mapper.toMerchantResult(any(MerchantHttpResponse.class))).thenReturn(merchantResult);
         when(mapper.toMerchantResultList(any())).thenReturn(List.of(merchantResult));
         when(mapper.toMemberResult(any(MemberHttpResponse.class))).thenReturn(memberResult);
         when(mapper.toC2CResult(any(C2CApplicationHttpResponse.class))).thenReturn(c2cResult);
-        when(mapper.toFirstPartyResult(any(FirstPartyApplicationHttpResponse.class))).thenReturn(firstPartyResult);
+        when(mapper.toBusinessResult(any(BusinessMerchantApplicationHttpResponse.class))).thenReturn(businessResult);
         return new MerchantHttpClientAdapter(webClient, executor, mapper);
     }
 }

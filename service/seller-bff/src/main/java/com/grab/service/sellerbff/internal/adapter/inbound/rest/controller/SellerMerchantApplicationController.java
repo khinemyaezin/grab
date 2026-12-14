@@ -1,17 +1,17 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.controller;
 
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.BusinessMerchantApplicationAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.C2CApplicationAssembler;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.FirstPartyRetailerApplicationAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.MerchantModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.StartMerchantApplicationRequest;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.GetBusinessMerchantApplicationResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.GetC2CApplicationResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.GetFirstPartyRetailerApplicationResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerBusinessMerchantApplicationCommandService;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerBusinessMerchantApplicationQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerC2CApplicationCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerC2CApplicationQueryService;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerFirstPartyRetailerApplicationCommandService;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerFirstPartyRetailerApplicationQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantQueryService;
 import jakarta.validation.Valid;
@@ -35,11 +35,11 @@ public class SellerMerchantApplicationController {
     private final SellerMerchantQueryService merchantQueryService;
     private final SellerC2CApplicationCommandService c2CApplicationCommandService;
     private final SellerC2CApplicationQueryService c2CApplicationQueryService;
-    private final SellerFirstPartyRetailerApplicationCommandService firstPartyCommandService;
-    private final SellerFirstPartyRetailerApplicationQueryService firstPartyQueryService;
+    private final SellerBusinessMerchantApplicationCommandService businessCommandService;
+    private final SellerBusinessMerchantApplicationQueryService businessQueryService;
     private final MerchantModelAssembler merchantModelAssembler;
     private final C2CApplicationAssembler c2CApplicationAssembler;
-    private final FirstPartyRetailerApplicationAssembler firstPartyRetailerApplicationAssembler;
+    private final BusinessMerchantApplicationAssembler businessMerchantApplicationAssembler;
 
     @PostMapping
     public ResponseEntity<EntityModel<MerchantResponse>> startApplication(
@@ -92,22 +92,22 @@ public class SellerMerchantApplicationController {
                 .body(merchantModelAssembler.toCommandModel(response));
     }
 
-    @GetMapping("/first-party")
-    public ResponseEntity<EntityModel<GetFirstPartyRetailerApplicationResponse>> getFirstPartyApplication(
+    @GetMapping("/business")
+    public ResponseEntity<EntityModel<GetBusinessMerchantApplicationResponse>> getBusinessApplication(
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
-        GetFirstPartyRetailerApplicationResponse response = firstPartyQueryService
-                .getFirstPartyApplication(principal.getPlatformUserId());
+        GetBusinessMerchantApplicationResponse response = businessQueryService
+                .getBusinessApplication(principal.getPlatformUserId());
         if (response == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(firstPartyRetailerApplicationAssembler.toModel(response));
+        return ResponseEntity.ok(businessMerchantApplicationAssembler.toModel(response));
     }
 
-    @PostMapping("/first-party")
-    public ResponseEntity<EntityModel<MerchantResponse>> startFirstPartyApplication(
+    @PostMapping("/business")
+    public ResponseEntity<EntityModel<MerchantResponse>> startBusinessApplication(
             @Valid @RequestBody StartMerchantApplicationRequest request,
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
-        MerchantResponse response = firstPartyCommandService.startFirstPartyApplication(
+        MerchantResponse response = businessCommandService.startBusinessApplication(
                 principal.getPlatformUserId(), request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(merchantModelAssembler.toCommandModel(response));

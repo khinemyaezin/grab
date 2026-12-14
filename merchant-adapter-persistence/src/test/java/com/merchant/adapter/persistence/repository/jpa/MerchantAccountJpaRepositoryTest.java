@@ -68,10 +68,13 @@ public class MerchantAccountJpaRepositoryTest extends RepositoryTestConfig {
     }
 
     @Test
-    void findByApplicantUserIdAndType_withExistingRecord_shouldReturnEntity() {
-        Optional<MerchantAccountEntity> result = repository.findByApplicantUserIdAndType("user2", MerchantType.THIRD_PARTY);
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals("m3", result.get().getUuid());
+    void findByApplicantUserIdAndTypeOrderByCreatedAtDesc_withMultipleRecords_shouldReturnLatestFirst() {
+        repository.save(createEntity("m4", "user2", MerchantType.THIRD_PARTY, MerchantStatus.REJECTED, "UK", "REG998", now.minusSeconds(120)));
+        List<MerchantAccountEntity> results =
+                repository.findByApplicantUserIdAndTypeOrderByCreatedAtDesc("user2", MerchantType.THIRD_PARTY);
+        Assertions.assertEquals(2, results.size());
+        Assertions.assertEquals("m3", results.get(0).getUuid());
+        Assertions.assertEquals("m4", results.get(1).getUuid());
     }
 
     @Test
@@ -84,11 +87,15 @@ public class MerchantAccountJpaRepositoryTest extends RepositoryTestConfig {
     }
 
     @Test
-    void existsRegistration_withExistingRegistration_shouldReturnTrueAndFalseAppropriately() {
+    void existsRegistration_withExistingRegistration_shouldReturnTrueAndIgnoreTerminalStatuses() {
         boolean exists = repository.existsRegistration("US", "REG123", "m2");
         Assertions.assertTrue(exists);
 
         boolean existsSelf = repository.existsRegistration("US", "REG123", "m1");
         Assertions.assertFalse(existsSelf);
+
+        repository.save(createEntity("m5", "user3", MerchantType.THIRD_PARTY, MerchantStatus.REJECTED, "SG", "UEN555", now));
+        boolean existsRejected = repository.existsRegistration("SG", "UEN555", "m6");
+        Assertions.assertFalse(existsRejected);
     }
 }

@@ -22,8 +22,8 @@ public class SellerMerchantRootController {
         model.add(SellerMerchantApplicationApiLinks.startApplication());
         model.add(SellerMerchantApplicationApiLinks.getC2CApplication());
         model.add(SellerMerchantApplicationApiLinks.startC2CApplication());
-        model.add(SellerMerchantApplicationApiLinks.getFirstPartyApplication());
-        model.add(SellerMerchantApplicationApiLinks.startFirstPartyApplication());
+        model.add(SellerMerchantApplicationApiLinks.getBusinessApplication());
+        model.add(SellerMerchantApplicationApiLinks.startBusinessApplication());
 
         model.add(SellerStorefrontApiLinks.listStorefronts(null));
         model.add(SellerStorefrontApiLinks.getStorefront(null, null));

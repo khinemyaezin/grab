@@ -1,7 +1,7 @@
 package com.grab.service.sellerbff.internal.query.model;
 
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.BusinessMerchantApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.C2CApplicationOutboundResult;
-import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.FirstPartyRetailerApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
@@ -48,8 +48,8 @@ public final class SellerMerchantQueries {
             String applicantUserId
     ) implements Query<C2CApplicationOutboundResult> {}
 
-    public record GetFirstPartyRetailerApplicationQuery(
+    public record GetBusinessMerchantApplicationQuery(
             String applicantUserId
-    ) implements Query<FirstPartyRetailerApplicationOutboundResult> {}
+    ) implements Query<BusinessMerchantApplicationOutboundResult> {}
 }
 

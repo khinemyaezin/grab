@@ -11,4 +11,11 @@ public enum MerchantType {
             case C2C_SELLER -> false;
         };
     }
+
+    public boolean supportsSellerOnboarding() {
+        return switch (this) {
+            case THIRD_PARTY, C2C_SELLER -> true;
+            case FIRST_PARTY_RETAILER -> false;
+        };
+    }
 }

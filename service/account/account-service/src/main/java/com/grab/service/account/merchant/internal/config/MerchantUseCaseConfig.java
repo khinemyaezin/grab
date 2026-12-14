@@ -8,7 +8,7 @@ import com.merchant.application.port.inbound.ChangeMerchantMemberRoleUseCase;
 import com.merchant.application.port.inbound.ChangeStorefrontLifecycleUseCase;
 import com.merchant.application.port.inbound.CreateStorefrontUseCase;
 import com.merchant.application.port.inbound.GetC2CApplicationUseCase;
-import com.merchant.application.port.inbound.GetFirstPartyRetailerApplicationUseCase;
+import com.merchant.application.port.inbound.GetBusinessMerchantApplicationUseCase;
 import com.merchant.application.port.inbound.GetMerchantUseCase;
 import com.merchant.application.port.inbound.GetStorefrontUseCase;
 import com.merchant.application.port.inbound.InviteMerchantMemberUseCase;
@@ -36,7 +36,7 @@ import com.merchant.application.service.ChangeMerchantMemberRoleService;
 import com.merchant.application.service.ChangeStorefrontLifecycleService;
 import com.merchant.application.service.CreateStorefrontService;
 import com.merchant.application.service.GetC2CApplicationService;
-import com.merchant.application.service.GetFirstPartyRetailerApplicationService;
+import com.merchant.application.service.GetBusinessMerchantApplicationService;
 import com.merchant.application.service.GetMerchantService;
 import com.merchant.application.service.GetStorefrontService;
 import com.merchant.application.service.InviteMerchantMemberService;
@@ -131,10 +131,10 @@ public class MerchantUseCaseConfig {
     }
 
     @Bean
-    public GetFirstPartyRetailerApplicationUseCase getFirstPartyRetailerApplicationUseCase(
+    public GetBusinessMerchantApplicationUseCase getBusinessMerchantApplicationUseCase(
             MerchantAccountQueryPort merchantAccountQueryPort
     ) {
-        return new GetFirstPartyRetailerApplicationService(merchantAccountQueryPort);
+        return new GetBusinessMerchantApplicationService(merchantAccountQueryPort);
     }
 
     @Bean
@@ -173,13 +173,19 @@ public class MerchantUseCaseConfig {
     }
 
     @Bean
-    public SubmitMerchantApplicationUseCase submitMerchantApplicationUseCase(MerchantAccountRepository merchants) {
-        return new SubmitMerchantApplicationService(merchants);
+    public SubmitMerchantApplicationUseCase submitMerchantApplicationUseCase(
+            MerchantAccountRepository merchants,
+            MerchantRegistrationPolicy registrationPolicy
+    ) {
+        return new SubmitMerchantApplicationService(merchants, registrationPolicy);
     }
 
     @Bean
-    public UpdateMerchantProfileUseCase updateMerchantProfileUseCase(MerchantAccountRepository merchants) {
-        return new UpdateMerchantProfileService(merchants);
+    public UpdateMerchantProfileUseCase updateMerchantProfileUseCase(
+            MerchantAccountRepository merchants,
+            MerchantRegistrationPolicy registrationPolicy
+    ) {
+        return new UpdateMerchantProfileService(merchants, registrationPolicy);
     }
 
     @Bean

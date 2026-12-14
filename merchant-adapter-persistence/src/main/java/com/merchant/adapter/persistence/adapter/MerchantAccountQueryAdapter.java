@@ -40,8 +40,16 @@ public class MerchantAccountQueryAdapter implements MerchantAccountQueryPort {
 
     @Override
     public Optional<MerchantAccountView> findByApplicantUserIdAndType(String applicantUserId, MerchantType type) {
-        return executor.query("MerchantAccount", () ->
-                jpaRepository.findByApplicantUserIdAndType(applicantUserId, type).map(this::toView));
+        return executor.query("MerchantAccount", () -> {
+            List<MerchantAccountEntity> matches =
+                    jpaRepository.findByApplicantUserIdAndTypeOrderByCreatedAtDesc(applicantUserId, type);
+            return matches.stream()
+                    .filter(entity -> entity.getStatus() != MerchantStatus.REJECTED
+                            && entity.getStatus() != MerchantStatus.CLOSED)
+                    .findFirst()
+                    .or(() -> matches.stream().findFirst())
+                    .map(this::toView);
+        });
     }
 
     private MerchantAccountView toView(MerchantAccountEntity entity) {

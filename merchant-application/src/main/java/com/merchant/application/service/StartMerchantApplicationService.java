@@ -7,6 +7,8 @@ import com.grab.framework.id.Id;
 import com.merchant.application.model.write.MerchantAccountResult;
 import com.merchant.application.model.write.StartMerchantApplicationCommand;
 import com.merchant.domain.aggregate.MerchantAccount;
+import com.merchant.domain.exception.MerchantDomainError;
+import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.service.MerchantRegistrationPolicy;
 import com.merchant.application.port.outbound.PrimaryMarketRegionPort;
@@ -25,6 +27,12 @@ public class StartMerchantApplicationService implements StartMerchantApplication
     private final PrimaryMarketRegionPort primaryMarketRegionPort;
 
     public MerchantAccountResult execute(StartMerchantApplicationCommand command) {
+        if (command.type() == null || !command.type().supportsSellerOnboarding()) {
+            throw new MerchantDomainException(
+                    new MerchantDomainError.InvalidField("businessType"),
+                    "Merchant type is not supported for seller onboarding"
+            );
+        }
         Id applicantId = command.applicantUserId();
         registrationPolicy.requireNoOpenApplication(applicantId, command.type());
 

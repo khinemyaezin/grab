@@ -19,13 +19,23 @@ public class C2CApplicationAssembler
                 SellerMerchantApplicationApiLinks.getC2CApplication().withSelfRel()
         );
 
-        if (entity.completedBasicInfo() && entity.merchantId() != null) {
-            model.add(SellerMerchantApiLinks.updateProfile(entity.merchantId()));
+        if (entity.merchantId() != null) {
+            model.add(SellerMerchantApplicationApiLinks.getApplication(entity.merchantId()));
         }
-        if (entity.completedBasicInfo() && entity.completedContactInfo() && entity.merchantId() != null) {
-            model.add(SellerMerchantApplicationApiLinks.submitApplication(entity.merchantId()));
+
+        if (isEditableStatus(entity.status()) && entity.merchantId() != null) {
+            if (entity.completedBasicInfo()) {
+                model.add(SellerMerchantApiLinks.updateProfile(entity.merchantId()));
+            }
+            if (entity.completedBasicInfo() && entity.completedContactInfo()) {
+                model.add(SellerMerchantApplicationApiLinks.submitApplication(entity.merchantId()));
+            }
         }
 
         return model;
+    }
+
+    private static boolean isEditableStatus(String status) {
+        return "DRAFT".equalsIgnoreCase(status) || "CHANGES_REQUESTED".equalsIgnoreCase(status);
     }
 }

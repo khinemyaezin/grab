@@ -1,7 +1,7 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
+import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
-import com.grab.service.contract.http.account.merchant.FirstPartyApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
 import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
@@ -303,12 +303,12 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
     }
 
     @Override
-    public FirstPartyRetailerApplicationOutboundResult getFirstPartyApplication(String applicantUserId) {
-        Optional<FirstPartyApplicationHttpResponse> response = executor.callOptional(SERVICE_NAME, () ->
+    public BusinessMerchantApplicationOutboundResult getBusinessApplication(String applicantUserId) {
+        Optional<BusinessMerchantApplicationHttpResponse> response = executor.callOptional(SERVICE_NAME, () ->
                 accountWebClient.get()
-                        .uri("/internal/v1/merchants/applications/first-party/me")
+                        .uri("/internal/v1/merchants/applications/business/me")
                         .retrieve()
-                        .bodyToMono(FirstPartyApplicationHttpResponse.class));
-        return response.map(mapper::toFirstPartyResult).orElse(null);
+                        .bodyToMono(BusinessMerchantApplicationHttpResponse.class));
+        return response.map(mapper::toBusinessResult).orElse(null);
     }
 }
