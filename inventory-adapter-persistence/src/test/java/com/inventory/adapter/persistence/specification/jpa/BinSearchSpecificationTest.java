@@ -111,6 +111,8 @@ public class BinSearchSpecificationTest extends RepositoryTestConfig {
         inactiveBin.setZoneId("zone-uuid-2");
 
         binJpaRepository.saveAll(List.of(activeBin1, activeBin2, inactiveBin));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

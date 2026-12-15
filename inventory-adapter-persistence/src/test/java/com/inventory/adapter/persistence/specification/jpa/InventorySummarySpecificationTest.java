@@ -77,6 +77,8 @@ class InventorySummarySpecificationTest extends RepositoryTestConfig {
                 "inv-7", "SKU-7", "seller-2", "loc-1", InventoryStatus.ACTIVE,
                 50, 0, 0, 10, 50
         ));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

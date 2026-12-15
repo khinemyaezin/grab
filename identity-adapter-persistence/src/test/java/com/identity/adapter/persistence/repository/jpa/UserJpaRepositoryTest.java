@@ -4,6 +4,7 @@ import com.identity.domain.enums.UserStatus;
 import com.identity.domain.enums.IdentityManagementMode;
 import com.identity.adapter.persistence.entity.UserEntity;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,9 @@ public class UserJpaRepositoryTest extends RepositoryTestConfig {
 
     @Autowired
     private UserJpaRepository userJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private UserEntity activeUser;
     private UserEntity suspendedUser;
@@ -44,6 +48,8 @@ public class UserJpaRepositoryTest extends RepositoryTestConfig {
         suspendedUser.setUpdatedAt(LocalDateTime.now());
 
         userJpaRepository.saveAll(List.of(activeUser, suspendedUser));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
@@ -115,8 +121,10 @@ public class UserJpaRepositoryTest extends RepositoryTestConfig {
         newUser.setUpdatedAt(LocalDateTime.now());
 
         UserEntity saved = userJpaRepository.save(newUser);
+        entityManager.flush();
+        entityManager.clear();
 
-        assertThat(saved.getId()).isNotNull();
+        assertThat(saved.getUuid()).isEqualTo("uuid-user-new");
         assertThat(userJpaRepository.findByUuid("uuid-user-new")).isPresent();
         assertThat(userJpaRepository.existsByEmail("new@example.com")).isTrue();
     }

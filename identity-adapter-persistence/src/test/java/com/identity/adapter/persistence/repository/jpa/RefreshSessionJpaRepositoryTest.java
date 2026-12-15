@@ -4,6 +4,7 @@ import com.identity.domain.enums.UserStatus;
 import com.identity.adapter.persistence.entity.RefreshSessionEntity;
 import com.identity.adapter.persistence.entity.UserEntity;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,9 @@ public class RefreshSessionJpaRepositoryTest extends RepositoryTestConfig {
 
     @Autowired
     private UserJpaRepository userJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private UserEntity user1;
     private UserEntity user2;
@@ -73,6 +77,8 @@ public class RefreshSessionJpaRepositoryTest extends RepositoryTestConfig {
         session3.setCreatedAt(now);
 
         refreshSessionJpaRepository.saveAll(List.of(session1, session2, session3));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

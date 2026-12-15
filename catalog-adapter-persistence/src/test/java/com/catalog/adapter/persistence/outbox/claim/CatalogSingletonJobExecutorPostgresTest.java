@@ -5,9 +5,11 @@ import com.grab.scheduling.infrastructure.ShedLockSingletonJobExecutor;
 import com.grab.scheduling.infrastructure.contract.SingletonJobExecutorContract;
 import org.junit.jupiter.api.BeforeAll;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
 
+@Testcontainers(disabledWithoutDocker = true)
 class CatalogSingletonJobExecutorPostgresTest extends SingletonJobExecutorContract {
 
     @BeforeAll

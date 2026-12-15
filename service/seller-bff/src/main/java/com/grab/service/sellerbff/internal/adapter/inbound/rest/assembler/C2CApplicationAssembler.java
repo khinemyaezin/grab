@@ -27,7 +27,9 @@ public class C2CApplicationAssembler
             if (entity.completedBasicInfo()) {
                 model.add(SellerMerchantApiLinks.updateProfile(entity.merchantId()));
             }
-            if (entity.completedBasicInfo() && entity.completedContactInfo()) {
+            if (entity.completedBasicInfo()
+                    && entity.completedContactInfo()
+                    && entity.completedAddressInfo()) {
                 model.add(SellerMerchantApplicationApiLinks.submitApplication(entity.merchantId()));
             }
         }

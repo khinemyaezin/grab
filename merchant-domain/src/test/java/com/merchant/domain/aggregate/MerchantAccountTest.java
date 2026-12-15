@@ -89,6 +89,39 @@ class MerchantAccountTest {
                 .isInstanceOf(MerchantDomainException.class);
     }
 
+    @Test
+    void c2cSeller_submitWithoutAddress_shouldFailIncompleteProfile() {
+        MerchantAccount c2c = draft(MerchantType.C2C_SELLER);
+        c2c.updateProfile(new MerchantName("Alex Tan", "Alex Closet"), null, contact(), null, now);
+
+        assertThatThrownBy(() -> c2c.submit(user("applicant-1"), now))
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource().code())
+                        .isEqualTo("mer.domain.profile_incomplete"));
+    }
+
+    @Test
+    void c2cSeller_submitWithAddressAndNoBusinessRegistration_shouldSucceed() {
+        MerchantAccount c2c = draft(MerchantType.C2C_SELLER);
+        c2c.updateProfile(new MerchantName("Alex Tan", "Alex Closet"), null, contact(), address(), now);
+
+        c2c.submit(user("applicant-1"), now);
+
+        assertThat(c2c.getStatus()).isEqualTo(MerchantStatus.PENDING_REVIEW);
+    }
+
+    @Test
+    void c2cSeller_requireSupportsTeamManagement_shouldThrowForbidden() {
+        MerchantAccount c2c = draft(MerchantType.C2C_SELLER);
+        MerchantAccount b2c = draft(MerchantType.THIRD_PARTY);
+
+        b2c.requireSupportsTeamManagement();
+        assertThatThrownBy(c2c::requireSupportsTeamManagement)
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource().code())
+                        .isEqualTo("mer.domain.team_management_not_supported"));
+    }
+
     private MerchantAccount pendingMerchant() {
         MerchantAccount merchant = draft(MerchantType.FIRST_PARTY_RETAILER);
         merchant.updateProfile(

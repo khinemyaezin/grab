@@ -57,6 +57,8 @@ public class InventorySearchSpecificationTest extends RepositoryTestConfig {
         otherMerchantItem = item("uuid-inv-4", "SKU-001", "seller-2", "loc-3", InventoryStatus.ACTIVE);
 
         inventoryItemJpaRepository.saveAll(List.of(activeItem1, activeItem2, discontinuedItem, otherMerchantItem));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

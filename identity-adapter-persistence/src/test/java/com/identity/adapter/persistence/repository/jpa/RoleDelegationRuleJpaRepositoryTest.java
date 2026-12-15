@@ -3,6 +3,7 @@ package com.identity.adapter.persistence.repository.jpa;
 import com.identity.adapter.persistence.entity.RoleDelegationRuleEntity;
 import com.identity.adapter.persistence.entity.RoleEntity;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,9 @@ class RoleDelegationRuleJpaRepositoryTest extends RepositoryTestConfig {
     @Autowired
     private RoleJpaRepository roles;
 
+    @Autowired
+    private EntityManager entityManager;
+
     private RoleEntity delegator;
     private RoleEntity delegated;
 
@@ -34,6 +38,8 @@ class RoleDelegationRuleJpaRepositoryTest extends RepositoryTestConfig {
         rule.setDelegatorRole(delegator);
         rule.setDelegatedRole(delegated);
         rules.save(rule);
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
@@ -48,8 +54,11 @@ class RoleDelegationRuleJpaRepositoryTest extends RepositoryTestConfig {
 
     @Test
     void canDelegate_withInactiveDelegatedRole_shouldReturnFalse() {
-        delegated.setActive(false);
-        roles.save(delegated);
+        RoleEntity managedDelegated = entityManager.merge(delegated);
+        managedDelegated.setActive(false);
+        roles.save(managedDelegated);
+        entityManager.flush();
+        entityManager.clear();
 
         assertThat(rules.existsActiveRule(Set.of("ROLE_A"), "ROLE_B")).isFalse();
     }

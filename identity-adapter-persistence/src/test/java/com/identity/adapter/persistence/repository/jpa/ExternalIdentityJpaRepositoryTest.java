@@ -4,11 +4,13 @@ import com.identity.domain.enums.UserStatus;
 import com.identity.adapter.persistence.entity.ExternalIdentityEntity;
 import com.identity.adapter.persistence.entity.UserEntity;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,6 +22,9 @@ public class ExternalIdentityJpaRepositoryTest extends RepositoryTestConfig {
 
     @Autowired
     private UserJpaRepository userJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private UserEntity user;
 
@@ -49,7 +54,9 @@ public class ExternalIdentityJpaRepositoryTest extends RepositoryTestConfig {
         oktaIdentity.setSubject("okta-sub-456");
         oktaIdentity.setLinkedAt(LocalDateTime.now());
 
-        externalIdentityJpaRepository.saveAll(java.util.List.of(googleIdentity, oktaIdentity));
+        externalIdentityJpaRepository.saveAll(List.of(googleIdentity, oktaIdentity));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.merchant.domain.enums.MerchantStatus;
 import com.merchant.domain.enums.MerchantType;
 import com.merchant.adapter.persistence.entity.MerchantAccountEntity;
 import com.merchant.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,9 @@ public class MerchantAccountJpaRepositoryTest extends RepositoryTestConfig {
     @Autowired
     private MerchantAccountJpaRepository repository;
 
+    @Autowired
+    private EntityManager entityManager;
+
     private final Instant now = Instant.parse("2026-10-11T10:00:00Z");
 
     @BeforeEach
@@ -27,6 +31,8 @@ public class MerchantAccountJpaRepositoryTest extends RepositoryTestConfig {
         repository.save(createEntity("m1", "user1", MerchantType.FIRST_PARTY_RETAILER, MerchantStatus.ACTIVE, "US", "REG123", now.minusSeconds(60)));
         repository.save(createEntity("m2", "user1", MerchantType.FIRST_PARTY_RETAILER, MerchantStatus.DRAFT, "US", "REG124", now));
         repository.save(createEntity("m3", "user2", MerchantType.THIRD_PARTY, MerchantStatus.PENDING_REVIEW, "UK", "REG999", now));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     private MerchantAccountEntity createEntity(String uuid, String applicantId, MerchantType type, MerchantStatus status, String countryCode, String regNum, Instant createdAt) {
@@ -70,6 +76,8 @@ public class MerchantAccountJpaRepositoryTest extends RepositoryTestConfig {
     @Test
     void findByApplicantUserIdAndTypeOrderByCreatedAtDesc_withMultipleRecords_shouldReturnLatestFirst() {
         repository.save(createEntity("m4", "user2", MerchantType.THIRD_PARTY, MerchantStatus.REJECTED, "UK", "REG998", now.minusSeconds(120)));
+        entityManager.flush();
+        entityManager.clear();
         List<MerchantAccountEntity> results =
                 repository.findByApplicantUserIdAndTypeOrderByCreatedAtDesc("user2", MerchantType.THIRD_PARTY);
         Assertions.assertEquals(2, results.size());
@@ -95,6 +103,8 @@ public class MerchantAccountJpaRepositoryTest extends RepositoryTestConfig {
         Assertions.assertFalse(existsSelf);
 
         repository.save(createEntity("m5", "user3", MerchantType.THIRD_PARTY, MerchantStatus.REJECTED, "SG", "UEN555", now));
+        entityManager.flush();
+        entityManager.clear();
         boolean existsRejected = repository.existsRegistration("SG", "UEN555", "m6");
         Assertions.assertFalse(existsRejected);
     }

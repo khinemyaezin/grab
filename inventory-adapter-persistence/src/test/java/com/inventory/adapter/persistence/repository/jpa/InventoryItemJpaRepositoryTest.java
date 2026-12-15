@@ -3,6 +3,7 @@ package com.inventory.adapter.persistence.repository.jpa;
 import com.inventory.domain.enums.InventoryStatus;
 import com.inventory.adapter.persistence.entity.InventoryItemEntity;
 import com.inventory.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,9 @@ public class InventoryItemJpaRepositoryTest extends RepositoryTestConfig {
 
     @Autowired
     private InventoryItemJpaRepository inventoryItemJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private InventoryItemEntity activeItem1;
     private InventoryItemEntity activeItem2;
@@ -90,6 +94,8 @@ public class InventoryItemJpaRepositoryTest extends RepositoryTestConfig {
         lowStockItem.setStatus(InventoryStatus.ACTIVE);
 
         inventoryItemJpaRepository.saveAll(List.of(activeItem1, activeItem2, discontinuedItem, lowStockItem));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

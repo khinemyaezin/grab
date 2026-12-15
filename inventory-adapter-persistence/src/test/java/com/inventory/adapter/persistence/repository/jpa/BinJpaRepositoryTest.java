@@ -3,6 +3,7 @@ package com.inventory.adapter.persistence.repository.jpa;
 import com.inventory.adapter.persistence.entity.BinEntity;
 import com.inventory.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
 import com.inventory.application.model.read.BinView;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,9 @@ public class BinJpaRepositoryTest extends RepositoryTestConfig {
 
     @Autowired
     private BinJpaRepository binJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private BinEntity activeBin1;
     private BinEntity activeBin2;
@@ -52,6 +56,8 @@ public class BinJpaRepositoryTest extends RepositoryTestConfig {
         inactiveBin.setZoneId("zone-1");
 
         binJpaRepository.saveAll(List.of(activeBin1, activeBin2, inactiveBin));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

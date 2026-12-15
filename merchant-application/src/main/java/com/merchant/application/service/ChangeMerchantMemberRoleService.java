@@ -29,6 +29,8 @@ public class ChangeMerchantMemberRoleService implements ChangeMerchantMemberRole
         MerchantAccount merchant = merchants.findById(command.merchantId())
                 .orElseThrow(() -> notFound(command.merchantId()));
 
+        merchant.requireSupportsTeamManagement();
+
         requireAdmin(merchant, command.actorId());
 
         MerchantMember member = members.findById(command.memberId())

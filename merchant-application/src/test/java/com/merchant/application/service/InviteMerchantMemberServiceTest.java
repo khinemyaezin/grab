@@ -125,6 +125,33 @@ class InviteMerchantMemberServiceTest {
     }
 
     @Test
+    void invite_onActiveC2CSeller_shouldFailTeamManagementNotSupported() {
+        MerchantAccount c2cMerchant = MerchantAccount.startDraft(
+                merchantId, applicantId, MerchantType.C2C_SELLER, "SG", "Alex Closet", now
+        );
+        c2cMerchant.updateProfile(
+                new MerchantName("Alex Tan", "Alex Closet"),
+                null,
+                new ContactInformation("alex@test.com", "+6591112222"),
+                new RegisteredAddress("12 Orchard Rd", null, "Singapore", null, "238858", "SG"),
+                now
+        );
+        c2cMerchant.submit(applicantId, now);
+        c2cMerchant.approve(new CommonId("system"), now);
+        when(merchants.findById(merchantId)).thenReturn(Optional.of(c2cMerchant));
+
+        MerchantRole operatorRole = MerchantRole.of("OPERATOR");
+        InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
+                merchantId, applicantId, targetUserId, operatorRole, now.plusSeconds(86400)
+        );
+
+        assertThatThrownBy(() -> service.execute(command))
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource().code())
+                        .isEqualTo("mer.domain.team_management_not_supported"));
+    }
+
+    @Test
     void invite_whenDuplicateMember_shouldFail() {
         MerchantAccount merchant = activeMerchant();
         when(merchants.findById(merchantId)).thenReturn(Optional.of(merchant));

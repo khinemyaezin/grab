@@ -10,12 +10,16 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
-/**
- * H2 cannot skip locked rows, so only the portable strategy is configured (and tested) for it.
- */
-@ContextConfiguration(classes = ConditionalUpdateClaimH2Test.Config.class)
-class ConditionalUpdateClaimH2Test extends OutboxClaimStrategyContract<ClaimFixture> {
+@Testcontainers(disabledWithoutDocker = true)
+@ContextConfiguration(classes = ConditionalUpdateClaimPostgresTest.Config.class)
+class ConditionalUpdateClaimPostgresTest extends OutboxClaimStrategyContract<ClaimFixture> {
+
+    @Container
+    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
 
     @Configuration
     @EnableAutoConfiguration
@@ -33,14 +37,12 @@ class ConditionalUpdateClaimH2Test extends OutboxClaimStrategyContract<ClaimFixt
         return ClaimFixture::pending;
     }
 
-
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", () -> "jdbc:h2:mem:outbox-claim;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000");
-        registry.add("spring.datasource.username", () -> "sa");
-        registry.add("spring.datasource.password", () -> "");
-        registry.add("spring.datasource.driver-class-name", () -> "org.h2.Driver");
-        registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.H2Dialect");
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.driver-class-name", POSTGRES::getDriverClassName);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
     }
 

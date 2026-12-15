@@ -15,6 +15,7 @@ final class PostgresDatabase extends PostgreSqlTestContainer {
     }
 
     static DataSource dataSource() {
+        ensureStarted();
         return new DriverManagerDataSource(
                 POSTGRESQL.getJdbcUrl(), POSTGRESQL.getUsername(), POSTGRESQL.getPassword());
     }

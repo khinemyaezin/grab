@@ -18,4 +18,12 @@ public enum MerchantType {
             case FIRST_PARTY_RETAILER -> false;
         };
     }
+
+    public boolean requiresRegisteredAddress() {
+        return this == C2C_SELLER;
+    }
+
+    public boolean supportsStaffManagement() {
+        return this != C2C_SELLER;
+    }
 }

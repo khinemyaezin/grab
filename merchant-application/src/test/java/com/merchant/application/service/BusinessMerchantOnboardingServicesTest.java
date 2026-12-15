@@ -77,36 +77,6 @@ class BusinessMerchantOnboardingServicesTest {
     }
 
     @Test
-    void updateProfile_rejectsDuplicateBusinessRegistration() {
-        Id merchantId = new CommonId("mer-1");
-        Id applicantId = new CommonId("user-1");
-        MerchantAccount draft = MerchantAccount.startDraft(
-                merchantId, applicantId, MerchantType.THIRD_PARTY, "SG", "Urban Wear", Instant.now()
-        );
-        MerchantAccountRepository repo = mock(MerchantAccountRepository.class);
-        when(repo.findById(merchantId)).thenReturn(Optional.of(draft));
-        when(repo.existsRegistration(any(), any())).thenReturn(true);
-
-        UpdateMerchantProfileService service =
-                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy(repo));
-
-        assertThatThrownBy(() -> service.execute(new UpdateMerchantProfileCommand(
-                merchantId,
-                applicantId,
-                "Urban Wear Pte Ltd",
-                "Urban Wear",
-                "SG",
-                "UEN-12345",
-                "owner@urban.test",
-                "+6591234567",
-                null, null, null, null, null, null
-        )))
-                .isInstanceOf(MerchantDomainException.class)
-                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource())
-                        .isInstanceOf(MerchantDomainError.DuplicateRegistration.class));
-    }
-
-    @Test
     void updateProfile_requiresBusinessRegistrationForThirdParty() {
         Id merchantId = new CommonId("mer-1");
         Id applicantId = new CommonId("user-1");

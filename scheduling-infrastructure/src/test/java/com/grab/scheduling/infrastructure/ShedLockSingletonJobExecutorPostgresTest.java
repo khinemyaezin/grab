@@ -2,32 +2,43 @@ package com.grab.scheduling.infrastructure;
 
 import com.grab.framework.scheduling.SingletonJobExecutor;
 import com.grab.scheduling.infrastructure.contract.SingletonJobExecutorContract;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
 import java.util.Map;
 import javax.sql.DataSource;
 
+@Testcontainers(disabledWithoutDocker = true)
 abstract class ShedLockSingletonJobExecutorPostgresTest extends SingletonJobExecutorContract {
 
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
 
-    static {
-        POSTGRES.start();
+    private static synchronized void ensureStarted() {
+        if (!POSTGRES.isRunning()) {
+            POSTGRES.start();
+        }
+    }
+
+    @BeforeAll
+    static void createLockTable() {
+        ensureStarted();
         JdbcTemplate jdbc = new JdbcTemplate(dataSource());
         jdbc.execute("""
-                create table shedlock (
+                create table if not exists shedlock (
                     name varchar(64) not null primary key,
                     lock_until timestamp not null,
                     locked_at timestamp not null,
                     locked_by varchar(255) not null
                 )
                 """);
+        jdbc.execute("delete from shedlock");
     }
 
     private SingletonJobExecutor owner;

@@ -2,9 +2,12 @@ package com.identity.adapter.persistence.repository.jpa;
 
 import com.identity.domain.enums.AccessAssignmentStatus;
 import com.identity.domain.enums.UserStatus;
+import com.identity.adapter.persistence.entity.AccessAssignmentEntity;
+import com.identity.adapter.persistence.entity.RoleEntity;
 import com.identity.adapter.persistence.entity.UserEntity;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
 import com.identity.application.model.read.UserAssignmentView;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +41,8 @@ public class UserQueryRepositoryTest extends RepositoryTestConfig {
         activeUser.setUpdatedAt(LocalDateTime.now());
 
         userJpaRepository.save(activeUser);
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
@@ -65,27 +70,26 @@ public class UserQueryRepositoryTest extends RepositoryTestConfig {
     }
 
     @Autowired
-    private jakarta.persistence.EntityManager entityManager;
+    private EntityManager entityManager;
 
     @Test
     void queryUserProfileByUserId_returnsMultipleAssignments_whenUserHasMultipleAssignments() {
-        // Setup Roles
-        com.identity.adapter.persistence.entity.RoleEntity role1 = new com.identity.adapter.persistence.entity.RoleEntity();
+        RoleEntity role1 = new RoleEntity();
         role1.setUuid("uuid-role-1");
         role1.setCode("ROLE_1");
         role1.setName("Role 1");
         entityManager.persist(role1);
 
-        com.identity.adapter.persistence.entity.RoleEntity role2 = new com.identity.adapter.persistence.entity.RoleEntity();
+        RoleEntity role2 = new RoleEntity();
         role2.setUuid("uuid-role-2");
         role2.setCode("ROLE_2");
         role2.setName("Role 2");
         entityManager.persist(role2);
 
-        // Setup AccessAssignments
-        com.identity.adapter.persistence.entity.AccessAssignmentEntity assignment1 = new com.identity.adapter.persistence.entity.AccessAssignmentEntity();
+        UserEntity managedUser = entityManager.merge(activeUser);
+        AccessAssignmentEntity assignment1 = new AccessAssignmentEntity();
         assignment1.setUuid("uuid-assign-1");
-        assignment1.setUser(activeUser);
+        assignment1.setUser(managedUser);
         assignment1.setRole(role1);
         assignment1.setScopeKey("GLOBAL");
         assignment1.setScopeId("ALL");
@@ -94,9 +98,9 @@ public class UserQueryRepositoryTest extends RepositoryTestConfig {
         assignment1.setUpdatedAt(Instant.now());
         entityManager.persist(assignment1);
 
-        com.identity.adapter.persistence.entity.AccessAssignmentEntity assignment2 = new com.identity.adapter.persistence.entity.AccessAssignmentEntity();
+        AccessAssignmentEntity assignment2 = new AccessAssignmentEntity();
         assignment2.setUuid("uuid-assign-2");
-        assignment2.setUser(activeUser);
+        assignment2.setUser(managedUser);
         assignment2.setRole(role2);
         assignment2.setScopeKey("MERCHANT");
         assignment2.setScopeId("M-123");
@@ -106,11 +110,10 @@ public class UserQueryRepositoryTest extends RepositoryTestConfig {
         entityManager.persist(assignment2);
 
         entityManager.flush();
+        entityManager.clear();
 
-        // Execution
         List<UserAssignmentView> result = userQueryRepository.queryUserAndByUserId(activeUser.getUuid());
 
-        // Verification
         assertThat(result).hasSize(2);
         
         assertThat(result).extracting(UserAssignmentView::assignmentId)
