@@ -6,6 +6,10 @@ import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.write.ChangeMerchantMemberRoleCommand;
 import com.merchant.application.model.write.MerchantMemberResult;
 import com.merchant.application.port.inbound.ChangeMerchantMemberRoleUseCase;
+import com.merchant.application.port.outbound.MerchantRoleDirectoryPort;
+import com.merchant.application.port.outbound.MerchantRoleDirectoryPort.RoleDirectoryEntry;
+import com.merchant.application.port.outbound.MerchantUserDirectoryPort;
+import com.merchant.application.port.outbound.MerchantUserDirectoryPort.UserDirectoryEntry;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
 import com.merchant.domain.exception.MerchantDomainError;
@@ -17,40 +21,89 @@ import com.merchant.domain.valueobject.MerchantRole;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 @RequiredArgsConstructor
 public class ChangeMerchantMemberRoleService implements ChangeMerchantMemberRoleUseCase {
     private final MerchantAccountRepository merchants;
     private final MerchantMemberRepository members;
     private final MerchantOwnershipPolicy ownershipPolicy;
+    private final MerchantRoleDirectoryPort roleDirectory;
+    private final MerchantUserDirectoryPort userDirectory;
+
+    public ChangeMerchantMemberRoleService(
+            MerchantAccountRepository merchants,
+            MerchantMemberRepository members,
+            MerchantOwnershipPolicy ownershipPolicy
+    ) {
+        this(merchants, members, ownershipPolicy, null, null);
+    }
 
     @Override
     public MerchantMemberResult execute(ChangeMerchantMemberRoleCommand command) {
-        MerchantAccount merchant = merchants.findById(command.merchantId())
-                .orElseThrow(() -> notFound(command.merchantId()));
+        Id merchantId = command.merchantId();
+        MerchantAccount merchant = merchants.findById(merchantId)
+                .orElseThrow(() -> notFound(merchantId));
 
         merchant.requireSupportsTeamManagement();
 
         requireAdmin(merchant, command.actorId());
 
-        MerchantMember member = members.findById(command.memberId())
-                .orElseThrow(() -> memberNotFound(command.memberId()));
+        Id memberId = command.memberId();
+        MerchantMember member = members.findById(memberId)
+                .orElseThrow(() -> memberNotFound(memberId));
 
-        if (!member.getMerchantId().equals(command.merchantId())) {
+        if (!member.getMerchantId().equals(merchantId)) {
             throw new MerchantDomainException(
-                    new MerchantDomainError.ApplicantAccessForbidden(command.merchantId().getValue()),
+                    new MerchantDomainError.ApplicantAccessForbidden(merchantId.getValue()),
                     "Member does not belong to specified merchant"
             );
         }
 
-        if (member.isAdmin() && !command.newRole().isAdmin()) {
-            long activeAdminCount = members.countActiveAdmins(command.merchantId());
+        MerchantRole resolvedRole = resolveRole(command.newRole());
+
+        if (member.isActive() && member.isAdmin() && !resolvedRole.isAdmin()) {
+            long activeAdminCount = members.countActiveAdmins(merchantId);
             ownershipPolicy.requireNotSoleAdmin(member, activeAdminCount);
         }
 
-        member.changeRole(command.newRole(), Instant.now());
+        member.changeRole(resolvedRole, Instant.now());
         MerchantMember saved = members.save(member);
-        return MerchantMemberResult.from(saved);
+        String email = resolveEmail(saved.getUserId().getValue());
+        return MerchantMemberResult.from(saved, email);
+    }
+
+    private MerchantRole resolveRole(MerchantRole requestedRole) {
+        if (requestedRole == null) {
+            throw new MerchantDomainException(
+                    new MerchantDomainError.InvalidField("newRole"),
+                    "Role is required"
+            );
+        }
+        if (requestedRole.isAdmin()) {
+            return MerchantRole.merchantAdmin();
+        }
+        if (roleDirectory == null) {
+            return requestedRole;
+        }
+        String roleCode = requestedRole.name().trim().toUpperCase(Locale.ROOT);
+        RoleDirectoryEntry found = roleDirectory.findAssignableRole(roleCode)
+                .orElseThrow(() -> new MerchantServiceException(
+                        new MerchantServiceError.MerchantRoleNotFound(roleCode),
+                        "Assignable merchant role not found: " + roleCode
+                ));
+        return MerchantRole.of(found.roleCode(), found.authorityCodes());
+    }
+
+    private String resolveEmail(String userId) {
+        if (userDirectory == null || userId == null || userId.isBlank()) {
+            return null;
+        }
+        Map<String, UserDirectoryEntry> entries = userDirectory.findByUserIds(Set.of(userId));
+        UserDirectoryEntry entry = entries.get(userId);
+        return entry == null ? null : entry.email();
     }
 
     private void requireAdmin(MerchantAccount merchant, Id actorId) {

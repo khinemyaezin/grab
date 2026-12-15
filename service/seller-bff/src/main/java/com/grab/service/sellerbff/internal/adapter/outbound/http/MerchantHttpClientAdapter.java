@@ -4,6 +4,7 @@ import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicati
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
+import com.grab.service.contract.http.account.merchant.MerchantInvitationHttpResponse;
 import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.MerchantHttpClientMapper;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort;
@@ -205,15 +206,16 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
     }
 
     @Override
-    public void removeMember(String merchantId, String memberId, String actorId) {
-        executor.run(SERVICE_NAME, () ->
+    public MerchantMemberOutboundResult removeMember(String merchantId, String memberId, String actorId) {
+        MemberHttpResponse response = executor.call(SERVICE_NAME, () ->
                 accountWebClient.delete()
                         .uri(uriBuilder -> uriBuilder
                                 .path("/internal/v1/merchants/{merchantId}/members/{memberId}")
                                 .queryParam("actorId", actorId)
                                 .build(merchantId, memberId))
                         .retrieve()
-                        .bodyToMono(Void.class));
+                        .bodyToMono(MemberHttpResponse.class));
+        return mapper.toMemberResult(response);
     }
 
     @Override
@@ -224,6 +226,16 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
                         .retrieve()
                         .bodyToMono(new ParameterizedTypeReference<List<MemberHttpResponse>>() {}));
         return responses == null ? Collections.emptyList() : mapper.toMemberResultList(responses);
+    }
+
+    @Override
+    public List<MerchantInvitationOutboundResult> listMyPendingInvitations() {
+        List<MerchantInvitationHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/merchants/invitations/me")
+                        .retrieve()
+                        .bodyToMono(new ParameterizedTypeReference<List<MerchantInvitationHttpResponse>>() {}));
+        return responses == null ? Collections.emptyList() : mapper.toInvitationResultList(responses);
     }
 
     @Override

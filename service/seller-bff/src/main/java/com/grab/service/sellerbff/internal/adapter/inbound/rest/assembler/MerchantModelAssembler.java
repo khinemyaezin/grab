@@ -3,6 +3,8 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerMerchantApiLinks;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerMerchantApplicationApiLinks;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerMerchantMemberApiLinks;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerMerchantRoleApiLinks;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.Link;
@@ -38,9 +40,22 @@ public class MerchantModelAssembler implements RepresentationModelAssembler<Merc
                 model.add(SellerMerchantApiLinks.updateProfile(merchant.merchantId()));
                 model.add(SellerMerchantApplicationApiLinks.submitApplication(merchant.merchantId()));
             }
+            if (isActiveThirdPartyMerchant(merchant)) {
+                model.add(SellerMerchantMemberApiLinks.listMembers(merchant.merchantId()));
+                model.add(SellerMerchantMemberApiLinks.inviteMember(merchant.merchantId()));
+                model.add(SellerMerchantRoleApiLinks.listRoles(merchant.merchantId()));
+                model.add(SellerMerchantRoleApiLinks.createRole(merchant.merchantId()));
+                model.add(SellerMerchantRoleApiLinks.listAssignableAuthorities(merchant.merchantId()));
+            }
         }
         model.add(SellerMerchantApiLinks.listMyMerchants());
         return model;
+    }
+
+    private boolean isActiveThirdPartyMerchant(MerchantResponse merchant) {
+        boolean isActive = "ACTIVE".equalsIgnoreCase(merchant.status());
+        boolean isThirdParty = "THIRD_PARTY".equalsIgnoreCase(merchant.businessType());
+        return isActive && isThirdParty;
     }
 
     private boolean isApplicationStatus(String status) {

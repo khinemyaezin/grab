@@ -8,17 +8,22 @@ import com.grab.security.core.AuthenticatedActor;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetBusinessMerchantApplicationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetC2CApplicationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetMerchantHttpMapper;
+import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMerchantMembersHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMyMerchantsHttpMapper;
+import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMyPendingInvitationsHttpMapper;
 import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
+import com.grab.service.contract.http.account.merchant.MerchantInvitationHttpResponse;
 import com.merchant.application.model.read.GetBusinessMerchantApplicationQuery;
 import com.merchant.application.model.read.GetBusinessMerchantApplicationResult;
 import com.merchant.application.model.read.GetC2CApplicationQuery;
 import com.merchant.application.model.read.GetC2CApplicationResult;
 import com.merchant.application.model.read.GetMerchantQuery;
 import com.merchant.application.model.read.ListMyMerchantsQuery;
+import com.merchant.application.model.read.ListMyPendingInvitationsQuery;
 import com.merchant.application.model.write.MerchantAccountResult;
+import com.merchant.application.model.write.MerchantInvitationResult;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,18 +44,21 @@ public class MerchantApplicantQueryHttpAdapter {
     private final ListMyMerchantsHttpMapper listMyMerchantsMapper;
     private final GetC2CApplicationHttpMapper getC2CAppMapper;
     private final GetBusinessMerchantApplicationHttpMapper getBusinessAppMapper;
+    private final ListMyPendingInvitationsHttpMapper listMyInvitationsMapper;
 
     public MerchantApplicantQueryHttpAdapter(
             @Qualifier("accountQueryBus") QueryBus queryBus,
             GetMerchantHttpMapper getMerchantMapper,
             ListMyMerchantsHttpMapper listMyMerchantsMapper,
             GetC2CApplicationHttpMapper getC2CAppMapper,
-            GetBusinessMerchantApplicationHttpMapper getBusinessAppMapper) {
+            GetBusinessMerchantApplicationHttpMapper getBusinessAppMapper,
+            ListMyPendingInvitationsHttpMapper listMyInvitationsMapper) {
         this.queryBus = queryBus;
         this.getMerchantMapper = getMerchantMapper;
         this.listMyMerchantsMapper = listMyMerchantsMapper;
         this.getC2CAppMapper = getC2CAppMapper;
         this.getBusinessAppMapper = getBusinessAppMapper;
+        this.listMyInvitationsMapper = listMyInvitationsMapper;
     }
 
     @GetMapping("/me")
@@ -134,5 +142,21 @@ public class MerchantApplicantQueryHttpAdapter {
             }
             throw exception;
         }
+    }
+
+    @GetMapping("/invitations/me")
+    public ResponseEntity<List<MerchantInvitationHttpResponse>> listMyPendingInvitations(
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        String userId = actor.platformUserId();
+        ListMyPendingInvitationsQuery query = listMyInvitationsMapper.toQuery(userId);
+        List<MerchantInvitationResult> results = queryBus.dispatch(query);
+        if (results == null || results.isEmpty()) {
+            List<MerchantInvitationHttpResponse> empty = Collections.emptyList();
+            return ResponseEntity.ok(empty);
+        }
+        List<MerchantInvitationHttpResponse> responses = results.stream()
+                .map(listMyInvitationsMapper::toResponse)
+                .toList();
+        return ResponseEntity.ok(responses);
     }
 }

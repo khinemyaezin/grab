@@ -129,9 +129,10 @@ public class IdentityPersistenceConfig {
     @Bean
     public RoleQueryPort roleQueryPort(
             RoleJpaRepository jpaRepository,
+            AuthorityJpaRepository authorityJpaRepository,
             @Qualifier("identityPersistenceExecutor") PersistenceExecutor executor
     ) {
-        return new RoleQueryAdapter(jpaRepository, executor);
+        return new RoleQueryAdapter(jpaRepository, authorityJpaRepository, executor);
     }
 
     @Bean

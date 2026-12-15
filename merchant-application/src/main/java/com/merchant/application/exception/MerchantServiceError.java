@@ -12,7 +12,9 @@ public sealed interface MerchantServiceError extends MessageSource permits
         MerchantServiceError.StorefrontNotFound,
         MerchantServiceError.MemberNotFound,
         MerchantServiceError.UnauthorizedMemberOperation,
-        MerchantServiceError.PrimaryMarketRegionUnavailable {
+        MerchantServiceError.PrimaryMarketRegionUnavailable,
+        MerchantServiceError.UserNotFoundByEmail,
+        MerchantServiceError.MerchantRoleNotFound {
 
     record MerchantNotFound(String merchantId) implements MerchantServiceError {
         @Override
@@ -134,6 +136,40 @@ public sealed interface MerchantServiceError extends MessageSource permits
         @Override
         public Map<String, Object> args() {
             return Map.of("countryCode", countryCode == null ? "" : countryCode);
+        }
+    }
+
+    record UserNotFoundByEmail(String email) implements MerchantServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.NOT_FOUND;
+        }
+
+        @Override
+        public String code() {
+            return "mer.service.member.user_not_found_by_email";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("email", email == null ? "" : email);
+        }
+    }
+
+    record MerchantRoleNotFound(String roleCode) implements MerchantServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "mer.service.member.role_not_found";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("roleCode", roleCode == null ? "" : roleCode);
         }
     }
 }

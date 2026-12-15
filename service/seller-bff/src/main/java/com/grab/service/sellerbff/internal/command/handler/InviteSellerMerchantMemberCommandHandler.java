@@ -23,6 +23,7 @@ public class InviteSellerMerchantMemberCommandHandler
                 command.merchantId(),
                 command.actorId(),
                 command.targetUserId(),
+                command.targetEmail(),
                 command.role(),
                 command.expiresAt()
         );

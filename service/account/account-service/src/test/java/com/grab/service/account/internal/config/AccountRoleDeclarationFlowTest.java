@@ -167,7 +167,7 @@ class AccountRoleDeclarationFlowTest {
             assertThat(pendingAssignable).isFalse();
             assertThat(pendingAuthorities).isEmpty();
 
-            RoleDeclarationCandidate waitingCandidate = store.findCandidate("merchant", "MERCHANT_ADMIN", 2)
+            RoleDeclarationCandidate waitingCandidate = store.findCandidate("merchant", "MERCHANT_ADMIN", 3)
                     .orElseThrow();
             RoleDeclarationCandidateStatus waitingStatus = waitingCandidate.status();
             assertThat(waitingStatus).isEqualTo(RoleDeclarationCandidateStatus.WAITING_DEPENDENCY);
@@ -233,7 +233,7 @@ class AccountRoleDeclarationFlowTest {
                     .collect(Collectors.toSet());
             assertThat(reconciledCodes).isEqualTo(expectedCodes);
 
-            RoleDeclarationCandidate appliedCandidate = store.findCandidate("merchant", "MERCHANT_ADMIN", 2)
+            RoleDeclarationCandidate appliedCandidate = store.findCandidate("merchant", "MERCHANT_ADMIN", 3)
                     .orElseThrow();
             RoleDeclarationCandidateStatus appliedStatus = appliedCandidate.status();
             assertThat(appliedStatus).isEqualTo(RoleDeclarationCandidateStatus.APPLIED);
@@ -244,7 +244,7 @@ class AccountRoleDeclarationFlowTest {
 
             RoleDeclarationState finalState = store.findState("MERCHANT_ADMIN").orElseThrow();
             int finalAppliedRevision = finalState.appliedRevision();
-            assertThat(finalAppliedRevision).isEqualTo(2);
+            assertThat(finalAppliedRevision).isEqualTo(3);
 
             List<WaitingRoleDeclarationView> remainingWaiting = store.findWaiting(10);
             assertThat(remainingWaiting).isEmpty();
@@ -255,8 +255,19 @@ class AccountRoleDeclarationFlowTest {
         ScopeDeclaration platformScope = new ScopeDeclaration("identity.platform", "global");
         AuthorityDefinition identityAdmin = new AuthorityDefinition(
                 "IDENTITY_ADMIN", "Identity Admin", "Manage identity");
+        AuthorityDefinition accessRead = new AuthorityDefinition(
+                "ACCESS_ASSIGNMENT_READ", "Read assignments", "Read assignments");
+        AuthorityDefinition accessWrite = new AuthorityDefinition(
+                "ACCESS_ASSIGNMENT_WRITE", "Write assignments", "Write assignments");
+        AuthorityDefinition inviteWrite = new AuthorityDefinition(
+                "ACCESS_INVITATION_WRITE", "Write invitations", "Write invitations");
+        AuthorityDefinition roleRead = new AuthorityDefinition(
+                "ROLE_READ", "Read roles", "Read roles");
+        AuthorityDefinition roleWrite = new AuthorityDefinition(
+                "ROLE_WRITE", "Write roles", "Write roles");
         List<ScopeDeclaration> scopes = List.of(platformScope);
-        List<AuthorityDefinition> authorities = List.of(identityAdmin);
+        List<AuthorityDefinition> authorities = List.of(
+                identityAdmin, accessRead, accessWrite, inviteWrite, roleRead, roleWrite);
         return new SecurityManifest("identity", 1, scopes, authorities, List.of());
     }
 

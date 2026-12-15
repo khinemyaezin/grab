@@ -19,12 +19,14 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
     public void configure(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry access) {
         access.requestMatchers(GET, "/api/v1/merchants",
                         "/api/v1/merchants/root",
+                        "/api/v1/merchants/invitations/me",
                         "/api/v1/merchants/applications/c2c",
                         "/api/v1/merchants/applications/business",
                         "/api/v1/merchants/applications/{applicationId}")
                 .authenticated();
         access.requestMatchers(HEAD, "/api/v1/merchants",
                         "/api/v1/merchants/root",
+                        "/api/v1/merchants/invitations/me",
                         "/api/v1/merchants/applications/c2c",
                         "/api/v1/merchants/applications/business",
                         "/api/v1/merchants/applications/{applicationId}")
@@ -40,6 +42,16 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
                 .authenticated();
         access.requestMatchers(PATCH, "/api/v1/merchants/{merchantId}/profile")
                 .authenticated();
+        access.requestMatchers(GET, "/api/v1/merchants/{merchantId}/roles",
+                        "/api/v1/merchants/{merchantId}/roles/authorities")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_READ);
+        access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}/roles",
+                        "/api/v1/merchants/{merchantId}/roles/authorities")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_READ);
+        access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/roles/**")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_WRITE);
+        access.requestMatchers(DELETE, "/api/v1/merchants/{merchantId}/roles/**")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_WRITE);
         access.requestMatchers(GET, "/api/v1/merchants/{merchantId}/members")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_READ);
         access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}/members")

@@ -3,6 +3,7 @@ package com.grab.service.sellerbff.internal.query.model;
 import com.grab.framework.cqrs.query.Query;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessAssignmentOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessContextOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AuthorityOptionOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleSearchOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.UserProfileDetailOutboundResult;
@@ -46,4 +47,6 @@ public final class SellerIdentityAdminQueries {
     ) implements Query<List<AccessAssignmentOutboundResult>> {}
 
     public record ListCurrentUserAccessContextsQuery() implements Query<List<AccessContextOutboundResult>> {}
+
+    public record ListAssignableMerchantAuthoritiesQuery() implements Query<List<AuthorityOptionOutboundResult>> {}
 }

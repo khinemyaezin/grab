@@ -1,5 +1,6 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas;
 
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerMerchantInvitationController;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerMerchantMemberController;
 import org.springframework.hateoas.Link;
 
@@ -14,6 +15,11 @@ public final class SellerMerchantMemberApiLinks {
     public static Link listMembers(String merchantId) {
         return linkTo(methodOn(SellerMerchantMemberController.class).listMembers(merchantId))
                 .withRel("list-merchant-members");
+    }
+
+    public static Link listMyInvitations() {
+        return linkTo(methodOn(SellerMerchantInvitationController.class).listMyInvitations())
+                .withRel("list-my-merchant-invitations");
     }
 
     public static Link acceptInvitation(String merchantId, String memberId) {

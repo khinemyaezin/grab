@@ -67,9 +67,20 @@ public final class SellerMerchantCommands {
             String merchantId,
             String actorId,
             String targetUserId,
+            String targetEmail,
             String role,
             Instant expiresAt
-    ) implements Command<MerchantMemberOutboundResult> {}
+    ) implements Command<MerchantMemberOutboundResult> {
+        public InviteSellerMerchantMemberCommand(
+                String merchantId,
+                String actorId,
+                String targetUserId,
+                String role,
+                Instant expiresAt
+        ) {
+            this(merchantId, actorId, targetUserId, null, role, expiresAt);
+        }
+    }
 
     public record AcceptSellerMerchantInvitationCommand(
             String merchantId,
@@ -88,7 +99,7 @@ public final class SellerMerchantCommands {
             String merchantId,
             String memberId,
             String actorId
-    ) implements Command<Void> {}
+    ) implements Command<MerchantMemberOutboundResult> {}
 
     public record ApproveSellerMerchantCommand(
             String merchantId,

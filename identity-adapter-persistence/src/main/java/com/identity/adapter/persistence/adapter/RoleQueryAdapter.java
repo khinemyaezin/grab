@@ -1,6 +1,9 @@
 package com.identity.adapter.persistence.adapter;
 
 import com.grab.framework.support.PersistenceExecutor;
+import com.identity.adapter.persistence.repository.jpa.AuthorityJpaRepository;
+import com.identity.application.model.read.AssignableAuthorityView;
+import com.identity.application.model.write.RoleResult;
 import com.identity.application.port.outbound.RoleQueryPort;
 import com.identity.application.model.read.RoleListView;
 import com.identity.application.model.read.RoleNameView;
@@ -12,8 +15,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -21,7 +26,12 @@ import java.util.stream.Collectors;
 public class RoleQueryAdapter implements RoleQueryPort {
 
     private final RoleJpaRepository jpaRepository;
+    private final AuthorityJpaRepository authorityJpaRepository;
     private final PersistenceExecutor executor;
+
+    public RoleQueryAdapter(RoleJpaRepository jpaRepository, PersistenceExecutor executor) {
+        this(jpaRepository, null, executor);
+    }
 
     @Override
     public List<RoleView> queryByName(String name) {
@@ -62,5 +72,45 @@ public class RoleQueryAdapter implements RoleQueryPort {
                             (first, ignored) -> first
                     ));
         });
+    }
+
+    @Override
+    public Optional<RoleResult> findAssignableRoleByCode(String roleCode) {
+        if (roleCode == null || roleCode.isBlank()) {
+            return Optional.empty();
+        }
+        return executor.query("Role", () -> jpaRepository.findByCode(roleCode)
+                .filter(role -> role.isActive() && role.isAssignable())
+                .map(role -> {
+                    Set<String> authorityCodes = role.getAuthorities().stream()
+                            .map(AuthorityEntity::getCode)
+                            .collect(Collectors.toUnmodifiableSet());
+                    return new RoleResult(
+                            role.getCode(),
+                            role.getName(),
+                            role.getDescription(),
+                            role.getKind().name(),
+                            role.isActive(),
+                            role.isAssignable(),
+                            authorityCodes
+                    );
+                }));
+    }
+
+    @Override
+    public List<AssignableAuthorityView> findActiveAuthoritiesByCodes(Set<String> authorityCodes) {
+        if (authorityJpaRepository == null || authorityCodes == null || authorityCodes.isEmpty()) {
+            return List.of();
+        }
+        return executor.query("Role", () -> authorityJpaRepository.findByCodeInAndActiveTrue(authorityCodes).stream()
+                .filter(AuthorityEntity::isEffective)
+                .sorted(Comparator.comparing(AuthorityEntity::getCategory).thenComparing(AuthorityEntity::getCode))
+                .map(entity -> new AssignableAuthorityView(
+                        entity.getCode(),
+                        entity.getCategory(),
+                        entity.getName(),
+                        entity.getDescription()
+                ))
+                .toList());
     }
 }

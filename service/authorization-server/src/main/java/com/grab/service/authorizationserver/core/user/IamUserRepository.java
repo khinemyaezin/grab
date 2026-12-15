@@ -5,6 +5,8 @@ import java.util.Optional;
 public interface IamUserRepository {
     Optional<IamUser> findById(String id);
 
+    Optional<IamUser> findByPlatformUserId(String platformUserId);
+
     Optional<IamUser> findByEmail(String email);
 
     Optional<IamUser> findByUsername(String username);

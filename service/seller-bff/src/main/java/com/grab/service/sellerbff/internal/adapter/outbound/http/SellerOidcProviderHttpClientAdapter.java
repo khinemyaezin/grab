@@ -72,6 +72,33 @@ public class SellerOidcProviderHttpClientAdapter implements SellerOidcProviderOu
         revokeToken(revocationUri, accessToken, "access_token");
     }
 
+    @Override
+    public void revokeScopeUserAuthorizations(String platformUserId, String scopeKey, String scopeId) {
+        if (platformUserId == null || platformUserId.isBlank()
+                || scopeKey == null || scopeKey.isBlank()
+                || scopeId == null || scopeId.isBlank()
+                || properties.issuer() == null || properties.issuer().isBlank()) {
+            return;
+        }
+        String endpoint = properties.issuer() + "/internal/v1/oauth2/revocations/scope-user";
+        RevokeScopeUserPayload payload = new RevokeScopeUserPayload(platformUserId, scopeKey, scopeId);
+        try {
+            revocationWebClient.post()
+                    .uri(endpoint)
+                    .headers(headers -> headers.setBasicAuth(properties.clientId(), properties.clientSecret()))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(payload)
+                    .retrieve()
+                    .toBodilessEntity()
+                    .block(properties.readTimeout());
+        } catch (RuntimeException exception) {
+            log.warn("Failed to revoke OAuth2 grants for userId={} scopeId={}: {}",
+                    platformUserId, scopeId, exception.getMessage());
+        }
+    }
+
+    private record RevokeScopeUserPayload(String platformUserId, String scopeKey, String scopeId) {}
+
     private void revokeToken(String revocationUri, String tokenValue, String tokenTypeHint) {
         if (tokenValue == null || tokenValue.isBlank()) {
             return;

@@ -33,6 +33,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -80,6 +81,15 @@ import java.util.Set;
 
 @Configuration(proxyBeanMethods = false)
 public class AuthorizationIssuerSecurityConfig {
+
+    @Bean
+    @Order(0)
+    public SecurityFilterChain internalRevocationChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/internal/v1/oauth2/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .authorizeHttpRequests(requests -> requests.anyRequest().permitAll());
+        return http.build();
+    }
 
     @Bean
     @Order(1)

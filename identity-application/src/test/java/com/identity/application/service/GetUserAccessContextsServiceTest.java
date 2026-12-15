@@ -2,11 +2,13 @@ package com.identity.application.service;
 
 import com.grab.framework.id.impl.CommonId;
 import com.identity.application.model.read.AccessAssignmentView;
+import com.identity.application.model.read.AssignableAuthorityView;
 import com.identity.application.model.read.GetUserAccessContextsQuery;
 import com.identity.application.model.read.RoleListView;
 import com.identity.application.model.read.RoleView;
 import com.identity.application.model.read.ScopeCatalogView;
 import com.identity.application.model.read.UserAccessContextsResult;
+import com.identity.application.model.write.RoleResult;
 import com.identity.application.port.outbound.AccessAssignmentQueryPort;
 import com.identity.application.port.outbound.RoleQueryPort;
 import com.identity.application.port.outbound.ScopeCatalogQueryPort;
@@ -81,6 +83,16 @@ class GetUserAccessContextsServiceTest {
                         "MERCHANT_ADMIN", Set.of("ORDER_READ", "ORDER_WRITE"),
                         "STORE_MANAGER", Set.of("CATALOG_READ")
                 );
+            }
+
+            @Override
+            public java.util.Optional<RoleResult> findAssignableRoleByCode(String roleCode) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public List<AssignableAuthorityView> findActiveAuthoritiesByCodes(Set<String> authorityCodes) {
+                return List.of();
             }
         };
 

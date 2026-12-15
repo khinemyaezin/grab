@@ -62,6 +62,18 @@ public class JdbcGrantFamilyStoreAdapter implements GrantFamilyStorePort {
     }
 
     @Override
+    public List<String> findAuthorizationIdsByPrincipalName(String principalName) {
+        if (principalName == null || principalName.isBlank()) {
+            return List.of();
+        }
+        return jdbc.queryForList(
+                "SELECT id FROM oauth2_authorization WHERE principal_name = ?",
+                String.class,
+                principalName
+        );
+    }
+
+    @Override
     @Scheduled(fixedDelayString = "${grab.authorization-server.cleanup-delay:PT1H}")
     public void cleanExpired() {
         jdbc.update("DELETE FROM oauth2_consumed_refresh WHERE expires_at < CURRENT_TIMESTAMP");

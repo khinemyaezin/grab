@@ -103,10 +103,44 @@ class MerchantMemberTest {
     }
 
     @Test
-    void invite_asAdmin_shouldThrowException() {
-        assertThatThrownBy(() -> MerchantMember.invite(
+    void invite_asAdmin_shouldCreateInvitedAdminMember() {
+        MerchantMember invitedAdmin = MerchantMember.invite(
                 memberId, merchantId, userId, MerchantRole.merchantAdmin(), adminUserId, now.plusSeconds(3600), now
-        )).isInstanceOf(MerchantDomainException.class);
+        );
+
+        assertThat(invitedAdmin.getStatus()).isEqualTo(MemberStatus.INVITED);
+        assertThat(invitedAdmin.isAdmin()).isTrue();
+        MerchantMemberCreatedEvent event = (MerchantMemberCreatedEvent) invitedAdmin.getEvents().getFirst();
+        assertThat(event.isAdmin()).isTrue();
+        assertThat(event.status()).isEqualTo("INVITED");
+    }
+
+    @Test
+    void reinvite_whenRemoved_shouldTransitionToInvitedAndResetJoinedAt() {
+        MerchantMember member = MerchantMember.invite(
+                memberId, merchantId, userId, MerchantRole.of("OPERATOR"), adminUserId, now.plusSeconds(3600), now
+        );
+        member.accept(userId, now.plusSeconds(60));
+        member.remove(now.plusSeconds(120));
+
+        Instant reinvitedAt = now.plusSeconds(240);
+        Instant newExpiry = reinvitedAt.plusSeconds(7200);
+        MerchantRole newRole = MerchantRole.merchantAdmin();
+        member.reinvite(newRole, adminUserId, newExpiry, reinvitedAt);
+
+        assertThat(member.getStatus()).isEqualTo(MemberStatus.INVITED);
+        assertThat(member.getRole()).isEqualTo(newRole);
+        assertThat(member.getJoinedAt()).isNull();
+        assertThat(member.getInvitationExpiresAt()).isEqualTo(newExpiry);
+        assertThat(member.getEvents().getLast()).isInstanceOf(MerchantMemberCreatedEvent.class);
+    }
+
+    @Test
+    void reinvite_whenActive_shouldThrowException() {
+        MerchantMember member = MerchantMember.createAdmin(memberId, merchantId, userId, now);
+
+        assertThatThrownBy(() -> member.reinvite(MerchantRole.of("OPERATOR"), adminUserId, now.plusSeconds(3600), now))
+                .isInstanceOf(MerchantDomainException.class);
     }
 
     @Test

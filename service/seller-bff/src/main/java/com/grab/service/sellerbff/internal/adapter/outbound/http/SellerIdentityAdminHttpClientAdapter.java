@@ -3,6 +3,7 @@ package com.grab.service.sellerbff.internal.adapter.outbound.http;
 import com.grab.service.contract.http.account.identity.AccessAssignmentHttpResponse;
 import com.grab.service.contract.http.account.identity.AccessContextHttpResponse;
 import com.grab.service.contract.http.account.identity.AssignAccessHttpRequest;
+import com.grab.service.contract.http.account.identity.AssignableAuthorityHttpResponse;
 import com.grab.service.contract.http.account.identity.AuthTokensHttpResponse;
 import com.grab.service.contract.http.account.identity.ChangeAssignmentStatusHttpRequest;
 import com.grab.service.contract.http.account.identity.RoleItemHttpResponse;
@@ -112,6 +113,16 @@ public class SellerIdentityAdminHttpClientAdapter implements SellerIdentityAdmin
                         .retrieve()
                         .bodyToMono(new ParameterizedTypeReference<List<RoleSuggestionHttpResponse>>() {}));
         return responses == null ? Collections.emptyList() : mapper.toRoleSearchList(responses);
+    }
+
+    @Override
+    public List<AuthorityOptionOutboundResult> listAssignableMerchantAuthorities() {
+        List<AssignableAuthorityHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/identity/roles/assignable-authorities")
+                        .retrieve()
+                        .bodyToMono(new ParameterizedTypeReference<List<AssignableAuthorityHttpResponse>>() {}));
+        return responses == null ? Collections.emptyList() : mapper.toAuthorityOptionList(responses);
     }
 
     @Override

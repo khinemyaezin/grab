@@ -14,6 +14,7 @@ public abstract class InviteSellerMerchantMemberMapper {
     @Mapping(target = "merchantId", source = "merchantId")
     @Mapping(target = "actorId", source = "actorId")
     @Mapping(target = "targetUserId", source = "request.targetUserId")
+    @Mapping(target = "targetEmail", source = "request.email")
     @Mapping(target = "role", source = "request.role")
     @Mapping(target = "expiresAt", source = "request.expiresAt")
     public abstract InviteSellerMerchantMemberCommand toCommand(String merchantId, String actorId, InviteMemberRequest request);

@@ -38,6 +38,24 @@ public class JdbcIamUserRepository implements IamUserRepository {
     }
 
     @Override
+    public Optional<IamUser> findByPlatformUserId(String platformUserId) {
+        if (platformUserId == null || platformUserId.isBlank()) {
+            return Optional.empty();
+        }
+        String sql = """
+                SELECT id, username, email, password_hash, first_name, last_name, enabled,
+                       platform_user_id, authentication_version, created_at, updated_at
+                FROM iam_users WHERE platform_user_id = ?
+                """;
+        try {
+            IamUser user = jdbc.queryForObject(sql, new UserRowMapper(), platformUserId.trim());
+            return Optional.ofNullable(user).map(this::withAuthorities);
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
     public Optional<IamUser> findByEmail(String email) {
         if (email == null) return Optional.empty();
         String sql = """

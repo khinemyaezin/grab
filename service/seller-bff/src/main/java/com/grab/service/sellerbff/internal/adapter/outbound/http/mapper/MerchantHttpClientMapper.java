@@ -7,6 +7,7 @@ import com.grab.service.contract.http.account.merchant.CreateStorefrontHttpReque
 import com.grab.service.contract.http.account.merchant.InviteMemberHttpRequest;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
+import com.grab.service.contract.http.account.merchant.MerchantInvitationHttpResponse;
 import com.grab.service.contract.http.account.merchant.StartMerchantHttpRequest;
 import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
 import com.grab.service.contract.http.account.merchant.UpdateMerchantProfileHttpRequest;
@@ -16,6 +17,7 @@ import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.Busin
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.C2CApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.CreateStorefrontRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.InviteMemberRecord;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantInvitationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StartApplicationRecord;
@@ -53,6 +55,10 @@ public abstract class MerchantHttpClientMapper {
     public abstract MerchantMemberOutboundResult toMemberResult(MemberHttpResponse response);
 
     public abstract List<MerchantMemberOutboundResult> toMemberResultList(List<MemberHttpResponse> responses);
+
+    public abstract List<MerchantInvitationOutboundResult> toInvitationResultList(
+            List<MerchantInvitationHttpResponse> responses
+    );
 
     public abstract C2CApplicationOutboundResult toC2CResult(C2CApplicationHttpResponse response);
 

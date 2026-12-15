@@ -1,19 +1,27 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.security.config;
 
+import com.grab.security.core.AccessContext;
 import com.grab.security.core.AuthenticatedActor;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.BusinessMerchantApplicationAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.C2CApplicationAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.MerchantMemberModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.MerchantModelAssembler;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.SellerMerchantRoleModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerMerchantApplicationController;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerMerchantInvitationController;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerMerchantMemberController;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerMerchantRoleController;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantInvitationResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantMemberResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.RoleResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerBusinessMerchantApplicationCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerBusinessMerchantApplicationQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerC2CApplicationCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerC2CApplicationQueryService;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminCommandService;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantQueryService;
 import org.junit.jupiter.api.Test;
@@ -23,6 +31,7 @@ import org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAu
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -39,6 +48,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -51,6 +61,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(
         controllers = {
                 SellerMerchantMemberController.class,
+                SellerMerchantInvitationController.class,
+                SellerMerchantRoleController.class,
                 SellerMerchantApplicationController.class
         },
         excludeAutoConfiguration = {
@@ -60,6 +72,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 )
 @ContextConfiguration(classes = {
         SellerMerchantMemberController.class,
+        SellerMerchantInvitationController.class,
+        SellerMerchantRoleController.class,
         SellerMerchantApplicationController.class,
         SellerMerchantSecurityConfigurer.class,
         SellerMerchantSecurityConfigurerTest.TestSecurityConfig.class
@@ -98,6 +112,15 @@ class SellerMerchantSecurityConfigurerTest {
 
     @MockitoBean
     private BusinessMerchantApplicationAssembler businessMerchantApplicationAssembler;
+
+    @MockitoBean
+    private SellerIdentityAdminCommandService identityAdminCommandService;
+
+    @MockitoBean
+    private SellerIdentityAdminQueryService identityAdminQueryService;
+
+    @MockitoBean
+    private SellerMerchantRoleModelAssembler roleModelAssembler;
 
     @Test
     void onboardingEndpointsAllowAuthenticatedUserWithoutAuthoritiesWhileInviteRequiresAuthority() throws Exception {
@@ -138,6 +161,65 @@ class SellerMerchantSecurityConfigurerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invitePayload))
                 .andExpect(status().isForbidden());
+
+        List<MerchantInvitationResponse> invitations = List.of(
+                new MerchantInvitationResponse(
+                        "mem-9", "mer-2", "Acme Store", "THIRD_PARTY",
+                        "plat-1", "STAFF", "INVITED", "owner-2", now.plusSeconds(3600), now
+                )
+        );
+        when(queryService.listMyPendingInvitations()).thenReturn(invitations);
+        when(memberModelAssembler.listMyInvitationsModel(invitations))
+                .thenReturn(CollectionModel.of(List.of(EntityModel.of(invitations.getFirst()))));
+
+        mockMvc.perform(get("/api/v1/merchants/invitations/me")
+                        .with(withOnboardingAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.merchantInvitationResponseList[0].memberId").value("mem-9"));
+
+        mockMvc.perform(get("/api/v1/merchants/mer-1/roles")
+                        .with(withOnboardingAuth))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void roleEndpointsRequireAuthorities() throws Exception {
+        Authentication scopedAdmin = merchantAuthentication(
+                "plat-admin",
+                "mer-1",
+                Set.of("ROLE_READ", "ROLE_WRITE")
+        );
+        RequestPostProcessor withAdminAuth = withAuthentication(scopedAdmin);
+        List<RoleResponse> roles = List.of(
+                new RoleResponse("MERCHANT_ADMIN", "Merchant Admin", "Owner", "SYSTEM", true, true, Set.of("ROLE_READ"))
+        );
+        when(identityAdminQueryService.listRoles(null, 0, 50)).thenReturn(roles);
+        when(roleModelAssembler.listRolesModel(roles, "mer-1"))
+                .thenReturn(CollectionModel.of(List.of(EntityModel.of(roles.getFirst()))));
+
+        mockMvc.perform(get("/api/v1/merchants/mer-1/roles")
+                        .with(withAdminAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.roleResponseList[0].code").value("MERCHANT_ADMIN"));
+    }
+
+    private static Authentication merchantAuthentication(
+            String platformUserId,
+            String merchantId,
+            Set<String> authorities
+    ) {
+        AuthenticatedActor actor = new AuthenticatedActor(
+                platformUserId,
+                "http://localhost:9000",
+                "sub-" + platformUserId,
+                "admin@grab.test",
+                Set.of("MERCHANT_ADMIN"),
+                authorities,
+                new AccessContext("assign-1", "merchant.account", merchantId),
+                1L
+        );
+        SellerSecurityPrincipal principal = new SellerSecurityPrincipal(actor);
+        return new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "seller");
     }
 
     private static RequestPostProcessor withAuthentication(Authentication auth) {

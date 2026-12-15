@@ -21,8 +21,8 @@ public class MerchantMember extends AggregateRoot<Id> {
     private final Id userId;
     private MerchantRole role;
     private MemberStatus status;
-    private final Id invitedBy;
-    private final Instant invitationExpiresAt;
+    private Id invitedBy;
+    private Instant invitationExpiresAt;
     private Instant joinedAt;
     private final Instant createdAt;
     private Instant updatedAt;
@@ -118,12 +118,6 @@ public class MerchantMember extends AggregateRoot<Id> {
             Instant now
     ) {
         Objects.requireNonNull(role, "role is required");
-        if (role.isAdmin()) {
-            throw new MerchantDomainException(
-                    new MerchantDomainError.InvalidField("role"),
-                    "Cannot invite a member directly as MERCHANT_ADMIN"
-            );
-        }
         if (expiresAt != null && !expiresAt.isAfter(now)) {
             throw new MerchantDomainException(
                     new MerchantDomainError.InvalidField("invitationExpiresAt"),
@@ -152,13 +146,56 @@ public class MerchantMember extends AggregateRoot<Id> {
                 userId.getValue(),
                 role.name(),
                 role.authorities(),
-                false,
+                role.isAdmin(),
                 MemberStatus.INVITED.name(),
                 invitedBy.getValue(),
                 1,
                 now
         ));
         return member;
+    }
+
+    public void reinvite(
+            MerchantRole newRole,
+            Id newInvitedBy,
+            Instant newExpiresAt,
+            Instant now
+    ) {
+        if (status != MemberStatus.REMOVED) {
+            throw new MerchantDomainException(
+                    new MerchantDomainError.InvalidMemberStatusTransition(status.name(), MemberStatus.INVITED.name()),
+                    "Only REMOVED members can be reinvited"
+            );
+        }
+        MerchantRole requiredRole = Objects.requireNonNull(newRole, "role is required");
+        Id requiredInviter = Objects.requireNonNull(newInvitedBy, "invitedBy is required");
+        if (newExpiresAt != null && !newExpiresAt.isAfter(now)) {
+            throw new MerchantDomainException(
+                    new MerchantDomainError.InvalidField("invitationExpiresAt"),
+                    "Invitation expiration must be in the future"
+            );
+        }
+
+        this.role = requiredRole;
+        this.status = MemberStatus.INVITED;
+        this.invitedBy = requiredInviter;
+        this.invitationExpiresAt = newExpiresAt;
+        this.joinedAt = null;
+        this.updatedAt = now;
+        this.accessProvisioningStatus = AccessProvisioningStatus.PENDING;
+        this.accessProvisioningError = null;
+        addEvent(new MerchantMemberCreatedEvent(
+                getId().getValue(),
+                merchantId.getValue(),
+                userId.getValue(),
+                requiredRole.name(),
+                requiredRole.authorities(),
+                requiredRole.isAdmin(),
+                MemberStatus.INVITED.name(),
+                requiredInviter.getValue(),
+                version + 1,
+                now
+        ));
     }
 
     public void accept(Id actorUserId, Instant now) {

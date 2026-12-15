@@ -14,9 +14,20 @@ public final class MerchantAdminAccessProfile {
             "merchant",
             ADMIN_ROLE_CODE,
             MERCHANT_SCOPE_KEY,
-            2,
-            Map.of("merchant", 1, "catalog", 1, "inventory", 1, "saleschannel", 3),
+            3,
+            Map.of(
+                    "identity", 1,
+                    "merchant", 1,
+                    "catalog", 1,
+                    "inventory", 1,
+                    "saleschannel", 3
+            ),
             List.of(
+                    new RolePermissionReference("identity", "ACCESS_ASSIGNMENT_READ"),
+                    new RolePermissionReference("identity", "ACCESS_ASSIGNMENT_WRITE"),
+                    new RolePermissionReference("identity", "ACCESS_INVITATION_WRITE"),
+                    new RolePermissionReference("identity", "ROLE_READ"),
+                    new RolePermissionReference("identity", "ROLE_WRITE"),
                     new RolePermissionReference("merchant", "MERCHANT_PROFILE_READ"),
                     new RolePermissionReference("merchant", "MERCHANT_PROFILE_WRITE"),
                     new RolePermissionReference("merchant", "MERCHANT_STOREFRONT_READ"),

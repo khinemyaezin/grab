@@ -22,6 +22,8 @@ public interface SellerIdentityAdminOutboundPort {
 
     List<RoleSearchOutboundResult> searchRoles(String name);
 
+    List<AuthorityOptionOutboundResult> listAssignableMerchantAuthorities();
+
     AccessAssignmentOutboundResult grantAccess(
             GrantAccessRecord request,
             String actorUserId,
@@ -90,6 +92,13 @@ public interface SellerIdentityAdminOutboundPort {
             Long id,
             String name,
             String code
+    ) {}
+
+    record AuthorityOptionOutboundResult(
+            String code,
+            String moduleKey,
+            String name,
+            String description
     ) {}
 
     record AccessAssignmentOutboundResult(

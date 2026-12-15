@@ -20,7 +20,8 @@ public sealed interface IdentityServiceError extends MessageSource permits
         IdentityServiceError.AccessContextSelectionRequired,
         IdentityServiceError.AccessContextSelectionInvalid,
         IdentityServiceError.AccessInvitationNotFound,
-        IdentityServiceError.InvalidCredentials {
+        IdentityServiceError.InvalidCredentials,
+        IdentityServiceError.AuthorityDelegationForbidden {
 
 
     record EmailExists(String email) implements IdentityServiceError {
@@ -285,6 +286,23 @@ public sealed interface IdentityServiceError extends MessageSource permits
         @Override
         public Map<String, Object> args() {
             return Map.of();
+        }
+    }
+
+    record AuthorityDelegationForbidden(String authority) implements IdentityServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.FORBIDDEN;
+        }
+
+        @Override
+        public String code() {
+            return "idt.service.role.authority_delegation_forbidden";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("authority", authority);
         }
     }
 

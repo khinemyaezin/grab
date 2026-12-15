@@ -40,7 +40,7 @@ public class RemoveMerchantMemberService implements RemoveMerchantMemberUseCase 
 
         requireCanRemove(merchant, command.actorId(), member);
 
-        if (member.isAdmin()) {
+        if (member.isActive() && member.isAdmin()) {
             long activeAdminCount = members.countActiveAdmins(command.merchantId());
             ownershipPolicy.requireNotSoleAdmin(member, activeAdminCount);
         }
@@ -51,7 +51,6 @@ public class RemoveMerchantMemberService implements RemoveMerchantMemberUseCase 
     }
 
     private void requireCanRemove(MerchantAccount merchant, Id actorId, MerchantMember targetMember) {
-        // Self-removal is allowed (leaving the merchant)
         if (targetMember.getUserId().equals(actorId)) {
             return;
         }

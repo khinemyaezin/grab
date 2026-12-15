@@ -52,6 +52,17 @@ public class MerchantMemberRepositoryAdapter implements MerchantMemberRepository
     }
 
     @Override
+    public boolean existsActiveOrInvitedByMerchantIdAndUserId(Id merchantId, Id userId) {
+        List<MemberStatus> blockingStatuses = List.of(MemberStatus.INVITED, MemberStatus.ACTIVE);
+        return executor.query("MerchantMember", () ->
+                members.existsByMerchantIdAndUserIdAndStatusIn(
+                        merchantId.getValue(),
+                        userId.getValue(),
+                        blockingStatuses
+                ));
+    }
+
+    @Override
     public MerchantMember save(MerchantMember member) {
         return executor.command("MerchantMember", () -> {
             MerchantMemberEntity existing = members.findByUuid(member.getId().getValue()).orElse(null);

@@ -29,6 +29,7 @@ import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.In
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMerchantMembersHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMerchantReviewQueueHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMyMerchantsHttpMapper;
+import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMyPendingInvitationsHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.RemoveMerchantMemberHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.StartMerchantApplicationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.SubmitMerchantApplicationHttpMapper;
@@ -140,6 +141,9 @@ class OnboardingScopeEnforcementTest {
 
     @MockitoBean
     private ListMyMerchantsHttpMapper listMyMerchantsMapper;
+
+    @MockitoBean
+    private ListMyPendingInvitationsHttpMapper listMyInvitationsMapper;
 
     @MockitoBean
     private GetC2CApplicationHttpMapper getC2CAppMapper;

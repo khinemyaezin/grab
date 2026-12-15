@@ -3,6 +3,7 @@ package com.grab.service.sellerbff.internal.adapter.outbound.http.mapper;
 import com.grab.framework.mapper.IdMapper;
 import com.grab.service.contract.http.account.identity.AccessAssignmentHttpResponse;
 import com.grab.service.contract.http.account.identity.AccessContextHttpResponse;
+import com.grab.service.contract.http.account.identity.AssignableAuthorityHttpResponse;
 import com.grab.service.contract.http.account.identity.AuthTokensHttpResponse;
 import com.grab.service.contract.http.account.identity.CreateRoleHttpRequest;
 import com.grab.service.contract.http.account.identity.RoleItemHttpResponse;
@@ -11,6 +12,7 @@ import com.grab.service.contract.http.account.identity.UserDetailHttpResponse;
 import com.grab.service.sellerbff.internal.config.CentralMapperConfig;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessAssignmentOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessContextOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AuthorityOptionOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.CreateRoleRecord;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleSearchOutboundResult;
@@ -38,6 +40,10 @@ public abstract class IdentityAdminHttpClientMapper {
     public abstract List<RoleOutboundResult> toRoleResultList(List<RoleItemHttpResponse> responses);
 
     public abstract List<RoleSearchOutboundResult> toRoleSearchList(List<RoleSuggestionHttpResponse> responses);
+
+    public abstract List<AuthorityOptionOutboundResult> toAuthorityOptionList(
+            List<AssignableAuthorityHttpResponse> responses
+    );
 
     public abstract AccessAssignmentOutboundResult toAssignmentResult(AccessAssignmentHttpResponse response);
 

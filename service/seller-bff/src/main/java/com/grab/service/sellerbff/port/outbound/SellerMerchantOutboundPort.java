@@ -39,9 +39,11 @@ public interface SellerMerchantOutboundPort {
 
     MerchantMemberOutboundResult updateMemberRole(UpdateMemberRoleRecord record);
 
-    void removeMember(String merchantId, String memberId, String actorId);
+    MerchantMemberOutboundResult removeMember(String merchantId, String memberId, String actorId);
 
     List<MerchantMemberOutboundResult> listMembers(String merchantId);
+
+    List<MerchantInvitationOutboundResult> listMyPendingInvitations();
 
     MerchantOutboundResult approveMerchant(String merchantId, String actorId);
 
@@ -102,9 +104,20 @@ public interface SellerMerchantOutboundPort {
             String merchantId,
             String actorId,
             String targetUserId,
+            String targetEmail,
             String role,
             Instant expiresAt
-    ) {}
+    ) {
+        public InviteMemberRecord(
+                String merchantId,
+                String actorId,
+                String targetUserId,
+                String role,
+                Instant expiresAt
+        ) {
+            this(merchantId, actorId, targetUserId, null, role, expiresAt);
+        }
+    }
 
     record UpdateMemberRoleRecord(
             String merchantId,
@@ -139,6 +152,7 @@ public interface SellerMerchantOutboundPort {
             String memberId,
             String merchantId,
             String userId,
+            String email,
             String role,
             String status,
             String invitedBy,
@@ -147,6 +161,35 @@ public interface SellerMerchantOutboundPort {
             Instant createdAt,
             Instant updatedAt,
             long version
+    ) {
+        public MerchantMemberOutboundResult(
+                String memberId,
+                String merchantId,
+                String userId,
+                String role,
+                String status,
+                String invitedBy,
+                Instant invitationExpiresAt,
+                Instant joinedAt,
+                Instant createdAt,
+                Instant updatedAt,
+                long version
+        ) {
+            this(memberId, merchantId, userId, null, role, status, invitedBy, invitationExpiresAt, joinedAt, createdAt, updatedAt, version);
+        }
+    }
+
+    record MerchantInvitationOutboundResult(
+            String memberId,
+            String merchantId,
+            String merchantDisplayName,
+            String merchantType,
+            String userId,
+            String role,
+            String status,
+            String invitedBy,
+            Instant invitationExpiresAt,
+            Instant createdAt
     ) {}
 
     record C2CApplicationOutboundResult(

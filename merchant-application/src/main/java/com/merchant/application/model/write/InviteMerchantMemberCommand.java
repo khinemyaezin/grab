@@ -10,7 +10,17 @@ public record InviteMerchantMemberCommand(
         Id merchantId,
         Id actorId,
         Id targetUserId,
+        String targetEmail,
         MerchantRole role,
         Instant expiresAt
 ) implements Command<MerchantMemberResult> {
+    public InviteMerchantMemberCommand(
+            Id merchantId,
+            Id actorId,
+            Id targetUserId,
+            MerchantRole role,
+            Instant expiresAt
+    ) {
+        this(merchantId, actorId, targetUserId, null, role, expiresAt);
+    }
 }

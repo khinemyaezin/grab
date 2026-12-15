@@ -61,6 +61,16 @@ public class JdbcIamAccessContextRepository implements IamAccessContextRepositor
         }
     }
 
+    @Override
+    public void deleteByUserIdAndScope(String userId, String scopeKey, String scopeId) {
+        jdbc.update(
+                "DELETE FROM iam_user_access_contexts WHERE user_id = ? AND scope_key = ? AND scope_id = ?",
+                userId,
+                scopeKey,
+                scopeId
+        );
+    }
+
     private static class ContextRowMapper implements RowMapper<IamAccessContext> {
         @Override
         public IamAccessContext mapRow(ResultSet rs, int rowNum) throws SQLException {

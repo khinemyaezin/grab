@@ -29,6 +29,13 @@ public class SellerMerchantRootController {
         model.add(SellerStorefrontApiLinks.getStorefront(null, null));
         model.add(SellerStorefrontApiLinks.createStorefront(null));
 
+        model.add(SellerMerchantMemberApiLinks.listMyInvitations());
+        model.add(SellerMerchantMemberApiLinks.listMembers(null));
+        model.add(SellerMerchantMemberApiLinks.inviteMember(null));
+        model.add(SellerMerchantRoleApiLinks.listRoles(null));
+        model.add(SellerMerchantRoleApiLinks.createRole(null));
+        model.add(SellerMerchantRoleApiLinks.listAssignableAuthorities(null));
+
         model.add(SellerRegionApiLinks.countries());
         return ResponseEntity.ok(model);
     }

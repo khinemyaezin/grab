@@ -1,20 +1,24 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.service;
 
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantInvitationResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantMemberResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.StorefrontResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.GetMyMerchantApplicationMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.GetSellerMerchantMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.GetSellerStorefrontMapper;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ListMyPendingMerchantInvitationsMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ListMySellerMerchantsMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ListSellerMerchantMembersMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ListSellerStorefrontsMapper;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.GetMyMerchantApplicationQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.GetSellerMerchantQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.GetSellerStorefrontQuery;
+import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.ListMyPendingMerchantInvitationsQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.ListMySellerMerchantsQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.ListSellerMerchantMembersQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.ListSellerStorefrontsQuery;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantInvitationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
@@ -35,6 +39,7 @@ public class SellerMerchantQueryService {
     private final GetSellerStorefrontMapper getStorefrontMapper;
     private final ListSellerStorefrontsMapper listStorefrontsMapper;
     private final ListSellerMerchantMembersMapper listMembersMapper;
+    private final ListMyPendingMerchantInvitationsMapper listMyInvitationsMapper;
 
     public SellerMerchantQueryService(
             @Qualifier("sellerQueryBus") QueryBus queryBus,
@@ -43,7 +48,8 @@ public class SellerMerchantQueryService {
             ListMySellerMerchantsMapper listMyMerchantsMapper,
             GetSellerStorefrontMapper getStorefrontMapper,
             ListSellerStorefrontsMapper listStorefrontsMapper,
-            ListSellerMerchantMembersMapper listMembersMapper
+            ListSellerMerchantMembersMapper listMembersMapper,
+            ListMyPendingMerchantInvitationsMapper listMyInvitationsMapper
     ) {
         this.queryBus = queryBus;
         this.getApplicationMapper = getApplicationMapper;
@@ -52,6 +58,7 @@ public class SellerMerchantQueryService {
         this.getStorefrontMapper = getStorefrontMapper;
         this.listStorefrontsMapper = listStorefrontsMapper;
         this.listMembersMapper = listMembersMapper;
+        this.listMyInvitationsMapper = listMyInvitationsMapper;
     }
 
     public Optional<MerchantResponse> getMyApplication(String applicationIdStr) {
@@ -88,5 +95,11 @@ public class SellerMerchantQueryService {
         ListSellerMerchantMembersQuery query = listMembersMapper.toQuery(merchantIdStr);
         List<MerchantMemberOutboundResult> results = queryBus.dispatch(query);
         return listMembersMapper.toResponse(results);
+    }
+
+    public List<MerchantInvitationResponse> listMyPendingInvitations() {
+        ListMyPendingMerchantInvitationsQuery query = listMyInvitationsMapper.toQuery();
+        List<MerchantInvitationOutboundResult> results = queryBus.dispatch(query);
+        return listMyInvitationsMapper.toResponse(results);
     }
 }

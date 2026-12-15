@@ -1,5 +1,6 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc;
 
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.config.SellerCorsProperties;
 import jakarta.annotation.PostConstruct;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import org.springframework.context.EnvironmentAware;
@@ -13,12 +14,12 @@ import java.net.URI;
 @Profile("prod")
 final class SellerProductionConfigurationValidator implements EnvironmentAware {
     private final SellerOidcProperties seller;
-    private final SellerOidcSecurityConfig.CorsProperties cors;
+    private final SellerCorsProperties cors;
     private final RedisProperties redis;
     private Environment environment;
 
     SellerProductionConfigurationValidator(SellerOidcProperties seller,
-                                           SellerOidcSecurityConfig.CorsProperties cors,
+                                           SellerCorsProperties cors,
                                            RedisProperties redis) {
         this.seller = seller;
         this.cors = cors;

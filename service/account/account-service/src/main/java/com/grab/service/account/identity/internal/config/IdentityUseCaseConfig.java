@@ -9,7 +9,11 @@ import com.identity.application.port.inbound.ChangeAccessStatusUseCase;
 import com.identity.application.port.inbound.ChangeUserStatusUseCase;
 import com.identity.application.port.inbound.CreateAccessInvitationUseCase;
 import com.identity.application.port.inbound.CreateRoleUseCase;
+import com.identity.application.port.inbound.FindAssignableRoleUseCase;
+import com.identity.application.port.inbound.FindUserByEmailUseCase;
+import com.identity.application.port.inbound.FindUsersByIdsUseCase;
 import com.identity.application.port.inbound.EnsureSecurityCatalogStateUseCase;
+import com.identity.application.port.inbound.ListAuthoritiesByCodesUseCase;
 import com.identity.application.port.inbound.GetRoleDeclarationStatusUseCase;
 import com.identity.application.port.inbound.GetSecurityCatalogStatusUseCase;
 import com.identity.application.port.inbound.GetUserAccessContextsUseCase;
@@ -54,7 +58,11 @@ import com.identity.application.service.ChangeAccessStatusService;
 import com.identity.application.service.ChangeUserStatusService;
 import com.identity.application.service.CreateAccessInvitationService;
 import com.identity.application.service.CreateRoleService;
+import com.identity.application.service.FindAssignableRoleService;
+import com.identity.application.service.FindUserByEmailService;
+import com.identity.application.service.FindUsersByIdsService;
 import com.identity.application.service.EnsureSecurityCatalogStateService;
+import com.identity.application.service.ListAuthoritiesByCodesService;
 import com.identity.application.service.GetExternalUserService;
 import com.identity.application.service.GetRoleDeclarationStatusService;
 import com.identity.application.service.GetSecurityCatalogStatusService;
@@ -432,6 +440,26 @@ public class IdentityUseCaseConfig {
             IdGenerator idGenerator
     ) {
         return new GetExternalUserService(users, externalIdentities, idGenerator);
+    }
+
+    @Bean
+    public FindUserByEmailUseCase findUserByEmailUseCase(UserQueryPort userQueryPort) {
+        return new FindUserByEmailService(userQueryPort);
+    }
+
+    @Bean
+    public FindUsersByIdsUseCase findUsersByIdsUseCase(UserQueryPort userQueryPort) {
+        return new FindUsersByIdsService(userQueryPort);
+    }
+
+    @Bean
+    public FindAssignableRoleUseCase findAssignableRoleUseCase(RoleQueryPort roleQueryPort) {
+        return new FindAssignableRoleService(roleQueryPort);
+    }
+
+    @Bean
+    public ListAuthoritiesByCodesUseCase listAuthoritiesByCodesUseCase(RoleQueryPort roleQueryPort) {
+        return new ListAuthoritiesByCodesService(roleQueryPort);
     }
 }
 
