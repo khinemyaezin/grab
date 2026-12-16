@@ -5,10 +5,15 @@ import com.grab.framework.cqrs.command.impl.DefaultCommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.framework.cqrs.query.impl.DefaultQueryBus;
 import com.grab.framework.domain.Event;
+import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.CommonId;
+import com.grab.framework.inbox.ProcessedEventRepository;
+import com.grab.framework.outbox.OutboxDeliveryContext;
+import com.grab.framework.outbox.OutboxDispatchMetadata;
 import com.grab.security.core.ScopeDeclaration.Lifecycle;
+import com.grab.service.account.identity.internal.adapter.outbound.event.IdentityAccessInvitationEventPublisher;
 import com.grab.service.account.identity.internal.command.handler.AcceptAccessInvitationCommandHandler;
 import com.grab.service.account.identity.internal.command.handler.CancelAccessInvitationCommandHandler;
 import com.grab.service.account.identity.internal.command.handler.CreateAccessInvitationCommandHandler;
@@ -16,6 +21,7 @@ import com.grab.service.account.identity.internal.command.handler.ReplaceAccessC
 import com.grab.service.account.identity.internal.query.handler.ListPendingAccessInvitationsByEmailQueryHandler;
 import com.grab.service.account.identity.internal.query.handler.ListPendingAccessInvitationsByScopeQueryHandler;
 import com.grab.service.account.merchant.internal.adapter.inbound.event.MerchantAccessInvitationListener;
+import com.grab.service.contract.event.account.identity.AccessInvitationAcceptedIntegrationEvent;
 import com.grab.service.account.merchant.internal.adapter.inbound.event.MerchantMemberAccessSyncListener;
 import com.grab.service.account.merchant.internal.adapter.outbound.IdentityAccessInvitationAdapter;
 import com.grab.service.account.merchant.internal.adapter.outbound.IdentityAccessManagementAdapter;
@@ -100,15 +106,21 @@ import com.merchant.domain.valueobject.MerchantRole;
 import com.merchant.domain.valueobject.RegisteredAddress;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -357,14 +369,62 @@ class MerchantAccessInvitationFlowTest {
                 new SyncMerchantMemberRoleAccessCommandHandler(wiredSyncRole)
         ));
 
-        MerchantAccessInvitationListener invitationListener =
-                new MerchantAccessInvitationListener(this.commandBus, idGenerator);
+        PlatformTransactionManager noopTxManager = new PlatformTransactionManager() {
+            @Override
+            public TransactionStatus getTransaction(TransactionDefinition definition) {
+                return new SimpleTransactionStatus();
+            }
+
+            @Override
+            public void commit(TransactionStatus status) {
+            }
+
+            @Override
+            public void rollback(TransactionStatus status) {
+            }
+        };
+        Set<String> processedEventKeys = new HashSet<>();
+        ProcessedEventRepository inMemoryProcessedEvents = new ProcessedEventRepository() {
+            @Override
+            public boolean markProcessed(String consumer, UUID eventId) {
+                return processedEventKeys.add(consumer + "::" + eventId);
+            }
+
+            @Override
+            public int deleteProcessedBefore(Instant cutoff, int limit) {
+                return 0;
+            }
+        };
+        MerchantAccessInvitationListener invitationListener = new MerchantAccessInvitationListener(
+                this.commandBus, idGenerator, noopTxManager, inMemoryProcessedEvents);
+        DomainEventProducer outboxRelayProducer = (aggregateType, aggregateId, events) -> {
+            if (events == null) {
+                return;
+            }
+            for (Event produced : events) {
+                if (produced instanceof AccessInvitationAcceptedIntegrationEvent accepted) {
+                    OutboxDispatchMetadata metadata = new OutboxDispatchMetadata(
+                            UUID.randomUUID(),
+                            AccessInvitationAcceptedIntegrationEvent.class.getName(),
+                            aggregateType,
+                            aggregateId,
+                            1,
+                            Instant.now(),
+                            "{}",
+                            "{\"contentType\":\"application/json\"}"
+                    );
+                    OutboxDeliveryContext.run(metadata, () -> invitationListener.onAccessInvitationAccepted(accepted));
+                }
+            }
+        };
+        IdentityAccessInvitationEventPublisher invitationEventPublisher =
+                new IdentityAccessInvitationEventPublisher(outboxRelayProducer);
         MerchantMemberAccessSyncListener memberSyncListener =
                 new MerchantMemberAccessSyncListener(this.commandBus, idGenerator);
 
         identityStore.onEvent = event -> {
             if (event instanceof AccessInvitationChangedEvent changed) {
-                invitationListener.onAccessInvitationChanged(changed);
+                invitationEventPublisher.onAccessInvitationChanged(changed);
             }
         };
         merchantStore.onEvent = event -> {

@@ -154,7 +154,7 @@ class SellerMerchantStaffAndRoleHateoasTest {
         RoleResponse customRole = new RoleResponse(
                 "CATALOG_EDITOR", "Catalog Editor", "Manages products", "CUSTOM", true, true, Set.of("PRODUCT_WRITE")
         );
-        when(roleQueryService.listRoles(null, 0, 50)).thenReturn(List.of(systemRole, customRole));
+        when(roleQueryService.listRoles("", 0, 50)).thenReturn(List.of(systemRole, customRole));
 
         mockMvc.perform(get("/api/v1/merchants/mer-b2c/roles")
                         .with(withPrincipal("plat-1", "mer-b2c")))

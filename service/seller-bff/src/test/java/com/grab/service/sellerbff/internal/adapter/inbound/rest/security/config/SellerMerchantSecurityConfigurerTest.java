@@ -193,7 +193,7 @@ class SellerMerchantSecurityConfigurerTest {
         List<RoleResponse> roles = List.of(
                 new RoleResponse("MERCHANT_ADMIN", "Merchant Admin", "Owner", "SYSTEM", true, true, Set.of("ROLE_READ"))
         );
-        when(identityAdminQueryService.listRoles(null, 0, 50)).thenReturn(roles);
+        when(identityAdminQueryService.listRoles("", 0, 50)).thenReturn(roles);
         when(roleModelAssembler.listRolesModel(roles, "mer-1"))
                 .thenReturn(CollectionModel.of(List.of(EntityModel.of(roles.getFirst()))));
 
