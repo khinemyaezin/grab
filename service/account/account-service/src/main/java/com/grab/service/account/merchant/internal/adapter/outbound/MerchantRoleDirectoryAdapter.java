@@ -25,6 +25,6 @@ public class MerchantRoleDirectoryAdapter implements MerchantRoleDirectoryPort {
     public Optional<RoleDirectoryEntry> findAssignableRole(String roleCode) {
         FindAssignableRoleQuery query = new FindAssignableRoleQuery(roleCode);
         Optional<RoleResult> result = queryBus.dispatch(query);
-        return result.map(role -> new RoleDirectoryEntry(role.code(), role.authorities()));
+        return result.map(role -> new RoleDirectoryEntry(role.code()));
     }
 }

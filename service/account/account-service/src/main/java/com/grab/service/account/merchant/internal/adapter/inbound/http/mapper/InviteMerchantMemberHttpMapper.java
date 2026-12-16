@@ -11,12 +11,19 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 import java.time.Instant;
+import java.util.Set;
 
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class InviteMerchantMemberHttpMapper {
 
+    @Mapping(source = "request.merchantId", target = "merchantId")
+    @Mapping(source = "request.actorId", target = "actorId")
+    @Mapping(source = "request.targetUserId", target = "targetUserId")
+    @Mapping(source = "request.targetEmail", target = "targetEmail")
+    @Mapping(source = "request.role", target = "role")
     @Mapping(target = "expiresAt", expression = "java(request.expiresAt() != null ? request.expiresAt() : Instant.now().plusSeconds(86400 * 7))")
-    public abstract InviteMerchantMemberCommand toCommand(InviteMemberHttpRequest request);
+    @Mapping(source = "actorRoleCodes", target = "actorRoleCodes")
+    public abstract InviteMerchantMemberCommand toCommand(InviteMemberHttpRequest request, Set<String> actorRoleCodes);
 
     public abstract MemberHttpResponse toResponse(MerchantMemberResult result);
 

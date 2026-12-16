@@ -34,7 +34,10 @@ class AccessInvitationTest {
 
         assertEquals(InvitationStatus.PENDING, invitation.getStatus());
         assertEquals("staff@example.com", invitation.getInviteeEmail().value());
-        assertInstanceOf(AccessInvitationChangedEvent.class, invitation.getEvents().getFirst());
+        AccessInvitationChangedEvent event = assertInstanceOf(
+                AccessInvitationChangedEvent.class, invitation.getEvents().getFirst());
+        assertEquals("owner-1", event.invitedBy().getValue());
+        assertEquals(null, event.acceptedBy());
     }
 
     @Test
@@ -45,6 +48,10 @@ class AccessInvitationTest {
 
         assertEquals(InvitationStatus.ACCEPTED, invitation.getStatus());
         assertEquals("staff-1", invitation.getAcceptedBy().getValue());
+        AccessInvitationChangedEvent event = assertInstanceOf(
+                AccessInvitationChangedEvent.class, invitation.getEvents().getLast());
+        assertEquals("owner-1", event.invitedBy().getValue());
+        assertEquals("staff-1", event.acceptedBy().getValue());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
+import com.grab.service.contract.http.account.merchant.AcceptMerchantInvitationHttpRequest;
 import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
@@ -186,6 +187,21 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
         MemberHttpResponse response = executor.call(SERVICE_NAME, () ->
                 accountWebClient.post()
                         .uri("/internal/v1/merchants/{merchantId}/members/{memberId}/accept", merchantId, memberId)
+                        .retrieve()
+                        .bodyToMono(MemberHttpResponse.class));
+        return mapper.toMemberResult(response);
+    }
+
+    @Override
+    public MerchantMemberOutboundResult acceptInvitationByToken(String invitationId, String acceptanceToken) {
+        AcceptMerchantInvitationHttpRequest request = new AcceptMerchantInvitationHttpRequest(
+                invitationId,
+                acceptanceToken
+        );
+        MemberHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/invitations/accept")
+                        .bodyValue(request)
                         .retrieve()
                         .bodyToMono(MemberHttpResponse.class));
         return mapper.toMemberResult(response);

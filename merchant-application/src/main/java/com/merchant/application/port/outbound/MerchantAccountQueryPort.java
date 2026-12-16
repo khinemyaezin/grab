@@ -6,9 +6,12 @@ import com.merchant.domain.enums.MerchantType;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface MerchantAccountQueryPort {
     Optional<MerchantAccountView> findById(String merchantId);
+
+    List<MerchantAccountView> findByIds(Set<String> merchantIds);
 
     List<MerchantAccountView> findByApplicantUserId(String applicantUserId);
 

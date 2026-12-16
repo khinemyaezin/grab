@@ -148,7 +148,8 @@ public class MerchantApplicantQueryHttpAdapter {
     public ResponseEntity<List<MerchantInvitationHttpResponse>> listMyPendingInvitations(
             @AuthenticationPrincipal AuthenticatedActor actor) {
         String userId = actor.platformUserId();
-        ListMyPendingInvitationsQuery query = listMyInvitationsMapper.toQuery(userId);
+        String userEmail = actor.email();
+        ListMyPendingInvitationsQuery query = listMyInvitationsMapper.toQuery(userId, userEmail);
         List<MerchantInvitationResult> results = queryBus.dispatch(query);
         if (results == null || results.isEmpty()) {
             List<MerchantInvitationHttpResponse> empty = Collections.emptyList();

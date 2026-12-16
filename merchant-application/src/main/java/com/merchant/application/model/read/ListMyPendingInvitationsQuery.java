@@ -7,6 +7,7 @@ import com.merchant.application.model.write.MerchantInvitationResult;
 import java.util.List;
 
 public record ListMyPendingInvitationsQuery(
-        Id userId
+        Id userId,
+        String userEmail
 ) implements Query<List<MerchantInvitationResult>> {
 }

@@ -44,7 +44,7 @@ public class SellerMerchantRoleController {
     @GetMapping
     public ResponseEntity<CollectionModel<EntityModel<RoleResponse>>> listRoles(
             @PathVariable String merchantId,
-            @RequestParam(required = false) String name,
+            @RequestParam(required = false, defaultValue = "") String name,
             @RequestParam(required = false, defaultValue = "0") Integer page,
             @RequestParam(required = false, defaultValue = "50") Integer size
     ) {

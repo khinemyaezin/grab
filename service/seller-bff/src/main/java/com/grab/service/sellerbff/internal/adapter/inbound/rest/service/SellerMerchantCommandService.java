@@ -1,5 +1,6 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.service;
 
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.AcceptMerchantInvitationRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateStorefrontRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.InviteMemberRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.StartMerchantApplicationRequest;
@@ -9,6 +10,7 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.Upda
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantMemberResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.StorefrontResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.AcceptSellerMerchantInvitationByTokenMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.AcceptSellerMerchantInvitationMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ActivateSellerStorefrontMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.CloseSellerStorefrontMapper;
@@ -20,6 +22,7 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.SubmitSel
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.UpdateSellerMerchantMemberRoleMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.UpdateSellerMerchantProfileMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.UpdateSellerStorefrontMapper;
+import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.AcceptSellerMerchantInvitationByTokenCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.AcceptSellerMerchantInvitationCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.ActivateSellerStorefrontCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.CloseSellerStorefrontCommand;
@@ -51,6 +54,7 @@ public class SellerMerchantCommandService {
     private final CloseSellerStorefrontMapper closeStorefrontMapper;
     private final InviteSellerMerchantMemberMapper inviteMemberMapper;
     private final AcceptSellerMerchantInvitationMapper acceptInvitationMapper;
+    private final AcceptSellerMerchantInvitationByTokenMapper acceptInvitationByTokenMapper;
     private final UpdateSellerMerchantMemberRoleMapper updateMemberRoleMapper;
     private final RemoveSellerMerchantMemberMapper removeMemberMapper;
 
@@ -65,6 +69,7 @@ public class SellerMerchantCommandService {
             CloseSellerStorefrontMapper closeStorefrontMapper,
             InviteSellerMerchantMemberMapper inviteMemberMapper,
             AcceptSellerMerchantInvitationMapper acceptInvitationMapper,
+            AcceptSellerMerchantInvitationByTokenMapper acceptInvitationByTokenMapper,
             UpdateSellerMerchantMemberRoleMapper updateMemberRoleMapper,
             RemoveSellerMerchantMemberMapper removeMemberMapper
     ) {
@@ -78,6 +83,7 @@ public class SellerMerchantCommandService {
         this.closeStorefrontMapper = closeStorefrontMapper;
         this.inviteMemberMapper = inviteMemberMapper;
         this.acceptInvitationMapper = acceptInvitationMapper;
+        this.acceptInvitationByTokenMapper = acceptInvitationByTokenMapper;
         this.updateMemberRoleMapper = updateMemberRoleMapper;
         this.removeMemberMapper = removeMemberMapper;
     }
@@ -132,6 +138,12 @@ public class SellerMerchantCommandService {
         AcceptSellerMerchantInvitationCommand cmd = acceptInvitationMapper.toCommand(merchantIdStr, memberIdStr, actorUserIdStr);
         MerchantMemberOutboundResult result = commandBus.dispatch(cmd);
         return acceptInvitationMapper.toResponse(result);
+    }
+
+    public MerchantMemberResponse acceptInvitationByToken(AcceptMerchantInvitationRequest request) {
+        AcceptSellerMerchantInvitationByTokenCommand cmd = acceptInvitationByTokenMapper.toCommand(request);
+        MerchantMemberOutboundResult result = commandBus.dispatch(cmd);
+        return acceptInvitationByTokenMapper.toResponse(result);
     }
 
     public MerchantMemberResponse updateMemberRole(String merchantIdStr, String memberIdStr, String actorIdStr, UpdateMemberRoleRequest request) {

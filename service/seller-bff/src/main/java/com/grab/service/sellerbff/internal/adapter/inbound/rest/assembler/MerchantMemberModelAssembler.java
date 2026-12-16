@@ -65,6 +65,12 @@ public class MerchantMemberModelAssembler implements RepresentationModelAssemble
                 .map(this::toInvitationModel)
                 .toList();
         Link collection = SellerMerchantMemberApiLinks.listMyInvitations().expand();
-        return CollectionModel.of(items, collection.withSelfRel(), collection);
+        CollectionModel<EntityModel<MerchantInvitationResponse>> model = CollectionModel.of(
+                items,
+                collection.withSelfRel(),
+                collection
+        );
+        model.add(SellerMerchantMemberApiLinks.acceptInvitationByToken());
+        return model;
     }
 }

@@ -182,6 +182,28 @@ class MerchantHttpClientAdapterTest {
         assertThat(invited.memberId()).isEqualTo("mem-1");
         assertThat(inviteCaptured.get().method()).isEqualTo(HttpMethod.POST);
         assertThat(inviteCaptured.get().url().getPath()).isEqualTo("/internal/v1/merchants/mer-1/members");
+
+        AtomicReference<ClientRequest> acceptCaptured = new AtomicReference<>();
+        MerchantHttpClientAdapter acceptAdapter = createAdapter(acceptCaptured, """
+                {
+                  "memberId": "mem-2",
+                  "merchantId": "mer-1",
+                  "userId": "plat-2",
+                  "email": "staff@grab.test",
+                  "role": "STAFF",
+                  "status": "ACTIVE",
+                  "invitedBy": "owner-1",
+                  "invitationExpiresAt": null,
+                  "joinedAt": "2026-12-16T00:00:00Z",
+                  "createdAt": "2026-12-16T00:00:00Z",
+                  "updatedAt": "2026-12-16T00:00:00Z",
+                  "version": 1
+                }
+                """);
+        MerchantMemberOutboundResult accepted = acceptAdapter.acceptInvitationByToken(null, "tok-abc");
+        assertThat(accepted.status()).isEqualTo("ACTIVE");
+        assertThat(acceptCaptured.get().method()).isEqualTo(HttpMethod.POST);
+        assertThat(acceptCaptured.get().url().getPath()).isEqualTo("/internal/v1/merchants/invitations/accept");
     }
 
     private static MerchantHttpClientAdapter createAdapter(AtomicReference<ClientRequest> captured, String jsonBody) {

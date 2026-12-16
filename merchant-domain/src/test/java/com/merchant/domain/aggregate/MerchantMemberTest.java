@@ -11,7 +11,6 @@ import com.merchant.domain.valueobject.MerchantRole;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,7 +39,6 @@ class MerchantMemberTest {
         MerchantMemberCreatedEvent event = (MerchantMemberCreatedEvent) member.getEvents().getFirst();
         assertThat(event.role()).isEqualTo("MERCHANT_ADMIN");
         assertThat(event.isAdmin()).isTrue();
-        assertThat(event.authorities()).contains("*");
         assertThat(event.status()).isEqualTo("ACTIVE");
         assertThat(event.invitedBy()).isNull();
         assertThat(member.getAccessProvisioningStatus()).isEqualTo(AccessProvisioningStatus.ACTIVE);
@@ -81,7 +79,7 @@ class MerchantMemberTest {
     @Test
     void invite_shouldCreateInvitedMemberAndEmitCreatedEvent() {
         Instant expiresAt = now.plusSeconds(86400);
-        MerchantRole customRole = MerchantRole.of("OPERATOR", Set.of("PRODUCT_READ"));
+        MerchantRole customRole = MerchantRole.of("OPERATOR");
         MerchantMember member = MerchantMember.invite(
                 memberId, merchantId, userId, customRole, adminUserId, expiresAt, now
         );
@@ -203,7 +201,7 @@ class MerchantMemberTest {
         MerchantMember member = MerchantMember.createAdmin(memberId, merchantId, userId, now);
 
         Instant changedAt = now.plusSeconds(60);
-        MerchantRole newRole = MerchantRole.of("ANALYST", Set.of("REPORT_READ"));
+        MerchantRole newRole = MerchantRole.of("ANALYST");
         member.changeRole(newRole, changedAt);
 
         assertThat(member.getRole()).isEqualTo(newRole);
@@ -238,5 +236,39 @@ class MerchantMemberTest {
 
         MerchantMemberRemovedEvent event = (MerchantMemberRemovedEvent) member.getEvents().getLast();
         assertThat(event.role()).isEqualTo("MERCHANT_ADMIN");
+    }
+
+    @Test
+    void activateFromInvitation_shouldCreateActiveMemberWithoutRoleChangedEvent() {
+        MerchantRole role = MerchantRole.of("OPERATOR");
+        MerchantMember member = MerchantMember.activateFromInvitation(
+                memberId, merchantId, userId, role, adminUserId, now
+        );
+
+        assertThat(member.getStatus()).isEqualTo(MemberStatus.ACTIVE);
+        assertThat(member.getRole()).isEqualTo(role);
+        assertThat(member.getInvitedBy()).isEqualTo(adminUserId);
+        assertThat(member.getJoinedAt()).isEqualTo(now);
+        assertThat(member.isAccessActive()).isTrue();
+        assertThat(member.getEvents()).hasSize(1);
+        assertThat(member.getEvents().getFirst()).isInstanceOf(MerchantMemberCreatedEvent.class);
+    }
+
+    @Test
+    void reactivateFromInvitation_whenRemoved_shouldRestoreActiveMember() {
+        MerchantMember member = MerchantMember.activateFromInvitation(
+                memberId, merchantId, userId, MerchantRole.of("OPERATOR"), adminUserId, now
+        );
+        member.remove(now.plusSeconds(60));
+
+        Instant rejoinedAt = now.plusSeconds(120);
+        MerchantRole newRole = MerchantRole.of("SUPERVISOR");
+        member.reactivateFromInvitation(newRole, adminUserId, rejoinedAt);
+
+        assertThat(member.getStatus()).isEqualTo(MemberStatus.ACTIVE);
+        assertThat(member.getRole()).isEqualTo(newRole);
+        assertThat(member.getJoinedAt()).isEqualTo(rejoinedAt);
+        assertThat(member.isAccessActive()).isTrue();
+        assertThat(member.getEvents().getLast()).isInstanceOf(MerchantMemberCreatedEvent.class);
     }
 }

@@ -5,6 +5,7 @@ import com.grab.framework.id.Id;
 import com.merchant.domain.valueobject.MerchantRole;
 
 import java.time.Instant;
+import java.util.Set;
 
 public record InviteMerchantMemberCommand(
         Id merchantId,
@@ -12,15 +13,10 @@ public record InviteMerchantMemberCommand(
         Id targetUserId,
         String targetEmail,
         MerchantRole role,
-        Instant expiresAt
+        Instant expiresAt,
+        Set<String> actorRoleCodes
 ) implements Command<MerchantMemberResult> {
-    public InviteMerchantMemberCommand(
-            Id merchantId,
-            Id actorId,
-            Id targetUserId,
-            MerchantRole role,
-            Instant expiresAt
-    ) {
-        this(merchantId, actorId, targetUserId, null, role, expiresAt);
+    public InviteMerchantMemberCommand {
+        actorRoleCodes = actorRoleCodes == null ? Set.of() : Set.copyOf(actorRoleCodes);
     }
 }

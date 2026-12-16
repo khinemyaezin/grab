@@ -22,6 +22,11 @@ public final class SellerMerchantMemberApiLinks {
                 .withRel("list-my-merchant-invitations");
     }
 
+    public static Link acceptInvitationByToken() {
+        return linkTo(methodOn(SellerMerchantInvitationController.class).acceptInvitation(null))
+                .withRel("accept-merchant-invitation-by-token");
+    }
+
     public static Link acceptInvitation(String merchantId, String memberId) {
         return linkTo(methodOn(SellerMerchantMemberController.class).acceptInvitation(merchantId, memberId, null))
                 .withRel("accept-merchant-member-invitation");

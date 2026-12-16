@@ -88,6 +88,11 @@ public final class SellerMerchantCommands {
             String actorId
     ) implements Command<MerchantMemberOutboundResult> {}
 
+    public record AcceptSellerMerchantInvitationByTokenCommand(
+            String invitationId,
+            String acceptanceToken
+    ) implements Command<MerchantMemberOutboundResult> {}
+
     public record UpdateSellerMerchantMemberRoleCommand(
             String merchantId,
             String memberId,

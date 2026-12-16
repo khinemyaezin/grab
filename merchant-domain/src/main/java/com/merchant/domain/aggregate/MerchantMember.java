@@ -98,7 +98,6 @@ public class MerchantMember extends AggregateRoot<Id> {
                 merchantId.getValue(),
                 userId.getValue(),
                 adminRole.name(),
-                adminRole.authorities(),
                 true,
                 MemberStatus.ACTIVE.name(),
                 null,
@@ -106,6 +105,79 @@ public class MerchantMember extends AggregateRoot<Id> {
                 now
         ));
         return member;
+    }
+
+    public static MerchantMember activateFromInvitation(
+            Id id,
+            Id merchantId,
+            Id userId,
+            MerchantRole role,
+            Id invitedBy,
+            Instant now
+    ) {
+        MerchantRole requiredRole = Objects.requireNonNull(role, "role is required");
+        MerchantMember member = new MerchantMember(
+                id,
+                merchantId,
+                userId,
+                requiredRole,
+                MemberStatus.ACTIVE,
+                invitedBy,
+                null,
+                now,
+                now,
+                now,
+                0,
+                AccessProvisioningStatus.ACTIVE,
+                null
+        );
+        String invitedByValue = invitedBy == null ? null : invitedBy.getValue();
+        member.addEvent(new MerchantMemberCreatedEvent(
+                id.getValue(),
+                merchantId.getValue(),
+                userId.getValue(),
+                requiredRole.name(),
+                requiredRole.isAdmin(),
+                MemberStatus.ACTIVE.name(),
+                invitedByValue,
+                1,
+                now
+        ));
+        return member;
+    }
+
+    public void reactivateFromInvitation(
+            MerchantRole newRole,
+            Id newInvitedBy,
+            Instant now
+    ) {
+        if (status != MemberStatus.REMOVED) {
+            throw new MerchantDomainException(
+                    new MerchantDomainError.InvalidMemberStatusTransition(status.name(), MemberStatus.ACTIVE.name()),
+                    "Only REMOVED members can be reactivated from an invitation"
+            );
+        }
+        MerchantRole requiredRole = Objects.requireNonNull(newRole, "role is required");
+        this.role = requiredRole;
+        this.status = MemberStatus.ACTIVE;
+        this.invitedBy = newInvitedBy;
+        this.invitationExpiresAt = null;
+        this.joinedAt = now;
+        this.updatedAt = now;
+        this.accessProvisioningStatus = AccessProvisioningStatus.ACTIVE;
+        this.accessProvisioningError = null;
+        String invitedByValue = newInvitedBy == null ? null : newInvitedBy.getValue();
+        addEvent(new MerchantMemberCreatedEvent(
+                getId().getValue(),
+                merchantId.getValue(),
+                userId.getValue(),
+                requiredRole.name(),
+                requiredRole.isAdmin(),
+                MemberStatus.ACTIVE.name(),
+                invitedByValue,
+                version + 1,
+                now
+        ));
     }
 
     public static MerchantMember invite(
@@ -145,7 +217,6 @@ public class MerchantMember extends AggregateRoot<Id> {
                 merchantId.getValue(),
                 userId.getValue(),
                 role.name(),
-                role.authorities(),
                 role.isAdmin(),
                 MemberStatus.INVITED.name(),
                 invitedBy.getValue(),
@@ -189,7 +260,6 @@ public class MerchantMember extends AggregateRoot<Id> {
                 merchantId.getValue(),
                 userId.getValue(),
                 requiredRole.name(),
-                requiredRole.authorities(),
                 requiredRole.isAdmin(),
                 MemberStatus.INVITED.name(),
                 requiredInviter.getValue(),
@@ -227,7 +297,6 @@ public class MerchantMember extends AggregateRoot<Id> {
                 userId.getValue(),
                 null,
                 role.name(),
-                role.authorities(),
                 version + 1,
                 now
         ));
@@ -254,7 +323,6 @@ public class MerchantMember extends AggregateRoot<Id> {
                 userId.getValue(),
                 previousRole.name(),
                 newRole.name(),
-                newRole.authorities(),
                 version + 1,
                 now
         ));
@@ -302,10 +370,6 @@ public class MerchantMember extends AggregateRoot<Id> {
 
     public boolean isAdmin() {
         return role != null && role.isAdmin();
-    }
-
-    public boolean hasAuthority(String authorityCode) {
-        return role != null && role.hasAuthority(authorityCode);
     }
 
     public boolean isExpired(Instant now) {

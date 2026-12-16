@@ -31,6 +31,7 @@ import com.identity.adapter.persistence.repository.jpa.*;
 import com.identity.adapter.persistence.security.BcryptPasswordHasher;
 import com.identity.adapter.persistence.specification.jpa.SecurityManifestWaitingSpecification;
 import com.identity.application.port.outbound.AccessAssignmentQueryPort;
+import com.identity.application.port.outbound.AccessInvitationQueryPort;
 import com.identity.application.port.outbound.IdentityLookupQueryPort;
 import com.identity.application.port.outbound.RoleDeclarationQueryPort;
 import com.identity.application.port.outbound.RoleQueryPort;
@@ -252,6 +253,14 @@ public class IdentityPersistenceConfig {
             @Qualifier("identityPersistenceExecutor") PersistenceExecutor executor
     ) {
         return new AccessInvitationRepositoryAdapter(invitations, assembler, domainEventProducer, executor);
+    }
+
+    @Bean
+    public AccessInvitationQueryPort accessInvitationQueryPort(
+            AccessInvitationJpaRepository invitations,
+            @Qualifier("identityPersistenceExecutor") PersistenceExecutor executor
+    ) {
+        return new AccessInvitationQueryAdapter(invitations, executor);
     }
 
     @Bean

@@ -503,7 +503,7 @@ class OnboardingScopeEnforcementTest {
                 Instant.parse("2026-12-13T00:00:00Z"),
                 1L
         );
-        when(acceptInvitationMapper.toCommand("mer-1", "mem-1", "plat-1")).thenReturn(acceptCmd);
+        when(acceptInvitationMapper.toCommand("mer-1", "mem-1", "plat-1", "seller@grab.test")).thenReturn(acceptCmd);
         when(commandBus.dispatch(acceptCmd)).thenReturn(memberResult);
         when(acceptInvitationMapper.toResponse(memberResult)).thenReturn(memberResponse);
 
@@ -513,7 +513,7 @@ class OnboardingScopeEnforcementTest {
                         .header("Authorization", "Bearer tok-onboard"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value("plat-1"));
-        verify(acceptInvitationMapper).toCommand("mer-1", "mem-1", "plat-1");
+        verify(acceptInvitationMapper).toCommand("mer-1", "mem-1", "plat-1", "seller@grab.test");
 
         String invitePayload = """
                 {

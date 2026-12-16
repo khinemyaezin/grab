@@ -7,10 +7,17 @@ import com.merchant.application.model.write.MerchantMemberResult;
 import com.merchant.application.model.write.RemoveMerchantMemberCommand;
 import org.mapstruct.Mapper;
 
+import java.util.Set;
+
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class RemoveMerchantMemberHttpMapper {
 
-    public abstract RemoveMerchantMemberCommand toCommand(String merchantId, String memberId, String actorId);
+    public abstract RemoveMerchantMemberCommand toCommand(
+            String merchantId,
+            String memberId,
+            String actorId,
+            Set<String> actorRoleCodes
+    );
 
     public abstract MemberHttpResponse toResponse(MerchantMemberResult result);
 }

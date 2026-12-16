@@ -80,8 +80,16 @@ public class AccessInvitation extends AggregateRoot<Id> {
                 invitedBy, InvitationStatus.PENDING, now, expiresAt, null, now
         );
         invitation.addEvent(new AccessInvitationChangedEvent(
-                id, inviteeEmail.value(), invitation.roleCode,
-                scope.key().value(), scope.scopeId(), null, InvitationStatus.PENDING, now
+                id,
+                inviteeEmail.value(),
+                invitation.roleCode,
+                scope.key().value(),
+                scope.scopeId(),
+                invitedBy,
+                null,
+                null,
+                InvitationStatus.PENDING,
+                now
         ));
         return invitation;
     }
@@ -134,8 +142,16 @@ public class AccessInvitation extends AggregateRoot<Id> {
 
     private void addChangedEvent(InvitationStatus previous, Instant occurredAt) {
         addEvent(new AccessInvitationChangedEvent(
-                getId(), inviteeEmail.value(), roleCode,
-                scope.key().value(), scope.scopeId(), previous, status, occurredAt
+                getId(),
+                inviteeEmail.value(),
+                roleCode,
+                scope.key().value(),
+                scope.scopeId(),
+                invitedBy,
+                acceptedBy,
+                previous,
+                status,
+                occurredAt
         ));
     }
 

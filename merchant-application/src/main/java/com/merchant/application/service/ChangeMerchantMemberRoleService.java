@@ -94,7 +94,7 @@ public class ChangeMerchantMemberRoleService implements ChangeMerchantMemberRole
                         new MerchantServiceError.MerchantRoleNotFound(roleCode),
                         "Assignable merchant role not found: " + roleCode
                 ));
-        return MerchantRole.of(found.roleCode(), found.authorityCodes());
+        return MerchantRole.of(found.roleCode());
     }
 
     private String resolveEmail(String userId) {

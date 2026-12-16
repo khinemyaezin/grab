@@ -2,6 +2,7 @@ package com.grab.service.account.merchant.internal.config;
 
 import com.grab.framework.id.IdGenerator;
 import com.merchant.application.port.inbound.AcceptMerchantMemberInvitationUseCase;
+import com.merchant.application.port.inbound.ActivateMerchantMemberFromInvitationUseCase;
 import com.merchant.application.port.inbound.AutoApproveMerchantApplicationUseCase;
 import com.merchant.application.port.inbound.ChangeMerchantLifecycleUseCase;
 import com.merchant.application.port.inbound.ChangeMerchantMemberRoleUseCase;
@@ -25,6 +26,7 @@ import com.merchant.application.port.inbound.SubmitMerchantApplicationUseCase;
 import com.merchant.application.port.inbound.SyncMerchantMemberRoleAccessUseCase;
 import com.merchant.application.port.inbound.UpdateMerchantProfileUseCase;
 import com.merchant.application.port.inbound.UpdateStorefrontProfileUseCase;
+import com.merchant.application.port.outbound.IdentityAccessInvitationPort;
 import com.merchant.application.port.outbound.IdentityAccessManagementPort;
 import com.merchant.application.port.outbound.MerchantAccountQueryPort;
 import com.merchant.application.port.outbound.MerchantMemberQueryPort;
@@ -33,6 +35,7 @@ import com.merchant.application.port.outbound.MerchantUserDirectoryPort;
 import com.merchant.application.port.outbound.PrimaryMarketRegionPort;
 import com.merchant.application.port.outbound.StorefrontQueryPort;
 import com.merchant.application.service.AcceptMerchantMemberInvitationService;
+import com.merchant.application.service.ActivateMerchantMemberFromInvitationService;
 import com.merchant.application.service.AutoApproveMerchantApplicationService;
 import com.merchant.application.service.ChangeMerchantLifecycleService;
 import com.merchant.application.service.ChangeMerchantMemberRoleService;
@@ -207,16 +210,28 @@ public class MerchantUseCaseConfig {
             MerchantMemberRepository members,
             IdGenerator ids,
             MerchantUserDirectoryPort userDirectory,
-            MerchantRoleDirectoryPort roleDirectory
+            MerchantRoleDirectoryPort roleDirectory,
+            IdentityAccessInvitationPort invitationPort
     ) {
-        return new InviteMerchantMemberService(merchants, members, ids, userDirectory, roleDirectory);
+        return new InviteMerchantMemberService(merchants, members, ids, userDirectory, roleDirectory, invitationPort);
     }
 
     @Bean
     public AcceptMerchantMemberInvitationUseCase acceptMerchantMemberInvitationUseCase(
-            MerchantMemberRepository members
+            MerchantMemberRepository members,
+            IdentityAccessInvitationPort invitationPort,
+            IdGenerator ids,
+            MerchantUserDirectoryPort userDirectory
     ) {
-        return new AcceptMerchantMemberInvitationService(members);
+        return new AcceptMerchantMemberInvitationService(members, invitationPort, ids, userDirectory);
+    }
+
+    @Bean
+    public ActivateMerchantMemberFromInvitationUseCase activateMerchantMemberFromInvitationUseCase(
+            MerchantMemberRepository members,
+            IdGenerator ids
+    ) {
+        return new ActivateMerchantMemberFromInvitationService(members, ids);
     }
 
     @Bean
@@ -234,24 +249,32 @@ public class MerchantUseCaseConfig {
     public RemoveMerchantMemberUseCase removeMerchantMemberUseCase(
             MerchantAccountRepository merchants,
             MerchantMemberRepository members,
-            MerchantOwnershipPolicy ownershipPolicy
+            MerchantOwnershipPolicy ownershipPolicy,
+            IdentityAccessInvitationPort invitationPort
     ) {
-        return new RemoveMerchantMemberService(merchants, members, ownershipPolicy);
+        return new RemoveMerchantMemberService(merchants, members, ownershipPolicy, invitationPort);
     }
 
     @Bean
     public ListMerchantMembersUseCase listMerchantMembersUseCase(
             MerchantMemberQueryPort memberQueryPort,
-            MerchantUserDirectoryPort userDirectory
+            MerchantUserDirectoryPort userDirectory,
+            IdentityAccessInvitationPort invitationPort
     ) {
-        return new ListMerchantMembersService(memberQueryPort, userDirectory);
+        return new ListMerchantMembersService(memberQueryPort, userDirectory, invitationPort);
     }
 
     @Bean
     public ListMyPendingInvitationsUseCase listMyPendingInvitationsUseCase(
-            MerchantMemberQueryPort memberQueryPort
+            MerchantAccountQueryPort merchantAccountQueryPort,
+            MerchantUserDirectoryPort userDirectory,
+            IdentityAccessInvitationPort invitationPort
     ) {
-        return new ListMyPendingInvitationsService(memberQueryPort);
+        return new ListMyPendingInvitationsService(
+                merchantAccountQueryPort,
+                userDirectory,
+                invitationPort
+        );
     }
 
     @Bean

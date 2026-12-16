@@ -36,7 +36,7 @@ public class IdentityAccessManagementAdapter implements IdentityAccessManagement
                 request.roleCode(),
                 request.scopeKey(),
                 request.scopeId(),
-                request.authorityCodes()
+                Set.of()
         );
         commandBus.dispatch(command);
     }

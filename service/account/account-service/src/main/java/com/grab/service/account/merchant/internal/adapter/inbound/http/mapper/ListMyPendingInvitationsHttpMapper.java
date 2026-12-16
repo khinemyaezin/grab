@@ -10,7 +10,7 @@ import org.mapstruct.Mapper;
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class ListMyPendingInvitationsHttpMapper {
 
-    public abstract ListMyPendingInvitationsQuery toQuery(String userId);
+    public abstract ListMyPendingInvitationsQuery toQuery(String userId, String userEmail);
 
     public abstract MerchantInvitationHttpResponse toResponse(MerchantInvitationResult result);
 }

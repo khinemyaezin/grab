@@ -20,6 +20,7 @@ public sealed interface IdentityServiceError extends MessageSource permits
         IdentityServiceError.AccessContextSelectionRequired,
         IdentityServiceError.AccessContextSelectionInvalid,
         IdentityServiceError.AccessInvitationNotFound,
+        IdentityServiceError.AccessInvitationExists,
         IdentityServiceError.InvalidCredentials,
         IdentityServiceError.AuthorityDelegationForbidden {
 
@@ -269,6 +270,27 @@ public sealed interface IdentityServiceError extends MessageSource permits
         @Override
         public Map<String, Object> args() {
             return Map.of();
+        }
+    }
+
+    record AccessInvitationExists(String inviteeEmail, String scopeKey, String scopeId) implements IdentityServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.CONFLICT;
+        }
+
+        @Override
+        public String code() {
+            return "idt.service.access_invitation.exists";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of(
+                    "inviteeEmail", inviteeEmail,
+                    "scopeKey", scopeKey,
+                    "scopeId", scopeId
+            );
         }
     }
 

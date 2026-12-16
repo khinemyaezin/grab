@@ -13,7 +13,6 @@ public abstract class MerchantMemberEntityMapper {
     @Mapping(source = "id", target = "uuid")
     @Mapping(source = "merchantId", target = "merchantId")
     @Mapping(ignore = true, target = "role")
-    @Mapping(ignore = true, target = "authorities")
     @Mapping(source = "status", target = "status")
     @Mapping(source = "accessProvisioningStatus", target = "accessProvisioningStatus")
     @Mapping(source = "accessProvisioningError", target = "accessProvisioningError")

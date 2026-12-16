@@ -79,7 +79,7 @@ public class MerchantMembershipHttpAdapter {
                 request.role(),
                 request.expiresAt()
         );
-        InviteMerchantMemberCommand command = inviteMemberMapper.toCommand(normalized);
+        InviteMerchantMemberCommand command = inviteMemberMapper.toCommand(normalized, actor.roles());
         MerchantMemberResult result = commandBus.dispatch(command);
         MemberHttpResponse response = inviteMemberMapper.toResponse(result);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -91,8 +91,9 @@ public class MerchantMembershipHttpAdapter {
             @PathVariable String memberId,
             @AuthenticationPrincipal AuthenticatedActor actor) {
         String authenticatedUserId = actor.platformUserId();
+        String authenticatedEmail = actor.email();
         AcceptMerchantMemberInvitationCommand command = acceptInvitationMapper.toCommand(
-                merchantId, memberId, authenticatedUserId
+                merchantId, memberId, authenticatedUserId, authenticatedEmail
         );
         MerchantMemberResult result = commandBus.dispatch(command);
         MemberHttpResponse response = acceptInvitationMapper.toResponse(result);
@@ -124,7 +125,7 @@ public class MerchantMembershipHttpAdapter {
             @AuthenticationPrincipal AuthenticatedActor actor) {
         String authenticatedUserId = actor.platformUserId();
         RemoveMerchantMemberCommand command = removeMemberMapper.toCommand(
-                merchantId, memberId, authenticatedUserId);
+                merchantId, memberId, authenticatedUserId, actor.roles());
         MerchantMemberResult result = commandBus.dispatch(command);
         MemberHttpResponse response = removeMemberMapper.toResponse(result);
         return ResponseEntity.ok(response);

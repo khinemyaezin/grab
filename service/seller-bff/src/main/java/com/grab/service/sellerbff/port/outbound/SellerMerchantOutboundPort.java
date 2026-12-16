@@ -37,6 +37,8 @@ public interface SellerMerchantOutboundPort {
 
     MerchantMemberOutboundResult acceptInvitation(String merchantId, String memberId, String actorId);
 
+    MerchantMemberOutboundResult acceptInvitationByToken(String invitationId, String acceptanceToken);
+
     MerchantMemberOutboundResult updateMemberRole(UpdateMemberRoleRecord record);
 
     MerchantMemberOutboundResult removeMember(String merchantId, String memberId, String actorId);

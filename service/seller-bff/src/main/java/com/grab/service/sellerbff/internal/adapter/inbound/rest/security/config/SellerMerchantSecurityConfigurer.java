@@ -34,7 +34,8 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
         access.requestMatchers(POST, "/api/v1/merchants/applications",
                         "/api/v1/merchants/applications/c2c",
                         "/api/v1/merchants/applications/business",
-                        "/api/v1/merchants/applications/{applicationId}/submit")
+                        "/api/v1/merchants/applications/{applicationId}/submit",
+                        "/api/v1/merchants/invitations/accept")
                 .authenticated();
         access.requestMatchers(GET, "/api/v1/merchants/{merchantId}")
                 .authenticated();

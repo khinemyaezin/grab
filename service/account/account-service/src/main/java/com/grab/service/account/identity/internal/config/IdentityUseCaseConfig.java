@@ -23,6 +23,8 @@ import com.identity.application.port.inbound.GrantAccessUseCase;
 import com.identity.application.port.inbound.IdentityLookupUseCase;
 import com.identity.application.port.inbound.ListAccessAssignmentsUseCase;
 import com.identity.application.port.inbound.ListAccessContextsUseCase;
+import com.identity.application.port.inbound.ListPendingAccessInvitationsByEmailUseCase;
+import com.identity.application.port.inbound.ListPendingAccessInvitationsByScopeUseCase;
 import com.identity.application.port.inbound.ListRolesUseCase;
 import com.identity.application.port.inbound.ListUsersUseCase;
 import com.identity.application.port.inbound.LinkExternalIdentityUseCase;
@@ -43,6 +45,7 @@ import com.identity.application.port.inbound.SwitchAccessContextUseCase;
 import com.identity.application.port.inbound.UpdateExternalUserUseCase;
 import com.identity.application.port.inbound.UpdateScopeDisplayUseCase;
 import com.identity.application.port.outbound.AccessAssignmentQueryPort;
+import com.identity.application.port.outbound.AccessInvitationQueryPort;
 import com.identity.application.port.outbound.EventDeliveryIdPort;
 import com.identity.application.port.outbound.IdentityLookupQueryPort;
 import com.identity.application.port.outbound.RoleDeclarationQueryPort;
@@ -72,6 +75,8 @@ import com.identity.application.service.GrantAccessService;
 import com.identity.application.service.IdentityLookupService;
 import com.identity.application.service.ListAccessAssignmentsService;
 import com.identity.application.service.ListAccessContextsService;
+import com.identity.application.service.ListPendingAccessInvitationsByEmailService;
+import com.identity.application.service.ListPendingAccessInvitationsByScopeService;
 import com.identity.application.service.ListRolesService;
 import com.identity.application.service.ListUsersService;
 import com.identity.application.service.LinkExternalIdentityService;
@@ -125,8 +130,8 @@ public class IdentityUseCaseConfig {
     }
 
     @Bean
-    public RoleDelegationPolicy roleDelegationPolicy(RoleDelegationRuleRepository rules) {
-        return new RuleBasedRoleDelegationPolicy(rules);
+    public RoleDelegationPolicy roleDelegationPolicy(RoleDelegationRuleRepository rules, RoleRepository roles) {
+        return new RuleBasedRoleDelegationPolicy(rules, roles);
     }
 
     @Bean
@@ -208,6 +213,20 @@ public class IdentityUseCaseConfig {
             SecurityCatalogRepository catalogs
     ) {
         return new CreateAccessInvitationService(catalogs, roles, users, invitations, delegationPolicy, invitationTokens, ids);
+    }
+
+    @Bean
+    public ListPendingAccessInvitationsByEmailUseCase listPendingAccessInvitationsByEmailUseCase(
+            AccessInvitationQueryPort queryPort
+    ) {
+        return new ListPendingAccessInvitationsByEmailService(queryPort);
+    }
+
+    @Bean
+    public ListPendingAccessInvitationsByScopeUseCase listPendingAccessInvitationsByScopeUseCase(
+            AccessInvitationQueryPort queryPort
+    ) {
+        return new ListPendingAccessInvitationsByScopeService(queryPort);
     }
 
     @Bean

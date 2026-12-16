@@ -12,12 +12,14 @@ import com.merchant.domain.port.outbound.MerchantMemberRepository;
 import com.merchant.domain.valueobject.MerchantRole;
 import com.merchant.application.model.write.MerchantMemberResult;
 import com.merchant.application.model.write.RemoveMerchantMemberCommand;
+import com.merchant.application.port.outbound.IdentityAccessInvitationPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,14 +36,16 @@ class RemoveMerchantMemberServiceTest {
 
     private MerchantAccountRepository merchants;
     private MerchantMemberRepository members;
+    private IdentityAccessInvitationPort invitationPort;
     private RemoveMerchantMemberService service;
 
     @BeforeEach
     void setUp() {
         merchants = Mockito.mock(MerchantAccountRepository.class);
         members = Mockito.mock(MerchantMemberRepository.class);
+        invitationPort = Mockito.mock(IdentityAccessInvitationPort.class);
         MerchantOwnershipPolicy ownershipPolicy = new MerchantOwnershipPolicy();
-        service = new RemoveMerchantMemberService(merchants, members, ownershipPolicy);
+        service = new RemoveMerchantMemberService(merchants, members, ownershipPolicy, invitationPort);
 
         MerchantAccount merchant = MerchantAccount.startDraft(
                 merchantId, applicantId, MerchantType.THIRD_PARTY, "SG", "Test Store", now
@@ -59,7 +63,9 @@ class RemoveMerchantMemberServiceTest {
         when(members.findById(targetMemberId)).thenReturn(Optional.of(soleAdmin));
         when(members.countActiveAdmins(merchantId)).thenReturn(1L);
 
-        RemoveMerchantMemberCommand command = new RemoveMerchantMemberCommand(merchantId, targetMemberId, applicantId);
+        RemoveMerchantMemberCommand command = new RemoveMerchantMemberCommand(
+                merchantId, targetMemberId, applicantId, Set.of()
+        );
 
         assertThatThrownBy(() -> service.execute(command))
                 .isInstanceOf(MerchantDomainException.class);
@@ -74,7 +80,9 @@ class RemoveMerchantMemberServiceTest {
         when(members.findById(targetMemberId)).thenReturn(Optional.of(invitedAdmin));
         when(members.countActiveAdmins(merchantId)).thenReturn(1L);
 
-        RemoveMerchantMemberCommand command = new RemoveMerchantMemberCommand(merchantId, targetMemberId, applicantId);
+        RemoveMerchantMemberCommand command = new RemoveMerchantMemberCommand(
+                merchantId, targetMemberId, applicantId, Set.of()
+        );
         MerchantMemberResult result = service.execute(command);
 
         assertThat(result.status()).isEqualTo("REMOVED");
@@ -89,7 +97,9 @@ class RemoveMerchantMemberServiceTest {
         when(members.findById(targetMemberId)).thenReturn(Optional.of(secondAdmin));
         when(members.countActiveAdmins(merchantId)).thenReturn(2L);
 
-        RemoveMerchantMemberCommand command = new RemoveMerchantMemberCommand(merchantId, targetMemberId, applicantId);
+        RemoveMerchantMemberCommand command = new RemoveMerchantMemberCommand(
+                merchantId, targetMemberId, applicantId, Set.of()
+        );
         MerchantMemberResult result = service.execute(command);
 
         assertThat(result.status()).isEqualTo("REMOVED");

@@ -13,8 +13,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-import java.util.Set;
-
 @Component
 public class MerchantMemberAccessSyncListener {
     private static final Logger log = Loggers.getLogger(MerchantMemberAccessSyncListener.class);
@@ -40,7 +38,6 @@ public class MerchantMemberAccessSyncListener {
         Id merchantId = idGenerator.convertIdFrom(merchantIdString);
         String previousRole = event.previousRole();
         String newRole = event.newRole();
-        Set<String> authorities = event.authorities();
         log.info(
                 "Dispatching role access sync for memberId={} userId={} in merchantId={} from {} to {}",
                 memberIdString,
@@ -54,8 +51,7 @@ public class MerchantMemberAccessSyncListener {
                 memberId,
                 userId,
                 previousRole,
-                newRole,
-                authorities
+                newRole
         );
         commandBus.dispatch(command);
     }

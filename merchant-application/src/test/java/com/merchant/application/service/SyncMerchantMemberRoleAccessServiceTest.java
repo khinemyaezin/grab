@@ -11,8 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
-import java.util.Set;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 
@@ -34,14 +32,12 @@ class SyncMerchantMemberRoleAccessServiceTest {
         Id userId = new CommonId("usr-1");
         String previousRole = "OPERATOR";
         String newRole = "ANALYST";
-        Set<String> authorities = Set.of("PRODUCT_READ");
         SyncMerchantMemberRoleAccessCommand command = new SyncMerchantMemberRoleAccessCommand(
                 merchantId,
                 memberId,
                 userId,
                 previousRole,
-                newRole,
-                authorities
+                newRole
         );
 
         service.execute(command);
@@ -54,6 +50,5 @@ class SyncMerchantMemberRoleAccessServiceTest {
         assertThat(captured.roleCode()).isEqualTo("ANALYST");
         assertThat(captured.scopeKey()).isEqualTo(MerchantAdminAccessProfile.MERCHANT_SCOPE_KEY);
         assertThat(captured.scopeId()).isEqualTo("mer-1");
-        assertThat(captured.authorityCodes()).containsExactly("PRODUCT_READ");
     }
 }

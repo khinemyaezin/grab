@@ -1,24 +1,27 @@
 package com.identity.application.service;
 
-import com.identity.application.port.inbound.CreateAccessInvitationUseCase;
-
 import com.grab.framework.id.IdGenerator;
-import com.identity.application.model.write.AccessInvitationResult;
-import com.identity.application.model.write.CreateAccessInvitationCommand;
+import com.identity.domain.valueobject.ScopeHierarchy;
 import com.identity.application.exception.IdentityServiceError;
 import com.identity.application.exception.IdentityServiceException;
-import com.identity.domain.service.InvitationTokenService;
+import com.identity.application.model.write.AccessInvitationResult;
+import com.identity.application.model.write.CreateAccessInvitationCommand;
+import com.identity.application.port.inbound.CreateAccessInvitationUseCase;
 import com.identity.domain.aggregate.AccessInvitation;
 import com.identity.domain.aggregate.Role;
+import com.identity.domain.aggregate.SecurityCatalog;
 import com.identity.domain.aggregate.User;
+import com.identity.domain.policy.RoleDelegationPolicy;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.RoleRepository;
+import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.port.outbound.UserRepository;
-import com.identity.domain.policy.RoleDelegationPolicy;
+import com.identity.domain.service.InvitationTokenService;
 import com.identity.domain.valueobject.AccessScope;
 import com.identity.domain.valueobject.Email;
 import lombok.RequiredArgsConstructor;
-import com.identity.domain.port.outbound.SecurityCatalogRepository;
+
+import java.time.Instant;
 
 @RequiredArgsConstructor
 public class CreateAccessInvitationService implements CreateAccessInvitationUseCase {
@@ -30,6 +33,7 @@ public class CreateAccessInvitationService implements CreateAccessInvitationUseC
     private final InvitationTokenService invitationTokens;
     private final IdGenerator ids;
 
+    @Override
     public AccessInvitationResult execute(CreateAccessInvitationCommand command) {
         Role role = roles.findByCode(command.roleCode()).orElseThrow(() ->
                 new IdentityServiceException(
@@ -45,31 +49,36 @@ public class CreateAccessInvitationService implements CreateAccessInvitationUseC
                 )
         );
         AccessScope scope = AccessScope.from(command.scopeKey(), command.scopeId());
-        var catalog = catalogs.loadForUpdate();
-        var hierarchy = catalog.hierarchy();
+        SecurityCatalog catalog = catalogs.loadForUpdate();
+        ScopeHierarchy hierarchy = catalog.hierarchy();
         AccessScope actorScope = AccessScope.from(command.actorScopeKey(), command.actorScopeId());
         actorScope.requireEncompasses(scope, hierarchy);
         delegationPolicy.requireCanDelegate(command.actorRoleCodes(), command.roleCode());
+        Email inviteeEmail = new Email(command.inviteeEmail());
+        Instant now = Instant.now();
+        if (invitations.existsPending(inviteeEmail, scope, now)) {
+            throw new IdentityServiceException(
+                    new IdentityServiceError.AccessInvitationExists(
+                            inviteeEmail.value(),
+                            scope.key().value(),
+                            scope.scopeId()
+                    ),
+                    "Pending access invitation already exists for this email and scope"
+            );
+        }
         String acceptanceToken = invitationTokens.generate();
-        AccessInvitation saved = invitations.save(AccessInvitation.create(
+        String tokenHash = invitationTokens.hash(acceptanceToken);
+        AccessInvitation created = AccessInvitation.create(
                 ids.generateId(),
-                new Email(command.inviteeEmail()),
+                inviteeEmail,
                 command.roleCode(),
                 scope,
-                invitationTokens.hash(acceptanceToken),
+                tokenHash,
                 command.invitedBy(),
                 inviter.getEmail(),
                 command.expiresAt()
-        ));
-        return new AccessInvitationResult(
-                saved.getId().getValue(),
-                saved.getInviteeEmail().value(),
-                saved.getRoleCode(),
-                saved.getScope().key().value(),
-                saved.getScope().scopeId(),
-                saved.getStatus().name(),
-                saved.getExpiresAt().toString(),
-                acceptanceToken
         );
+        AccessInvitation saved = invitations.save(created);
+        return AccessInvitationResult.from(saved, acceptanceToken);
     }
 }

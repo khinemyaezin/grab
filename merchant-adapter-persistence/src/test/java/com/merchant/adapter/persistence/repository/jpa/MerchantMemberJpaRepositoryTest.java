@@ -125,7 +125,6 @@ class MerchantMemberJpaRepositoryTest extends RepositoryTestConfig {
         entity.setMerchantId(merchantId);
         entity.setUserId(userId);
         entity.setRole(role);
-        entity.setAuthorities(Set.of("AUTH_1"));
         entity.setStatus(status);
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);

@@ -7,12 +7,19 @@ import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.write.InviteMerchantMemberCommand;
 import com.merchant.application.model.write.MerchantMemberResult;
 import com.merchant.application.port.inbound.InviteMerchantMemberUseCase;
+import com.merchant.application.port.outbound.IdentityAccessInvitationPort;
+import com.merchant.application.port.outbound.IdentityAccessInvitationPort.CreateInvitationRequest;
+import com.merchant.application.port.outbound.IdentityAccessInvitationPort.InvitationEntry;
 import com.merchant.application.port.outbound.MerchantRoleDirectoryPort;
 import com.merchant.application.port.outbound.MerchantRoleDirectoryPort.RoleDirectoryEntry;
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort;
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort.UserDirectoryEntry;
+import com.merchant.application.security.MerchantAdminAccessProfile;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
+import com.merchant.domain.enums.AccessProvisioningStatus;
+import com.merchant.domain.enums.MemberStatus;
 import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
@@ -20,27 +27,24 @@ import com.merchant.domain.port.outbound.MerchantMemberRepository;
 import com.merchant.domain.valueobject.MerchantRole;
 import lombok.RequiredArgsConstructor;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
 @RequiredArgsConstructor
 public class InviteMerchantMemberService implements InviteMerchantMemberUseCase {
+    private static final Duration DEFAULT_INVITATION_TTL = Duration.ofDays(7);
+
     private final MerchantAccountRepository merchants;
     private final MerchantMemberRepository members;
     private final IdGenerator ids;
     private final MerchantUserDirectoryPort userDirectory;
     private final MerchantRoleDirectoryPort roleDirectory;
-
-    public InviteMerchantMemberService(
-            MerchantAccountRepository merchants,
-            MerchantMemberRepository members,
-            IdGenerator ids
-    ) {
-        this(merchants, members, ids, null, null);
-    }
+    private final IdentityAccessInvitationPort invitationPort;
 
     @Override
     public MerchantMemberResult execute(InviteMerchantMemberCommand command) {
@@ -62,30 +66,65 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
 
         MerchantRole requestedRole = command.role();
         MerchantRole resolvedRole = resolveRole(requestedRole);
-        requireCanInvite(merchant, command.actorId(), resolvedRole);
+        Set<String> actorRoles = requireCanInvite(merchant, command.actorId(), resolvedRole, command.actorRoleCodes());
+
+        Instant now = Instant.now();
+        Instant expiresAt = resolveExpiresAt(command.expiresAt(), now);
 
         ResolvedTarget target = resolveTarget(command);
         Id targetUserId = target.userId();
-
-        Instant now = Instant.now();
-        Optional<MerchantMember> existingOptional = members.findByMerchantIdAndUserId(merchantId, targetUserId);
-        if (existingOptional.isPresent()) {
-            MerchantMember existingMember = existingOptional.get();
-            if (!existingMember.isRemoved()) {
-                throw new MerchantDomainException(
-                        new MerchantDomainError.DuplicateMerchantMember(
-                                merchantId.getValue(),
-                                targetUserId.getValue()
-                        ),
-                        "User is already a member of this merchant"
-                );
-            }
-            existingMember.reinvite(resolvedRole, command.actorId(), command.expiresAt(), now);
-            MerchantMember reinvited = members.save(existingMember);
-            return MerchantMemberResult.from(reinvited, target.email());
+        if (targetUserId != null) {
+            ensureNotActiveMember(merchantId, targetUserId);
         }
 
-        if (members.existsActiveOrInvitedByMerchantIdAndUserId(merchantId, targetUserId)) {
+        IdentityAccessInvitationPort requiredInvitationPort = Objects.requireNonNull(
+                invitationPort,
+                "IdentityAccessInvitationPort is required"
+        );
+        String targetEmail = target.email();
+        if (targetEmail == null || targetEmail.isBlank()) {
+            throw new MerchantDomainException(
+                    new MerchantDomainError.InvalidField("email"),
+                    "Target email is required for invitation"
+            );
+        }
+
+        String roleCode = MerchantAdminAccessProfile.toRoleCode(resolvedRole.name());
+        CreateInvitationRequest invitationRequest = new CreateInvitationRequest(
+                targetEmail,
+                roleCode,
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+                merchantId.getValue(),
+                expiresAt,
+                command.actorId().getValue(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+                merchantId.getValue(),
+                actorRoles
+        );
+        InvitationEntry created = requiredInvitationPort.createInvitation(invitationRequest);
+        Instant createdAt = created.createdAt() != null ? created.createdAt() : now;
+        String resolvedUserId = targetUserId == null ? null : targetUserId.getValue();
+        return new MerchantMemberResult(
+                created.invitationId(),
+                merchantId.getValue(),
+                resolvedUserId,
+                created.inviteeEmail(),
+                created.roleCode(),
+                MemberStatus.INVITED.name(),
+                created.invitedBy(),
+                created.expiresAt(),
+                null,
+                createdAt,
+                createdAt,
+                0L,
+                AccessProvisioningStatus.PENDING.name(),
+                null
+        );
+    }
+
+    private void ensureNotActiveMember(Id merchantId, Id targetUserId) {
+        Optional<MerchantMember> existingOptional = members.findByMerchantIdAndUserId(merchantId, targetUserId);
+        if (existingOptional.isPresent() && existingOptional.get().isActive()) {
             throw new MerchantDomainException(
                     new MerchantDomainError.DuplicateMerchantMember(
                             merchantId.getValue(),
@@ -94,20 +133,19 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
                     "User is already a member of this merchant"
             );
         }
+    }
 
-        Id newMemberId = ids.generateId();
-        MerchantMember member = MerchantMember.invite(
-                newMemberId,
-                merchantId,
-                targetUserId,
-                resolvedRole,
-                command.actorId(),
-                command.expiresAt(),
-                now
-        );
-
-        MerchantMember saved = members.save(member);
-        return MerchantMemberResult.from(saved, target.email());
+    private Instant resolveExpiresAt(Instant suppliedExpiresAt, Instant now) {
+        if (suppliedExpiresAt == null) {
+            return now.plus(DEFAULT_INVITATION_TTL);
+        }
+        if (!suppliedExpiresAt.isAfter(now)) {
+            throw new MerchantDomainException(
+                    new MerchantDomainError.InvalidField("invitationExpiresAt"),
+                    "Invitation expiration must be in the future"
+            );
+        }
+        return suppliedExpiresAt;
     }
 
     private ResolvedTarget resolveTarget(InviteMerchantMemberCommand command) {
@@ -116,15 +154,15 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
         if (suppliedEmail != null && !suppliedEmail.isBlank()) {
             String normalizedEmail = suppliedEmail.trim().toLowerCase(Locale.ROOT);
             if (userDirectory == null) {
-                if (suppliedUserId == null) {
-                    throw userNotFoundByEmail(normalizedEmail);
-                }
                 return new ResolvedTarget(suppliedUserId, normalizedEmail);
             }
-            UserDirectoryEntry entry = userDirectory.findByEmail(normalizedEmail)
-                    .orElseThrow(() -> userNotFoundByEmail(normalizedEmail));
-            Id resolvedId = ids.convertIdFrom(entry.userId());
-            return new ResolvedTarget(resolvedId, entry.email());
+            Optional<UserDirectoryEntry> foundUser = userDirectory.findByEmail(normalizedEmail);
+            if (foundUser.isPresent()) {
+                UserDirectoryEntry entry = foundUser.get();
+                Id resolvedId = ids.convertIdFrom(entry.userId());
+                return new ResolvedTarget(resolvedId, entry.email());
+            }
+            return new ResolvedTarget(suppliedUserId, normalizedEmail);
         }
         if (suppliedUserId == null) {
             throw new MerchantDomainException(
@@ -133,6 +171,9 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
             );
         }
         String resolvedEmail = resolveEmailForUserId(suppliedUserId.getValue());
+        if (resolvedEmail == null || resolvedEmail.isBlank()) {
+            throw userNotFoundByEmail(suppliedUserId.getValue());
+        }
         return new ResolvedTarget(suppliedUserId, resolvedEmail);
     }
 
@@ -164,21 +205,33 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
                         new MerchantServiceError.MerchantRoleNotFound(roleCode),
                         "Assignable merchant role not found: " + roleCode
                 ));
-        return MerchantRole.of(found.roleCode(), found.authorityCodes());
+        return MerchantRole.of(found.roleCode());
     }
 
-    private void requireCanInvite(MerchantAccount merchant, Id actorId, MerchantRole targetRole) {
+    private Set<String> requireCanInvite(
+            MerchantAccount merchant,
+            Id actorId,
+            MerchantRole targetRole,
+            Set<String> suppliedActorRoles
+    ) {
         if (merchant.isApplicant(actorId)) {
-            return;
+            if (suppliedActorRoles != null && !suppliedActorRoles.isEmpty()) {
+                return suppliedActorRoles;
+            }
+            return Set.of(MerchantAdminAccessProfile.ADMIN_ROLE_CODE);
         }
 
         MerchantMember actorMember = members.findByMerchantIdAndUserId(merchant.getId(), actorId)
-                .filter(m -> m.getStatus().isActive())
+                .filter(member -> member.getStatus().isActive())
                 .orElseThrow(() -> unauthorized(actorId, "INVITE_MEMBER"));
 
         if (!actorMember.getRole().canManage(targetRole)) {
             throw unauthorized(actorId, "INVITE_ROLE_" + targetRole.name());
         }
+        if (suppliedActorRoles != null && !suppliedActorRoles.isEmpty()) {
+            return suppliedActorRoles;
+        }
+        return Set.of(MerchantAdminAccessProfile.toRoleCode(actorMember.getRole().name()));
     }
 
     private MerchantServiceException notFound(Id merchantId) {

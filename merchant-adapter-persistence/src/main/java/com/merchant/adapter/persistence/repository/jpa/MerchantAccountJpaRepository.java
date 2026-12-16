@@ -7,11 +7,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface MerchantAccountJpaRepository extends JpaRepository<MerchantAccountEntity, Long> {
     Optional<MerchantAccountEntity> findByUuid(String uuid);
+    List<MerchantAccountEntity> findByUuidIn(Collection<String> uuids);
     List<MerchantAccountEntity> findByApplicantUserIdOrderByCreatedAtDesc(String applicantUserId);
     List<MerchantAccountEntity> findByApplicantUserIdAndTypeOrderByCreatedAtDesc(String applicantUserId, MerchantType type);
     List<MerchantAccountEntity> findByStatusOrderByCreatedAt(MerchantStatus status);

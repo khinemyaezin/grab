@@ -2,12 +2,13 @@ package com.merchant.application.security;
 
 import com.grab.security.core.role.RoleDeclaration;
 import com.grab.security.core.role.RolePermissionReference;
+import com.merchant.domain.valueobject.MerchantRole;
 
 import java.util.List;
 import java.util.Map;
 
 public final class MerchantAdminAccessProfile {
-    public static final String ADMIN_ROLE_CODE = "MERCHANT_ADMIN";
+    public static final String ADMIN_ROLE_CODE = MerchantRole.MERCHANT_ADMIN;
     public static final String MERCHANT_SCOPE_KEY = MerchantScopeManifest.ACCOUNT_SCOPE_KEY;
 
     public static final RoleDeclaration DECLARATION = new RoleDeclaration(
