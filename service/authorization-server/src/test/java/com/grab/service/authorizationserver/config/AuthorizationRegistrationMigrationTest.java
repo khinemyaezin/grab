@@ -49,7 +49,11 @@ class AuthorizationRegistrationMigrationTest extends PostgreSqlTestContainer {
         JdbcRegisteredClientRepository registrations = new JdbcRegisteredClientRepository(jdbc);
         AuthorizationIssuerSecurityConfig config = new AuthorizationIssuerSecurityConfig();
         HttpSessionSelectedContextStore contextStore = new HttpSessionSelectedContextStore();
-        OAuth2AuthorizationService authorizations = config.authorizationService(jdbc, contextStore);
+        AuthorizationIssuerProperties settings = new AuthorizationIssuerProperties("https://id.example",
+                Duration.ofMinutes(15), Duration.ofDays(7), "http://localhost:8081", null, null, null, List.of(),
+                1500, 3000, 30, 60, Duration.ofDays(1), 6021278L);
+        JdbcGrantFamilyStoreAdapter store = new JdbcGrantFamilyStoreAdapter(jdbc, dataSource, settings);
+        OAuth2AuthorizationService authorizations = config.authorizationService(jdbc, contextStore, store);
         RegisteredClient legacy = RegisteredClient.withId("legacy-registration")
                 .clientId("portal")
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
@@ -81,10 +85,6 @@ class AuthorizationRegistrationMigrationTest extends PostgreSqlTestContainer {
                 digest, original.getId());
 
         Flyway.configure().dataSource(dataSource).locations(migrations).load().migrate();
-        AuthorizationIssuerProperties settings = new AuthorizationIssuerProperties("https://id.example",
-                Duration.ofMinutes(15), Duration.ofDays(7), "http://localhost:8081", null, null, null, List.of(),
-                1500, 3000, 30, 60, Duration.ofDays(1), 6021278L);
-        JdbcGrantFamilyStoreAdapter store = new JdbcGrantFamilyStoreAdapter(jdbc, dataSource, settings);
         Client portal = client("portal", "configured-registration", "portal-api", "https://portal.example/new");
         Client basic = client("basic", null, "basic-api", "https://basic.example/callback");
         AuthorizationClientPolicies clients = policies("prod", portal, basic);

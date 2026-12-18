@@ -33,6 +33,7 @@ class SellerOidcProviderHttpClientAdapterTest {
                 URI.create("http://localhost:5173/"),
                 null,
                 null,
+                null,
                 Duration.ofSeconds(2),
                 Duration.ofSeconds(6)
         );
@@ -55,5 +56,42 @@ class SellerOidcProviderHttpClientAdapterTest {
             assertThat(request.url()).isEqualTo(URI.create("http://localhost:9000/oauth2/revoke"));
             assertThat(request.headers().getFirst(HttpHeaders.AUTHORIZATION)).startsWith("Basic ");
         }
+
+        adapter.revokeScopeUserAuthorizations("user-1", "merchant.account", "scope-1");
+        assertThat(capturedRequests).hasSize(3);
+        assertThat(capturedRequests.get(2).url())
+                .isEqualTo(URI.create("http://localhost:9000/internal/v1/oauth2/revocations/scope-user"));
+    }
+
+    @Test
+    void usesConfiguredScopeUserRevocationEndpointWhenPresent() {
+        List<ClientRequest> capturedRequests = new ArrayList<>();
+        ExchangeFunction exchangeFunction = request -> {
+            capturedRequests.add(request);
+            return Mono.just(ClientResponse.create(HttpStatus.NO_CONTENT).build());
+        };
+        SellerOidcProviderProperties properties = new SellerOidcProviderProperties(
+                "http://localhost:9000",
+                "seller",
+                "secret",
+                URI.create("http://localhost:5173/"),
+                null,
+                null,
+                "http://authorization-server:9000/internal/v1/oauth2/revocations/scope-user",
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(6)
+        );
+        SellerOidcProviderHttpClientAdapter adapter = new SellerOidcProviderHttpClientAdapter(
+                properties,
+                WebClient.builder().exchangeFunction(exchangeFunction)
+        );
+
+        adapter.revokeScopeUserAuthorizations("user-1", "merchant.account", "scope-1");
+
+        assertThat(capturedRequests).hasSize(1);
+        assertThat(capturedRequests.getFirst().method()).isEqualTo(HttpMethod.POST);
+        assertThat(capturedRequests.getFirst().url())
+                .isEqualTo(URI.create("http://authorization-server:9000/internal/v1/oauth2/revocations/scope-user"));
+        assertThat(capturedRequests.getFirst().headers().getFirst(HttpHeaders.AUTHORIZATION)).startsWith("Basic ");
     }
 }

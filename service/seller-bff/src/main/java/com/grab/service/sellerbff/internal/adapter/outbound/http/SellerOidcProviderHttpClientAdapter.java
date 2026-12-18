@@ -76,11 +76,16 @@ public class SellerOidcProviderHttpClientAdapter implements SellerOidcProviderOu
     public void revokeScopeUserAuthorizations(String platformUserId, String scopeKey, String scopeId) {
         if (platformUserId == null || platformUserId.isBlank()
                 || scopeKey == null || scopeKey.isBlank()
-                || scopeId == null || scopeId.isBlank()
-                || properties.issuer() == null || properties.issuer().isBlank()) {
+                || scopeId == null || scopeId.isBlank()) {
             return;
         }
-        String endpoint = properties.issuer() + "/internal/v1/oauth2/revocations/scope-user";
+        String fallbackEndpoint = properties.issuer() == null || properties.issuer().isBlank()
+                ? null
+                : properties.issuer() + "/internal/v1/oauth2/revocations/scope-user";
+        String endpoint = firstNonBlank(properties.scopeUserRevocationEndpoint(), fallbackEndpoint);
+        if (endpoint == null) {
+            return;
+        }
         RevokeScopeUserPayload payload = new RevokeScopeUserPayload(platformUserId, scopeKey, scopeId);
         try {
             revocationWebClient.post()

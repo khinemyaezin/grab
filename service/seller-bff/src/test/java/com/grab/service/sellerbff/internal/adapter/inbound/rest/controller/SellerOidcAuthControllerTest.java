@@ -58,6 +58,7 @@ class SellerOidcAuthControllerTest {
                 URI.create("http://localhost:5173/"),
                 null,
                 null,
+                null,
                 Duration.ofSeconds(2),
                 Duration.ofSeconds(6)
         );

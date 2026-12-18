@@ -85,6 +85,7 @@ grab:
     user-info-endpoint: ${GRAB_SELLER_OIDC_USER_INFO_ENDPOINT:}
     introspection-endpoint: ${GRAB_SELLER_OIDC_INTROSPECTION_ENDPOINT:}
     revocation-endpoint: ${GRAB_SELLER_OIDC_REVOCATION_ENDPOINT:}
+    scope-user-revocation-endpoint: ${GRAB_SELLER_OIDC_SCOPE_USER_REVOCATION_ENDPOINT:}
     logout-endpoint: ${GRAB_SELLER_OIDC_LOGOUT_ENDPOINT:}
     secure-cookies: ${SELLER_OIDC_SECURE_COOKIES:true}
     cookie-name: ${SELLER_OIDC_COOKIE_NAME:GRAB_SELLER_SESSION}

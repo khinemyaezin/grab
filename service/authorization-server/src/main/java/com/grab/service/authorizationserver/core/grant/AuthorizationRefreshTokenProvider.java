@@ -8,6 +8,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2RefreshToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
@@ -55,8 +56,12 @@ public class AuthorizationRefreshTokenProvider implements AuthenticationProvider
                 AuthorizationTokenSupport.invalidate(authorizations, authorization);
                 return null;
             }
+            OAuth2Authorization.Token<OidcIdToken> previousIdToken = authorization.getToken(OidcIdToken.class);
             Authentication authResult = delegate.authenticate(grant);
             store.consume(authorization.getId(), current.getToken());
+            if (previousIdToken != null && previousIdToken.getToken() != null) {
+                store.recordRotatedIdToken(authorization.getId(), previousIdToken.getToken().getTokenValue());
+            }
             return authResult;
         });
 

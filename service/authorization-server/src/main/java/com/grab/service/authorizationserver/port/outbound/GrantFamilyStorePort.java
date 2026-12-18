@@ -14,6 +14,10 @@ public interface GrantFamilyStorePort {
 
     String findConsumedFamily(String token);
 
+    void recordRotatedIdToken(String familyId, String idTokenValue);
+
+    String findAuthorizationIdByRotatedIdToken(String idTokenValue);
+
     List<String> findAuthorizationIdsByPrincipalName(String principalName);
 
     void cleanExpired();

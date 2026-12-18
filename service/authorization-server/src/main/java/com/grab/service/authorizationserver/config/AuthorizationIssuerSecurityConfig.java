@@ -12,6 +12,7 @@ import com.grab.service.authorizationserver.core.grant.AuthorizationIdentity;
 import com.grab.service.authorizationserver.core.grant.AuthorizationRefreshTokenProvider;
 import com.grab.service.authorizationserver.core.introspection.AuthorizationTokenIntrospectionProvider;
 import com.grab.service.authorizationserver.core.logout.ActiveClientLogoutProvider;
+import com.grab.service.authorizationserver.core.logout.RotatedIdTokenAuthorizationService;
 import com.grab.service.authorizationserver.core.revocation.AuthorizationTokenRevocationProvider;
 import com.grab.service.authorizationserver.core.user.ContextAwareOAuth2AuthorizationService;
 import com.grab.service.authorizationserver.core.user.ContextSelectionService;
@@ -277,7 +278,8 @@ public class AuthorizationIssuerSecurityConfig {
 
     @Bean
     public OAuth2AuthorizationService authorizationService(JdbcTemplate jdbc,
-                                                           SelectedContextProvider selectedContextProvider) {
+                                                           SelectedContextProvider selectedContextProvider,
+                                                           GrantFamilyStorePort grantFamilies) {
         RegisteredClientRepository clients = new JdbcRegisteredClientRepository(jdbc);
         JdbcOAuth2AuthorizationService authorizations = new JdbcOAuth2AuthorizationService(jdbc, clients);
         ObjectMapper json = new ObjectMapper();
@@ -298,7 +300,9 @@ public class AuthorizationIssuerSecurityConfig {
         parameters.setObjectMapper(json);
         authorizations.setAuthorizationParametersMapper(parameters);
 
-        return new ContextAwareOAuth2AuthorizationService(authorizations, selectedContextProvider);
+        OAuth2AuthorizationService contextAware =
+                new ContextAwareOAuth2AuthorizationService(authorizations, selectedContextProvider);
+        return new RotatedIdTokenAuthorizationService(contextAware, grantFamilies);
     }
 
     private interface AuthorizationLongMixin {}

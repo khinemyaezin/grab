@@ -37,7 +37,7 @@ class SellerOidcLoginSuccessHandlerTest {
                 "http://localhost:8080/login/oauth2/code/seller",
                 URI.create("http://localhost:5173/dashboard"),
                 URI.create("http://localhost:5173/logged-out"),
-                null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null,
                 false,
                 "GRAB_SELLER_SESSION",
                 "grab:seller",

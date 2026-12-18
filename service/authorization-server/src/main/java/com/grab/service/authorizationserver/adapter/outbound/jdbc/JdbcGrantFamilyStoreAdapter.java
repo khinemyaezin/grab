@@ -62,6 +62,32 @@ public class JdbcGrantFamilyStoreAdapter implements GrantFamilyStorePort {
     }
 
     @Override
+    public void recordRotatedIdToken(String familyId, String idTokenValue) {
+        if (familyId == null || familyId.isBlank() || idTokenValue == null || idTokenValue.isBlank()) {
+            return;
+        }
+        String digest = digest(idTokenValue);
+        jdbc.update("""
+                INSERT INTO oauth2_rotated_id_token (digest, authorization_id)
+                VALUES (?, ?)
+                ON CONFLICT (digest) DO NOTHING
+                """, digest, familyId);
+    }
+
+    @Override
+    public String findAuthorizationIdByRotatedIdToken(String idTokenValue) {
+        if (idTokenValue == null || idTokenValue.isBlank()) {
+            return null;
+        }
+        String digest = digest(idTokenValue);
+        List<String> rows = jdbc.queryForList("""
+                SELECT authorization_id FROM oauth2_rotated_id_token
+                WHERE digest = ?
+                """, String.class, digest);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    @Override
     public List<String> findAuthorizationIdsByPrincipalName(String principalName) {
         if (principalName == null || principalName.isBlank()) {
             return List.of();
