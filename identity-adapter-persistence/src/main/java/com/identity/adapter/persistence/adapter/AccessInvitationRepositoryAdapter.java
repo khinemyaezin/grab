@@ -50,6 +50,21 @@ public class AccessInvitationRepositoryAdapter implements AccessInvitationReposi
     }
 
     @Override
+    public boolean existsPendingByRoleId(Id roleId) {
+        String roleUuid = roleId.getValue();
+        return executor.query("AccessInvitation", () -> invitations.existsPendingByRoleUuid(roleUuid));
+    }
+
+    @Override
+    public void detachNonPendingByRoleId(Id roleId) {
+        String roleUuid = roleId.getValue();
+        executor.command("AccessInvitation", () -> {
+            invitations.detachNonPendingByRoleUuid(roleUuid);
+            return null;
+        });
+    }
+
+    @Override
     public AccessInvitation save(AccessInvitation invitation) {
         return executor.command("AccessInvitation", () -> {
             AccessInvitationEntity existing = invitations.findByUuid(invitation.getId().getValue()).orElse(null);

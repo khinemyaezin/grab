@@ -9,6 +9,8 @@ public record RoleResult(
         String kind,
         boolean active,
         boolean assignable,
-        Set<String> authorities
+        Set<String> authorities,
+        String scopeKey,
+        String scopeId
 ) {
 }

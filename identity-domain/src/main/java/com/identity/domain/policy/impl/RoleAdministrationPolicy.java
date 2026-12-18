@@ -6,6 +6,7 @@ import com.identity.domain.exception.IdentityDomainError;
 import com.identity.domain.exception.IdentityDomainValidationException;
 import com.identity.domain.aggregate.Authority;
 import com.identity.domain.port.outbound.AuthorityRepository;
+import com.identity.domain.valueobject.AccessScope;
 
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -37,14 +38,47 @@ public final class RoleAdministrationPolicy {
             String description,
             Set<String> requestedAuthorityCodes
     ) {
-        if (code != null && RESERVED_SYSTEM_ROLES.contains(code.trim().toUpperCase(Locale.ROOT))) {
-            throw new IdentityDomainValidationException(
-                    new IdentityDomainError.SystemRoleModificationForbidden(code),
-                    "Cannot create custom role with reserved system role code: " + code
-            );
+        return createCustomRole(roleId, code, name, description, null, requestedAuthorityCodes);
+    }
+
+    public Role createCustomRole(
+            Id roleId,
+            String code,
+            String name,
+            String description,
+            AccessScope scope,
+            Set<String> requestedAuthorityCodes
+    ) {
+        if (code != null) {
+            String normalizedCode = code.trim().toUpperCase(Locale.ROOT);
+            if (RESERVED_SYSTEM_ROLES.contains(normalizedCode)) {
+                IdentityDomainError error = new IdentityDomainError.SystemRoleModificationForbidden(code);
+                throw new IdentityDomainValidationException(
+                        error,
+                        "Cannot create custom role with reserved system role code: " + code
+                );
+            }
         }
-        Set<Authority> authorities = requireActiveAuthorities(requestedAuthorityCodes);
-        return Role.createCustom(roleId, code, name, description, authorities);
+        Set<Authority> resolvedAuthorities = requireActiveAuthorities(requestedAuthorityCodes);
+        return Role.createCustom(roleId, code, name, description, scope, resolvedAuthorities);
+    }
+
+    public void updateCustomRole(
+            Role role,
+            String name,
+            String description,
+            boolean active,
+            Set<String> requestedAuthorityCodes
+    ) {
+        Objects.requireNonNull(role, "role is required");
+        Set<Authority> resolvedAuthorities = requireActiveAuthorities(requestedAuthorityCodes);
+        role.updateDetails(name, description);
+        if (active) {
+            role.activate();
+        } else {
+            role.deactivate();
+        }
+        role.replaceAuthorities(resolvedAuthorities);
     }
 
     public void changeAuthority(Role role, String authorityCode, boolean assign) {

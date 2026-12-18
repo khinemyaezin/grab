@@ -22,7 +22,6 @@ import com.identity.domain.aggregate.User;
 import com.identity.domain.enums.IdentityManagementMode;
 import com.identity.domain.enums.InvitationStatus;
 import com.identity.domain.enums.UserStatus;
-import com.identity.domain.policy.RoleDelegationPolicy;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.RoleRepository;
@@ -61,7 +60,6 @@ class AccessInvitationServiceTest {
     private AccessInvitationRepository invitations;
     private AccessAssignmentRepository assignments;
     private SessionStore sessions;
-    private RoleDelegationPolicy delegationPolicy;
     private InvitationTokenService tokenService;
     private IdGenerator ids;
 
@@ -76,7 +74,6 @@ class AccessInvitationServiceTest {
         invitations = Mockito.mock(AccessInvitationRepository.class);
         assignments = Mockito.mock(AccessAssignmentRepository.class);
         sessions = Mockito.mock(SessionStore.class);
-        delegationPolicy = Mockito.mock(RoleDelegationPolicy.class);
         tokenService = new InvitationTokenService();
         ids = Mockito.mock(IdGenerator.class);
 
@@ -97,7 +94,7 @@ class AccessInvitationServiceTest {
         when(assignments.save(any(AccessAssignment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         createService = new CreateAccessInvitationService(
-                catalogs, roles, users, invitations, delegationPolicy, tokenService, ids
+                catalogs, roles, users, invitations, tokenService, ids
         );
         acceptService = new AcceptAccessInvitationService(
                 catalogs, invitations, assignments, roles, tokenService, ids, users, sessions

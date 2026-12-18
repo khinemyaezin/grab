@@ -9,6 +9,7 @@ import com.identity.domain.event.RoleStatusChangedEvent;
 import com.identity.domain.enums.RoleKind;
 import com.identity.domain.exception.IdentityDomainError;
 import com.identity.domain.exception.IdentityDomainValidationException;
+import com.identity.domain.valueobject.AccessScope;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
@@ -26,10 +27,11 @@ public class Role extends AggregateRoot<Id> {
     private final RoleKind kind;
     private boolean active;
     private boolean assignable;
+    private final AccessScope scope;
     private final Set<Authority> authorities;
 
     public Role(Id id, String code, String name, String description, boolean active, Set<Authority> authorities) {
-        this(id, code, name, description, RoleKind.CUSTOM, active, true, authorities);
+        this(id, code, name, description, RoleKind.CUSTOM, active, true, null, authorities);
     }
 
     public Role(
@@ -42,13 +44,35 @@ public class Role extends AggregateRoot<Id> {
             boolean assignable,
             Set<Authority> authorities
     ) {
+        this(id, code, name, description, kind, active, assignable, null, authorities);
+    }
+
+    public Role(
+            Id id,
+            String code,
+            String name,
+            String description,
+            RoleKind kind,
+            boolean active,
+            boolean assignable,
+            AccessScope scope,
+            Set<Authority> authorities
+    ) {
         super(id);
         this.code = normalizeRoleCode(code);
         this.name = validateName(name);
         this.description = description;
         this.kind = Objects.requireNonNull(kind, "role kind is required");
+        if (this.kind == RoleKind.SYSTEM && scope != null) {
+            IdentityDomainError error = new IdentityDomainError.SystemRoleScopeForbidden(this.code);
+            throw new IdentityDomainValidationException(
+                    error,
+                    "System roles cannot belong to a specific access scope"
+            );
+        }
         this.active = active;
         this.assignable = assignable;
+        this.scope = scope;
         this.authorities = normalizeAuthorities(authorities);
     }
 
@@ -57,6 +81,17 @@ public class Role extends AggregateRoot<Id> {
             String code,
             String name,
             String description,
+            Set<Authority> authorities
+    ) {
+        return createCustom(id, code, name, description, null, authorities);
+    }
+
+    public static Role createCustom(
+            Id id,
+            String code,
+            String name,
+            String description,
+            AccessScope scope,
             Set<Authority> authorities
     ) {
         Set<Authority> normalizedAuthorities = normalizeAuthorities(authorities);
@@ -71,17 +106,23 @@ public class Role extends AggregateRoot<Id> {
                 RoleKind.CUSTOM,
                 true,
                 true,
+                scope,
                 normalizedAuthorities
         );
-        role.addEvent(new RoleCreatedEvent(
-                id, role.code, role.name, description, role.active, role.authorityCodes(), LocalDateTime.now()
-        ));
+        Set<String> codes = role.authorityCodes();
+        LocalDateTime now = LocalDateTime.now();
+        RoleCreatedEvent createdEvent = new RoleCreatedEvent(
+                id, role.code, role.name, description, role.active, codes, now
+        );
+        role.addEvent(createdEvent);
         return role;
     }
 
     public static Role createSystemPending(Id id, String code, String name, String description) {
-        Role role = new Role(id, code, name, description, RoleKind.SYSTEM, false, false, Set.of());
-        role.addEvent(new RoleCreatedEvent(id, role.code, role.name, description, false, Set.of(), LocalDateTime.now()));
+        Role role = new Role(id, code, name, description, RoleKind.SYSTEM, false, false, null, Set.of());
+        LocalDateTime now = LocalDateTime.now();
+        RoleCreatedEvent createdEvent = new RoleCreatedEvent(id, role.code, role.name, description, false, Set.of(), now);
+        role.addEvent(createdEvent);
         return role;
     }
 
@@ -95,7 +136,21 @@ public class Role extends AggregateRoot<Id> {
             boolean assignable,
             Set<Authority> authorities
     ) {
-        return new Role(id, code, name, description, kind, active, assignable, authorities);
+        return rehydrate(id, code, name, description, kind, active, assignable, null, authorities);
+    }
+
+    public static Role rehydrate(
+            Id id,
+            String code,
+            String name,
+            String description,
+            RoleKind kind,
+            boolean active,
+            boolean assignable,
+            AccessScope scope,
+            Set<Authority> authorities
+    ) {
+        return new Role(id, code, name, description, kind, active, assignable, scope, authorities);
     }
 
     public void updateDetails(String name, String description) {
@@ -177,6 +232,67 @@ public class Role extends AggregateRoot<Id> {
             if (wasActive) {
                 addEvent(new RoleStatusChangedEvent(getId(), false, LocalDateTime.now()));
             }
+        }
+    }
+
+    public void replaceAuthorities(Set<Authority> nextAuthorities) {
+        requireCustomRole();
+        Set<Authority> normalized = normalizeAuthorities(nextAuthorities);
+        if (normalized.isEmpty()) {
+            throw authoritiesRequired();
+        }
+        Set<String> currentCodes = authorityCodes();
+        Set<String> nextCodes = normalized.stream()
+                .map(Authority::getCode)
+                .collect(Collectors.toSet());
+        Id roleId = getId();
+        LocalDateTime now = LocalDateTime.now();
+        for (Authority current : this.authorities) {
+            String authorityCode = current.getCode();
+            if (!nextCodes.contains(authorityCode)) {
+                RoleAuthorityChangedEvent removedEvent = new RoleAuthorityChangedEvent(roleId, authorityCode, false, now);
+                addEvent(removedEvent);
+            }
+        }
+        for (Authority next : normalized) {
+            String authorityCode = next.getCode();
+            if (!currentCodes.contains(authorityCode)) {
+                RoleAuthorityChangedEvent addedEvent = new RoleAuthorityChangedEvent(roleId, authorityCode, true, now);
+                addEvent(addedEvent);
+            }
+        }
+        this.authorities.clear();
+        this.authorities.addAll(normalized);
+    }
+
+    public void requireRemovable() {
+        requireCustomRole();
+    }
+
+    public boolean isScoped() {
+        return scope != null;
+    }
+
+    public boolean belongsTo(AccessScope targetScope) {
+        return Objects.equals(this.scope, targetScope);
+    }
+
+    public void requireOwnedBy(AccessScope expectedScope) {
+        if (!Objects.equals(this.scope, expectedScope)) {
+            String expectedKey = expectedScope == null ? null : expectedScope.key().value();
+            String expectedId = expectedScope == null ? null : expectedScope.scopeId();
+            IdentityDomainError error = new IdentityDomainError.RoleScopeMismatch(code, expectedKey, expectedId);
+            throw new IdentityDomainValidationException(error, "Role is not owned by the requested access scope");
+        }
+    }
+
+    public void requireAssignableTo(AccessScope targetScope) {
+        requireAssignable();
+        if (this.scope != null && !this.scope.equals(targetScope)) {
+            String targetKey = targetScope == null ? null : targetScope.key().value();
+            String targetId = targetScope == null ? null : targetScope.scopeId();
+            IdentityDomainError error = new IdentityDomainError.RoleScopeMismatch(code, targetKey, targetId);
+            throw new IdentityDomainValidationException(error, "Role cannot be assigned outside its owning access scope");
         }
     }
 

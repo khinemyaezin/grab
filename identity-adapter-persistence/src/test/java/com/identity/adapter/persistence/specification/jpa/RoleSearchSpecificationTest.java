@@ -7,6 +7,7 @@ import com.identity.adapter.persistence.repository.jpa.RoleJpaRepository;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
 import com.identity.application.model.read.RoleSearchCriteria;
 import com.identity.domain.enums.RoleKind;
+import com.identity.domain.valueobject.AccessScope;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -112,22 +113,22 @@ class RoleSearchSpecificationTest extends RepositoryTestConfig {
 
     @Test
     void filtersByCodeKindActiveAndAssignableAttributes() {
-        RoleSearchCriteria exactCode = new RoleSearchCriteria(null, "merchant_admin", null, null, null, null);
+        RoleSearchCriteria exactCode = new RoleSearchCriteria(null, "merchant_admin", null, null, null, null, null, false);
         assertThat(roleJpaRepository.findAll(RoleSearchSpecification.fromCriteria(exactCode)))
                 .extracting(RoleEntity::getCode)
                 .containsExactly("MERCHANT_ADMIN");
 
-        RoleSearchCriteria systemOnly = new RoleSearchCriteria(null, null, RoleKind.SYSTEM, null, null, null);
+        RoleSearchCriteria systemOnly = new RoleSearchCriteria(null, null, RoleKind.SYSTEM, null, null, null, null, false);
         assertThat(roleJpaRepository.findAll(RoleSearchSpecification.fromCriteria(systemOnly)))
                 .extracting(RoleEntity::getCode)
                 .containsExactlyInAnyOrder("PLATFORM_ADMIN", "MERCHANT_ADMIN");
 
-        RoleSearchCriteria inactiveOnly = new RoleSearchCriteria(null, null, null, false, null, null);
+        RoleSearchCriteria inactiveOnly = new RoleSearchCriteria(null, null, null, false, null, null, null, false);
         assertThat(roleJpaRepository.findAll(RoleSearchSpecification.fromCriteria(inactiveOnly)))
                 .extracting(RoleEntity::getCode)
                 .containsExactly("MIXED_CUSTOM");
 
-        RoleSearchCriteria nonAssignable = new RoleSearchCriteria(null, null, null, true, false, null);
+        RoleSearchCriteria nonAssignable = new RoleSearchCriteria(null, null, null, true, false, null, null, false);
         assertThat(roleJpaRepository.findAll(RoleSearchSpecification.fromCriteria(nonAssignable)))
                 .extracting(RoleEntity::getCode)
                 .containsExactly("OPS_LEAD");
@@ -135,7 +136,7 @@ class RoleSearchSpecificationTest extends RepositoryTestConfig {
 
     @Test
     void authorityCodeFiltersWithoutDuplicatingPaginatedRows() {
-        RoleSearchCriteria criteria = new RoleSearchCriteria(null, null, null, null, null, "catalog_read");
+        RoleSearchCriteria criteria = new RoleSearchCriteria(null, null, null, null, null, "catalog_read", null, false);
         Page<RoleEntity> page = roleJpaRepository.findAll(
                 RoleSearchSpecification.fromCriteria(criteria),
                 PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "code"))
@@ -155,7 +156,9 @@ class RoleSearchSpecificationTest extends RepositoryTestConfig {
                 RoleKind.CUSTOM,
                 true,
                 true,
-                "CATALOG_READ"
+                "CATALOG_READ",
+                null,
+                false
         );
 
         Page<RoleEntity> page = roleJpaRepository.findAll(
@@ -165,6 +168,51 @@ class RoleSearchSpecificationTest extends RepositoryTestConfig {
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent()).extracting(RoleEntity::getCode).containsExactly("CATALOG_EDITOR");
+    }
+
+    @Test
+    void forScope_supportsExactScopeAndScopeOrUnscopedQueries() {
+        RoleEntity mer1Cashier = role(
+                "uuid-mer1-cashier", "CASHIER", "Mer1 Cashier",
+                RoleKind.CUSTOM, true, true, Set.of()
+        );
+        mer1Cashier.setScopeKey("merchant.account");
+        mer1Cashier.setScopeId("mer-1");
+
+        RoleEntity mer2Cashier = role(
+                "uuid-mer2-cashier", "CASHIER", "Mer2 Cashier",
+                RoleKind.CUSTOM, true, true, Set.of()
+        );
+        mer2Cashier.setScopeKey("merchant.account");
+        mer2Cashier.setScopeId("mer-2");
+
+        roleJpaRepository.saveAll(List.of(mer1Cashier, mer2Cashier));
+        entityManager.flush();
+        entityManager.clear();
+
+        AccessScope mer1Scope = AccessScope.from("merchant.account", "mer-1");
+        RoleSearchCriteria exactScope = new RoleSearchCriteria(
+                null, null, null, null, null, null, mer1Scope, false
+        );
+        Page<RoleEntity> exactPage = roleJpaRepository.findAll(
+                RoleSearchSpecification.fromCriteria(exactScope),
+                PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "code"))
+        );
+        assertThat(exactPage.getContent())
+                .extracting(RoleEntity::getUuid)
+                .containsExactly("uuid-mer1-cashier");
+
+        RoleSearchCriteria scopeOrUnscoped = new RoleSearchCriteria(
+                null, null, null, null, null, null, mer1Scope, true
+        );
+        Page<RoleEntity> combinedPage = roleJpaRepository.findAll(
+                RoleSearchSpecification.fromCriteria(scopeOrUnscoped),
+                PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "code"))
+        );
+        assertThat(combinedPage.getContent())
+                .extracting(RoleEntity::getUuid)
+                .contains("uuid-mer1-cashier", "uuid-merchant-admin")
+                .doesNotContain("uuid-mer2-cashier");
     }
 
     private static AuthorityEntity authority(String uuid, String code, String category, String name) {

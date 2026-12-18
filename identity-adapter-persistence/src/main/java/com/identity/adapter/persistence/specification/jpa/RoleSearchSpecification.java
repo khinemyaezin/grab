@@ -4,7 +4,9 @@ import com.identity.adapter.persistence.entity.AuthorityEntity;
 import com.identity.adapter.persistence.entity.RoleEntity;
 import com.identity.application.model.read.RoleSearchCriteria;
 import com.identity.domain.enums.RoleKind;
+import com.identity.domain.valueobject.AccessScope;
 import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
@@ -41,7 +43,26 @@ public final class RoleSearchSpecification {
         if (criteria.authorityCode() != null && !criteria.authorityCode().isBlank()) {
             specifications.add(hasAuthorityCode(criteria.authorityCode()));
         }
+        AccessScope scope = criteria.scope();
+        if (scope != null) {
+            specifications.add(forScope(scope, criteria.includeUnscoped()));
+        }
         return Specification.allOf(specifications);
+    }
+
+    public static Specification<RoleEntity> forScope(AccessScope scope, boolean includeUnscoped) {
+        String scopeKey = scope.key().value();
+        String scopeId = scope.scopeId();
+        return (root, criteriaQuery, cb) -> {
+            Predicate matchesScopeKey = cb.equal(root.get("scopeKey"), scopeKey);
+            Predicate matchesScopeId = cb.equal(root.get("scopeId"), scopeId);
+            Predicate exactScope = cb.and(matchesScopeKey, matchesScopeId);
+            if (!includeUnscoped) {
+                return exactScope;
+            }
+            Predicate unscoped = cb.isNull(root.get("scopeKey"));
+            return cb.or(unscoped, exactScope);
+        };
     }
 
     public static Specification<RoleEntity> matchesQuery(String query) {

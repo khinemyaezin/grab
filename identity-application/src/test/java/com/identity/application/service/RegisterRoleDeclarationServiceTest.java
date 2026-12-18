@@ -23,6 +23,7 @@ import com.identity.domain.security.RoleDeclarationCandidate;
 import com.identity.domain.security.RoleDeclarationCandidateStatus;
 import com.identity.domain.security.RoleDeclarationReceipt;
 import com.identity.domain.security.RoleDeclarationState;
+import com.identity.domain.valueobject.AccessScope;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -253,8 +254,18 @@ class RegisterRoleDeclarationServiceTest {
         private final Map<String, Role> roles = new HashMap<>();
 
         @Override
+        public Optional<Role> findByUuid(Id id) {
+            return roles.values().stream().filter(r -> r.getId().equals(id)).findFirst();
+        }
+
+        @Override
         public Optional<Role> findByCode(String code) {
             return Optional.ofNullable(roles.get(code));
+        }
+
+        @Override
+        public Optional<Role> findByCodeAndScope(String code, AccessScope scope) {
+            return scope == null ? findByCode(code) : Optional.empty();
         }
 
         @Override
@@ -266,6 +277,11 @@ class RegisterRoleDeclarationServiceTest {
         public Role save(Role role) {
             roles.put(role.getCode(), role);
             return role;
+        }
+
+        @Override
+        public void delete(Role role) {
+            roles.remove(role.getCode());
         }
     }
 

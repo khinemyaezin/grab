@@ -615,9 +615,19 @@ class AccountRoleDeclarationFlowTest {
         RoleRepository roleRepository() {
             return new RoleRepository() {
                 @Override
+                public Optional<Role> findByUuid(Id id) {
+                    return roles.values().stream().filter(r -> r.getId().equals(id)).findFirst();
+                }
+
+                @Override
                 public Optional<Role> findByCode(String code) {
                     Role role = roles.get(code);
                     return Optional.ofNullable(role);
+                }
+
+                @Override
+                public Optional<Role> findByCodeAndScope(String code, com.identity.domain.valueobject.AccessScope scope) {
+                    return scope == null ? findByCode(code) : Optional.empty();
                 }
 
                 @Override
@@ -633,6 +643,11 @@ class AccountRoleDeclarationFlowTest {
                     String code = role.getCode();
                     roles.put(code, role);
                     return role;
+                }
+
+                @Override
+                public void delete(Role role) {
+                    roles.remove(role.getCode());
                 }
             };
         }

@@ -7,14 +7,18 @@ import com.identity.domain.event.RoleStatusChangedEvent;
 import com.identity.domain.enums.RoleKind;
 import com.identity.domain.exception.IdentityDomainError;
 import com.identity.domain.exception.IdentityDomainValidationException;
+import com.identity.domain.valueobject.AccessScope;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
+import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RoleTest {
 
@@ -120,6 +124,77 @@ class RoleTest {
         );
 
         assertInstanceOf(IdentityDomainError.RoleAuthoritiesRequired.class, exception.getMessageSource());
+    }
+
+    @Test
+    void rehydrate_systemRoleWithScope_shouldReject() {
+        AccessScope scope = AccessScope.from("merchant.account", "mer-1");
+        CommonId roleId = new CommonId("r1");
+        Set<Authority> authorities = Set.of(authority("ROLE_READ"));
+        IdentityDomainValidationException exception = assertThrows(
+                IdentityDomainValidationException.class,
+                () -> Role.rehydrate(
+                        roleId,
+                        "MERCHANT_ADMIN",
+                        "Merchant Admin",
+                        null,
+                        RoleKind.SYSTEM,
+                        true,
+                        true,
+                        scope,
+                        authorities
+                )
+        );
+        assertInstanceOf(IdentityDomainError.SystemRoleScopeForbidden.class, exception.getMessageSource());
+    }
+
+    @Test
+    void scopedCustomRole_ownershipAndBatchUpdate_shouldEnforceInvariants() {
+        AccessScope mer1 = AccessScope.from("merchant.account", "mer-1");
+        AccessScope mer2 = AccessScope.from("merchant.account", "mer-2");
+        CommonId roleId = new CommonId("r1");
+        Set<Authority> initialAuthorities = Set.of(authority("CATALOG_READ"));
+        Role role = Role.createCustom(
+                roleId,
+                "CASHIER",
+                "Cashier",
+                "Store cashier",
+                mer1,
+                initialAuthorities
+        );
+        assertTrue(role.isScoped());
+        assertTrue(role.belongsTo(mer1));
+        assertFalse(role.belongsTo(mer2));
+        assertDoesNotThrow(() -> role.requireOwnedBy(mer1));
+        assertDoesNotThrow(() -> role.requireAssignableTo(mer1));
+        assertDoesNotThrow(role::requireRemovable);
+
+        IdentityDomainValidationException mismatch = assertThrows(
+                IdentityDomainValidationException.class,
+                () -> role.requireOwnedBy(mer2)
+        );
+        assertInstanceOf(IdentityDomainError.RoleScopeMismatch.class, mismatch.getMessageSource());
+
+        IdentityDomainValidationException assignMismatch = assertThrows(
+                IdentityDomainValidationException.class,
+                () -> role.requireAssignableTo(mer2)
+        );
+        assertInstanceOf(IdentityDomainError.RoleScopeMismatch.class, assignMismatch.getMessageSource());
+
+        role.pullEvents();
+        Set<Authority> replacementAuthorities = Set.of(authority("INVENTORY_READ"));
+        role.replaceAuthorities(replacementAuthorities);
+        Set<String> updatedCodes = role.getAuthorities().stream()
+                .map(Authority::getCode)
+                .collect(Collectors.toSet());
+        assertEquals(Set.of("INVENTORY_READ"), updatedCodes);
+        assertEquals(2, role.getEvents().size());
+
+        IdentityDomainValidationException emptyAuthorities = assertThrows(
+                IdentityDomainValidationException.class,
+                () -> role.replaceAuthorities(Set.of())
+        );
+        assertInstanceOf(IdentityDomainError.RoleAuthoritiesRequired.class, emptyAuthorities.getMessageSource());
     }
 
     private Role hydratedRole(boolean active) {

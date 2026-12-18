@@ -48,10 +48,11 @@ public class AccessInvitationQueryAdapter implements AccessInvitationQueryPort {
     }
 
     private AccessInvitationView toView(AccessInvitationEntity entity) {
+        String roleCode = entity.getRole() != null ? entity.getRole().getCode() : entity.getRoleCode();
         return new AccessInvitationView(
                 entity.getUuid(),
                 entity.getInviteeEmail(),
-                entity.getRole().getCode(),
+                roleCode,
                 entity.getScopeKey(),
                 entity.getScopeId(),
                 entity.getStatus().name(),

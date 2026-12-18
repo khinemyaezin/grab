@@ -9,8 +9,6 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.Mer
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.RoleResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminCommandService;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantQueryService;
 import org.junit.jupiter.api.Test;
@@ -41,8 +39,10 @@ import java.util.Set;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -81,12 +81,6 @@ class SellerMerchantStaffAndRoleHateoasTest {
 
     @MockitoBean
     private SellerMerchantQueryService merchantQueryService;
-
-    @MockitoBean
-    private SellerIdentityAdminCommandService roleCommandService;
-
-    @MockitoBean
-    private SellerIdentityAdminQueryService roleQueryService;
 
     @Test
     void thirdPartyMerchantExposesCollectionRootsAndPushesActionsDownToCollections() throws Exception {
@@ -160,7 +154,9 @@ class SellerMerchantStaffAndRoleHateoasTest {
                 "mem-2", "mer-b2c", "plat-2", "staff@grab.test", "MERCHANT_ADMIN", "INVITED",
                 "plat-1", now.plusSeconds(3600), null, now, now, 0L
         );
-        when(merchantCommandService.inviteMember(eq("mer-b2c"), eq("plat-1"), any())).thenReturn(invited);
+        when(merchantCommandService.inviteMember(
+                eq("mer-b2c"), eq("plat-1"), eq("merchant.account"), eq("mer-b2c"), any()
+        )).thenReturn(invited);
 
         String body = """
                 {
@@ -199,7 +195,7 @@ class SellerMerchantStaffAndRoleHateoasTest {
         RoleResponse customRole = new RoleResponse(
                 "CATALOG_EDITOR", "Catalog Editor", "Manages products", "CUSTOM", true, true, Set.of("PRODUCT_WRITE")
         );
-        when(roleQueryService.listRoles("", 0, 50)).thenReturn(
+        when(merchantQueryService.listRoles("mer-b2c", "", 0, 50, "merchant.account", "mer-b2c")).thenReturn(
                 new PageImpl<>(List.of(systemRole, customRole), PageRequest.of(0, 50), 2)
         );
 
@@ -212,9 +208,10 @@ class SellerMerchantStaffAndRoleHateoasTest {
                 .andExpect(jsonPath("$.page.number").value(0))
                 .andExpect(jsonPath("$._links.create-merchant-role.href").exists())
                 .andExpect(jsonPath("$._links.list-assignable-merchant-authorities.href").exists())
-                .andExpect(jsonPath("$._embedded.roleResponseList[0]._links.grant-merchant-role-authority").doesNotExist())
-                .andExpect(jsonPath("$._embedded.roleResponseList[1]._links.grant-merchant-role-authority.href").exists())
-                .andExpect(jsonPath("$._embedded.roleResponseList[1]._links.revoke-merchant-role-authority.href").exists());
+                .andExpect(jsonPath("$._embedded.roleResponseList[0]._links.update-merchant-role").doesNotExist())
+                .andExpect(jsonPath("$._embedded.roleResponseList[0]._links.remove-merchant-role").doesNotExist())
+                .andExpect(jsonPath("$._embedded.roleResponseList[1]._links.update-merchant-role.href").exists())
+                .andExpect(jsonPath("$._embedded.roleResponseList[1]._links.remove-merchant-role.href").exists());
     }
 
     @Test
@@ -222,7 +219,7 @@ class SellerMerchantStaffAndRoleHateoasTest {
         RoleResponse customRole = new RoleResponse(
                 "CATALOG_EDITOR", "Catalog Editor", "Manages products", "CUSTOM", true, true, Set.of("PRODUCT_WRITE")
         );
-        when(roleQueryService.listRoles("catalog", 1, 5)).thenReturn(
+        when(merchantQueryService.listRoles("mer-b2c", "catalog", 1, 5, "merchant.account", "mer-b2c")).thenReturn(
                 new PageImpl<>(List.of(customRole), PageRequest.of(1, 5), 12)
         );
 
@@ -239,6 +236,40 @@ class SellerMerchantStaffAndRoleHateoasTest {
                 .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/v1/merchants/mer-b2c/roles?name=catalog&page=1&size=5"))
                 .andExpect(jsonPath("$._links.prev.href").value("http://localhost/api/v1/merchants/mer-b2c/roles?name=catalog&page=0&size=5"))
                 .andExpect(jsonPath("$._links.next.href").value("http://localhost/api/v1/merchants/mer-b2c/roles?name=catalog&page=2&size=5"));
+    }
+
+    @Test
+    void updateAndRemoveRole_validRequests_returnExpectedResponses() throws Exception {
+        RoleResponse updated = new RoleResponse(
+                "CATALOG_EDITOR", "Catalog Editor V2", "Updated", "CUSTOM", false, true, Set.of("CATALOG_READ")
+        );
+        when(merchantCommandService.updateRole(
+                eq("mer-b2c"), eq("CATALOG_EDITOR"), any(), eq("merchant.account"), eq("mer-b2c")
+        )).thenReturn(updated);
+
+        String updateBody = """
+                {
+                  "name": "Catalog Editor V2",
+                  "description": "Updated",
+                  "active": false,
+                  "authorityCodes": ["CATALOG_READ"]
+                }
+                """;
+        mockMvc.perform(put("/api/v1/merchants/mer-b2c/roles/CATALOG_EDITOR")
+                        .with(withPrincipal("plat-1", "mer-b2c"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Catalog Editor V2"))
+                .andExpect(jsonPath("$.active").value(false))
+                .andExpect(jsonPath("$._links.update-merchant-role.href")
+                        .value("http://localhost/api/v1/merchants/mer-b2c/roles/CATALOG_EDITOR"))
+                .andExpect(jsonPath("$._links.remove-merchant-role.href")
+                        .value("http://localhost/api/v1/merchants/mer-b2c/roles/CATALOG_EDITOR"));
+
+        mockMvc.perform(delete("/api/v1/merchants/mer-b2c/roles/CATALOG_EDITOR")
+                        .with(withPrincipal("plat-1", "mer-b2c")))
+                .andExpect(status().isNoContent());
     }
 
     private static RequestPostProcessor withPrincipal(String userId, String merchantId) {

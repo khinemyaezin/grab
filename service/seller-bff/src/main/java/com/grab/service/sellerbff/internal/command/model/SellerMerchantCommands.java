@@ -1,8 +1,11 @@
 package com.grab.service.sellerbff.internal.command.model;
 
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.CreateRoleRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RoleOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.UpdateRoleRecord;
 import com.grab.framework.cqrs.command.Command;
 
 import java.time.Instant;
@@ -69,18 +72,28 @@ public final class SellerMerchantCommands {
             String targetUserId,
             String targetEmail,
             String role,
-            Instant expiresAt
-    ) implements Command<MerchantMemberOutboundResult> {
-        public InviteSellerMerchantMemberCommand(
-                String merchantId,
-                String actorId,
-                String targetUserId,
-                String role,
-                Instant expiresAt
-        ) {
-            this(merchantId, actorId, targetUserId, null, role, expiresAt);
-        }
-    }
+            Instant expiresAt,
+            String scopeKey,
+            String scopeId
+    ) implements Command<MerchantMemberOutboundResult> {}
+
+    public record CreateRoleCommand(
+            String merchantId,
+            CreateRoleRecord request
+    ) implements Command<RoleOutboundResult> {}
+
+    public record UpdateRoleCommand(
+            String merchantId,
+            String roleCode,
+            UpdateRoleRecord request
+    ) implements Command<RoleOutboundResult> {}
+
+    public record RemoveRoleCommand(
+            String merchantId,
+            String roleCode,
+            String scopeKey,
+            String scopeId
+    ) implements Command<Void> {}
 
     public record AcceptSellerMerchantInvitationCommand(
             String merchantId,

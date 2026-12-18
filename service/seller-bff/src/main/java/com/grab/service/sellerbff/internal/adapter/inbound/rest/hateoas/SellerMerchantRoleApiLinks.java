@@ -16,12 +16,12 @@ public final class SellerMerchantRoleApiLinks {
     }
 
     public static Link listRoles(String merchantId, String name, Integer page, Integer size) {
-        return linkTo(methodOn(SellerMerchantRoleController.class).listRoles(merchantId, name, page, size))
+        return linkTo(methodOn(SellerMerchantRoleController.class).listRoles(merchantId, name, page, size, null))
                 .withRel("list-merchant-roles");
     }
 
     public static Link createRole(String merchantId) {
-        return linkTo(methodOn(SellerMerchantRoleController.class).createRole(merchantId, null))
+        return linkTo(methodOn(SellerMerchantRoleController.class).createRole(merchantId, null, null))
                 .withRel("create-merchant-role");
     }
 
@@ -30,15 +30,15 @@ public final class SellerMerchantRoleApiLinks {
                 .withRel("list-assignable-merchant-authorities");
     }
 
-    public static Link grantAuthority(String merchantId, String roleCode, String authorityCode) {
-        return linkTo(methodOn(SellerMerchantRoleController.class)
-                .grantAuthority(merchantId, roleCode, authorityCode))
-                .withRel("grant-merchant-role-authority");
+    public static Link updateRole(String merchantId, String roleCode) {
+        SellerMerchantRoleController controller = methodOn(SellerMerchantRoleController.class);
+        return linkTo(controller.updateRole(merchantId, roleCode, null, null))
+                .withRel("update-merchant-role");
     }
 
-    public static Link revokeAuthority(String merchantId, String roleCode, String authorityCode) {
-        return linkTo(methodOn(SellerMerchantRoleController.class)
-                .revokeAuthority(merchantId, roleCode, authorityCode))
-                .withRel("revoke-merchant-role-authority");
+    public static Link removeRole(String merchantId, String roleCode) {
+        SellerMerchantRoleController controller = methodOn(SellerMerchantRoleController.class);
+        return linkTo(controller.removeRole(merchantId, roleCode, null))
+                .withRel("remove-merchant-role");
     }
 }

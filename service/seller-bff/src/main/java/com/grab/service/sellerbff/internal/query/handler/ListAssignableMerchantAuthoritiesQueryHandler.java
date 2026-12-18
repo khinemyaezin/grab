@@ -1,9 +1,9 @@
 package com.grab.service.sellerbff.internal.query.handler;
 
 import com.grab.framework.cqrs.query.QueryHandler;
-import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.ListAssignableMerchantAuthoritiesQuery;
-import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort;
-import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AuthorityOptionOutboundResult;
+import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.ListAssignableMerchantAuthoritiesQuery;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.AuthorityOptionOutboundResult;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -12,15 +12,15 @@ import java.util.List;
 public class ListAssignableMerchantAuthoritiesQueryHandler
         implements QueryHandler<ListAssignableMerchantAuthoritiesQuery, List<AuthorityOptionOutboundResult>> {
 
-    private final SellerIdentityAdminOutboundPort outboundPort;
+    private final SellerMerchantOutboundPort outboundPort;
 
-    public ListAssignableMerchantAuthoritiesQueryHandler(SellerIdentityAdminOutboundPort outboundPort) {
+    public ListAssignableMerchantAuthoritiesQueryHandler(SellerMerchantOutboundPort outboundPort) {
         this.outboundPort = outboundPort;
     }
 
     @Override
     public List<AuthorityOptionOutboundResult> handle(ListAssignableMerchantAuthoritiesQuery query) {
-        return outboundPort.listAssignableMerchantAuthorities();
+        return outboundPort.listAssignableMerchantAuthorities(query.merchantId());
     }
 
     @Override

@@ -8,15 +8,8 @@ public record InviteMemberHttpRequest(
         String targetUserId,
         String targetEmail,
         String role,
-        Instant expiresAt
+        Instant expiresAt,
+        String scopeKey,
+        String scopeId
 ) {
-    public InviteMemberHttpRequest(
-            String merchantId,
-            String actorId,
-            String targetUserId,
-            String role,
-            Instant expiresAt
-    ) {
-        this(merchantId, actorId, targetUserId, null, role, expiresAt);
-    }
 }

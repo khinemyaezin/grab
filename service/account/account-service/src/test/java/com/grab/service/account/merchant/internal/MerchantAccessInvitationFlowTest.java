@@ -51,12 +51,9 @@ import com.identity.domain.enums.InvitationStatus;
 import com.identity.domain.enums.UserStatus;
 import com.identity.domain.event.AccessInvitationChangedEvent;
 import com.identity.domain.exception.IdentityDomainValidationException;
-import com.identity.domain.policy.RoleDelegationPolicy;
-import com.identity.domain.policy.impl.RuleBasedRoleDelegationPolicy;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.AuthorityRepository;
-import com.identity.domain.port.outbound.RoleDelegationRuleRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.port.outbound.SessionStore;
@@ -66,6 +63,7 @@ import com.identity.domain.service.InvitationTokenService;
 import com.identity.domain.valueobject.AccessScope;
 import com.identity.domain.valueobject.Email;
 import com.identity.domain.valueobject.HashedPassword;
+import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.read.ListMerchantMembersQuery;
 import com.merchant.application.model.read.ListMyPendingInvitationsQuery;
 import com.merchant.application.model.read.MerchantAccountView;
@@ -190,14 +188,30 @@ class MerchantAccessInvitationFlowTest {
                 Set.of(inviteWrite, catalogRead, inventoryRead)
         );
         Role operatorRole = Role.createCustom(
-                new CommonId("role-op"), "OPERATOR", "Operator", null, Set.of(catalogRead)
+                new CommonId("role-op"), "OPERATOR", "Operator", null,
+                AccessScope.from(MERCHANT_SCOPE, merchantId.getValue()),
+                Set.of(catalogRead)
         );
         Role supervisorRole = Role.createCustom(
-                new CommonId("role-sup"), "SUPERVISOR", "Supervisor", null, Set.of(catalogRead, inventoryRead)
+                new CommonId("role-sup"), "SUPERVISOR", "Supervisor", null,
+                AccessScope.from(MERCHANT_SCOPE, merchantId.getValue()),
+                Set.of(catalogRead, inventoryRead)
         );
-        identityStore.roles.put(adminRole.getCode(), adminRole);
-        identityStore.roles.put(operatorRole.getCode(), operatorRole);
-        identityStore.roles.put(supervisorRole.getCode(), supervisorRole);
+        Role merchantCashierRole = Role.createCustom(
+                new CommonId("role-cashier"), "CASHIER", "Cashier", null,
+                AccessScope.from(MERCHANT_SCOPE, merchantId.getValue()),
+                Set.of(catalogRead)
+        );
+        Role otherMerchantRole = Role.createCustom(
+                new CommonId("role-other"), "OTHER_MERCHANT_ROLE", "Other Merchant Role", null,
+                AccessScope.from(MERCHANT_SCOPE, "mer-other"),
+                Set.of(catalogRead)
+        );
+        identityStore.putRole(adminRole);
+        identityStore.putRole(operatorRole);
+        identityStore.putRole(supervisorRole);
+        identityStore.putRole(merchantCashierRole);
+        identityStore.putRole(otherMerchantRole);
 
         identityStore.users.put(ownerId.getValue(), newUser(ownerId, "owner@store.test"));
         identityStore.users.put(staffId.getValue(), newUser(staffId, "staff@store.test"));
@@ -208,8 +222,6 @@ class MerchantAccessInvitationFlowTest {
         ownerMember.pullEvents();
         merchantStore.members.put(ownerMember.getId().getValue(), ownerMember);
 
-        RoleDelegationRuleRepository emptyRules = (delegators, delegated) -> false;
-        RoleDelegationPolicy delegationPolicy = new RuleBasedRoleDelegationPolicy(emptyRules, identityStore.roleRepo());
         SessionStore sessionStore = mock(SessionStore.class);
 
         CreateAccessInvitationService createInv = new CreateAccessInvitationService(
@@ -217,7 +229,6 @@ class MerchantAccessInvitationFlowTest {
                 identityStore.roleRepo(),
                 identityStore.userRepo(),
                 identityStore.invitationRepo(),
-                delegationPolicy,
                 tokenService,
                 idGenerator
         );
@@ -233,8 +244,7 @@ class MerchantAccessInvitationFlowTest {
         );
         CancelAccessInvitationService cancelInv = new CancelAccessInvitationService(
                 identityStore.catalogRepo(),
-                identityStore.invitationRepo(),
-                delegationPolicy
+                identityStore.invitationRepo()
         );
         ReplaceAccessService replaceAccess = new ReplaceAccessService(
                 identityStore.userRepo(),
@@ -470,7 +480,7 @@ class MerchantAccessInvitationFlowTest {
     void unregisteredEmailInvite_thenRegisterAndAcceptByToken_createsAssignmentAndActivatesMerchantMember() {
         MerchantMemberResult invited = inviteService.execute(new InviteMerchantMemberCommand(
                 merchantId, ownerId, null, "newcomer@store.test", MerchantRole.of("OPERATOR"),
-                now.plusSeconds(3600), Set.of("MERCHANT_ADMIN")
+                now.plusSeconds(3600), Set.of("MERCHANT_ADMIN"), MERCHANT_SCOPE, merchantId.getValue()
         ));
 
         assertThat(invited.status()).isEqualTo("INVITED");
@@ -518,7 +528,7 @@ class MerchantAccessInvitationFlowTest {
     void registeredUserInvite_acceptInApp_thenChangeRoleSyncsIdentityWithoutAuthoritiesSnapshot() {
         MerchantMemberResult invited = inviteService.execute(new InviteMerchantMemberCommand(
                 merchantId, ownerId, null, "staff@store.test", MerchantRole.of("OPERATOR"),
-                now.plusSeconds(3600), Set.of("MERCHANT_ADMIN")
+                now.plusSeconds(3600), Set.of("MERCHANT_ADMIN"), MERCHANT_SCOPE, merchantId.getValue()
         ));
 
         MerchantMemberResult accepted = acceptService.execute(new AcceptMerchantMemberInvitationCommand(
@@ -544,7 +554,7 @@ class MerchantAccessInvitationFlowTest {
     void cancelPendingInvitationViaRemoveMember_preventsAcceptanceAndLeavesNoMerchantMember() {
         MerchantMemberResult invited = inviteService.execute(new InviteMerchantMemberCommand(
                 merchantId, ownerId, null, "staff@store.test", MerchantRole.of("OPERATOR"),
-                now.plusSeconds(3600), Set.of("MERCHANT_ADMIN")
+                now.plusSeconds(3600), Set.of("MERCHANT_ADMIN"), MERCHANT_SCOPE, merchantId.getValue()
         ));
 
         MerchantMemberResult removed = removeService.execute(new RemoveMerchantMemberCommand(
@@ -559,6 +569,37 @@ class MerchantAccessInvitationFlowTest {
                 merchantId, new CommonId(invited.memberId()), null, staffId, "staff@store.test"
         ))).isInstanceOf(IdentityDomainValidationException.class);
         assertThat(merchantStore.memberRepo().findByMerchantIdAndUserId(merchantId, staffId)).isEmpty();
+    }
+
+    @Test
+    void scopedCustomRoleInvite_succeedsForOwningMerchantAndRejectsOtherMerchantRole() {
+        MerchantMemberResult invited = inviteService.execute(new InviteMerchantMemberCommand(
+                merchantId,
+                ownerId,
+                null,
+                "cashier@store.test",
+                MerchantRole.of("CASHIER"),
+                now.plusSeconds(3600),
+                Set.of("MERCHANT_ADMIN"),
+                MERCHANT_SCOPE,
+                merchantId.getValue()
+        ));
+
+        assertThat(invited.status()).isEqualTo("INVITED");
+        assertThat(invited.role()).isEqualTo("CASHIER");
+        assertThat(invited.email()).isEqualTo("cashier@store.test");
+
+        assertThatThrownBy(() -> inviteService.execute(new InviteMerchantMemberCommand(
+                merchantId,
+                ownerId,
+                null,
+                "other@store.test",
+                MerchantRole.of("OTHER_MERCHANT_ROLE"),
+                now.plusSeconds(3600),
+                Set.of("MERCHANT_ADMIN"),
+                MERCHANT_SCOPE,
+                merchantId.getValue()
+        ))).isInstanceOf(MerchantServiceException.class);
     }
 
     private MerchantAccount activeMerchant() {
@@ -592,11 +633,17 @@ class MerchantAccessInvitationFlowTest {
 
     private static final class InMemoryIdentityStore {
         final Map<String, Authority> authorities = new HashMap<>();
-        final Map<String, Role> roles = new HashMap<>();
+        final List<Role> roles = new ArrayList<>();
         final Map<String, User> users = new HashMap<>();
         final Map<String, AccessInvitation> invitations = new HashMap<>();
         final Map<String, AccessAssignment> assignments = new HashMap<>();
         java.util.function.Consumer<Event> onEvent = ignored -> {};
+
+        void putRole(Role role) {
+            roles.removeIf(existing -> existing.getCode().equals(role.getCode())
+                    && existing.belongsTo(role.getScope()));
+            roles.add(role);
+        }
 
         SecurityCatalogRepository catalogRepo() {
             CatalogScope scope = new CatalogScope(MERCHANT_SCOPE, "merchant", null, Lifecycle.ACTIVE, true, 1);
@@ -642,22 +689,43 @@ class MerchantAccessInvitationFlowTest {
         RoleRepository roleRepo() {
             return new RoleRepository() {
                 @Override
+                public Optional<Role> findByUuid(Id id) {
+                    return roles.stream().filter(r -> r.getId().equals(id)).findFirst();
+                }
+
+                @Override
                 public Optional<Role> findByCode(String code) {
-                    return Optional.ofNullable(roles.get(code));
+                    return roles.stream()
+                            .filter(r -> r.getCode().equals(code) && !r.isScoped())
+                            .findFirst();
+                }
+
+                @Override
+                public Optional<Role> findByCodeAndScope(String code, AccessScope scope) {
+                    if (scope == null) {
+                        return findByCode(code);
+                    }
+                    return roles.stream()
+                            .filter(r -> r.getCode().equals(code) && r.belongsTo(scope))
+                            .findFirst();
                 }
 
                 @Override
                 public Set<Role> findByCodes(Set<String> codes) {
-                    return codes.stream()
-                            .map(roles::get)
-                            .filter(r -> r != null)
+                    return roles.stream()
+                            .filter(r -> codes.contains(r.getCode()) && !r.isScoped())
                             .collect(Collectors.toSet());
                 }
 
                 @Override
                 public Role save(Role role) {
-                    roles.put(role.getCode(), role);
+                    putRole(role);
                     return role;
+                }
+
+                @Override
+                public void delete(Role role) {
+                    roles.removeIf(r -> r.getId().equals(role.getId()));
                 }
             };
         }
@@ -848,9 +916,22 @@ class MerchantAccessInvitationFlowTest {
         }
 
         MerchantRoleDirectoryPort roleDirectoryPort() {
-            return roleCode -> Optional.ofNullable(roles.get(roleCode))
-                    .filter(r -> r.isActive() && r.isAssignable())
-                    .map(r -> new MerchantRoleDirectoryPort.RoleDirectoryEntry(r.getCode()));
+            return (scopeKey, scopeId) -> {
+                AccessScope scope = (scopeKey != null && !scopeKey.isBlank() && scopeId != null && !scopeId.isBlank())
+                        ? AccessScope.from(scopeKey, scopeId)
+                        : null;
+                return roles.stream()
+                        .filter(r -> !r.isScoped() || (scope != null && r.belongsTo(scope)))
+                        .map(r -> new MerchantRoleDirectoryPort.RoleDirectoryEntry(
+                                r.getCode(),
+                                r.getKind().name(),
+                                r.isActive(),
+                                r.isAssignable(),
+                                r.getScope() == null ? null : r.getScope().key().value(),
+                                r.getScope() == null ? null : r.getScope().scopeId()
+                        ))
+                        .toList();
+            };
         }
     }
 

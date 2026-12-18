@@ -1,8 +1,12 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http.mapper;
 
 import com.grab.framework.mapper.IdMapper;
+import com.grab.service.contract.http.account.identity.AssignableAuthorityHttpResponse;
+import com.grab.service.contract.http.account.identity.RoleItemHttpResponse;
+import com.grab.service.contract.http.account.identity.RolePageHttpResponse;
 import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
+import com.grab.service.contract.http.account.merchant.CreateMerchantRoleHttpRequest;
 import com.grab.service.contract.http.account.merchant.CreateStorefrontHttpRequest;
 import com.grab.service.contract.http.account.merchant.InviteMemberHttpRequest;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
@@ -11,18 +15,24 @@ import com.grab.service.contract.http.account.merchant.MerchantInvitationHttpRes
 import com.grab.service.contract.http.account.merchant.StartMerchantHttpRequest;
 import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
 import com.grab.service.contract.http.account.merchant.UpdateMerchantProfileHttpRequest;
+import com.grab.service.contract.http.account.merchant.UpdateMerchantRoleHttpRequest;
 import com.grab.service.contract.http.account.merchant.UpdateStorefrontHttpRequest;
 import com.grab.service.sellerbff.internal.config.CentralMapperConfig;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.AuthorityOptionOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.BusinessMerchantApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.C2CApplicationOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.CreateRoleRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.CreateStorefrontRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.InviteMemberRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantInvitationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RoleOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RolePageOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StartApplicationRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.UpdateProfileRecord;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.UpdateRoleRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.UpdateStorefrontRecord;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -43,6 +53,21 @@ public abstract class MerchantHttpClientMapper {
     public abstract UpdateStorefrontHttpRequest toUpdateStorefrontRequest(UpdateStorefrontRecord record);
 
     public abstract InviteMemberHttpRequest toInviteMemberRequest(InviteMemberRecord record);
+
+    @Mapping(target = "roleCode", source = "code")
+    public abstract CreateMerchantRoleHttpRequest toCreateRoleRequest(CreateRoleRecord request);
+
+    public abstract UpdateMerchantRoleHttpRequest toUpdateRoleRequest(UpdateRoleRecord request);
+
+    public abstract RoleOutboundResult toRoleResult(RoleItemHttpResponse response);
+
+    public abstract List<RoleOutboundResult> toRoleResultList(List<RoleItemHttpResponse> responses);
+
+    public abstract RolePageOutboundResult toRolePageResult(RolePageHttpResponse response);
+
+    public abstract List<AuthorityOptionOutboundResult> toAuthorityOptionList(
+            List<AssignableAuthorityHttpResponse> responses
+    );
 
     public abstract MerchantOutboundResult toMerchantResult(MerchantHttpResponse response);
 

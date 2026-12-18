@@ -31,10 +31,12 @@ class ListRolesServiceTest {
                 RoleKind.CUSTOM,
                 true,
                 true,
-                "CATALOG_READ"
+                "CATALOG_READ",
+                null,
+                false
         );
         RoleListView view = new RoleListView(
-                "CATALOG_EDITOR", "Catalog Editor", "Desc", "CUSTOM", true, true, Set.of("CATALOG_READ")
+                "CATALOG_EDITOR", "Catalog Editor", "Desc", "CUSTOM", true, true, Set.of("CATALOG_READ"), null, null
         );
         when(port.search(criteria, pageable)).thenReturn(new PageImpl<>(List.of(view), pageable, 1));
 

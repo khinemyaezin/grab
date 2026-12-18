@@ -20,7 +20,9 @@ public class ListRolesService implements ListRolesUseCase {
                 role.kind(),
                 role.active(),
                 role.assignable(),
-                role.authorityCodes()
+                role.authorityCodes(),
+                role.scopeKey(),
+                role.scopeId()
         ));
     }
 }

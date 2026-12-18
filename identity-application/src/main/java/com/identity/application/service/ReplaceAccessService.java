@@ -88,7 +88,7 @@ public class ReplaceAccessService implements ReplaceAccessUseCase {
 
         AccessAssignment existingReplacement = null;
         if (replacementRole != null && !replacementRole.isBlank()) {
-            ensureRoleExists(replacementRole, command.authorityCodes());
+            ensureRoleExists(replacementRole, scope, command.authorityCodes());
             for (AccessAssignment current : currentAssignments) {
                 if (current.getRoleCode().equalsIgnoreCase(replacementRole) && current.isEffectiveAt(now)) {
                     existingReplacement = current;
@@ -145,20 +145,19 @@ public class ReplaceAccessService implements ReplaceAccessUseCase {
         return AccessAssignmentResult.from(replacement, now);
     }
 
-    private void ensureRoleExists(String roleCode, Set<String> requestedAuthorityCodes) {
+    private void ensureRoleExists(String roleCode, AccessScope scope, Set<String> requestedAuthorityCodes) {
         Set<String> validCodes = AuthoritySelectionPolicy.normalize(requestedAuthorityCodes);
         Set<Authority> activeAuthorities = validCodes.isEmpty() ? Set.of() : authorities.findActiveByCodes(validCodes);
         AuthoritySelectionPolicy.requireComplete(validCodes, activeAuthorities);
-        Optional<Role> existingRole = roles.findByCode(roleCode);
+        Optional<Role> existingRole = roles.findByCodeAndScope(roleCode, scope)
+                .or(() -> roles.findByCode(roleCode));
         if (existingRole.isPresent()) {
-            existingRole.get().requireAssignable();
+            existingRole.get().requireAssignableTo(scope);
             return;
         }
         if (RoleAdministrationPolicy.RESERVED_SYSTEM_ROLES.contains(roleCode)) {
-            throw new IdentityServiceException(
-                    new IdentityServiceError.RoleNotFound(roleCode),
-                    "System role declaration is not ready"
-            );
+            IdentityServiceError error = new IdentityServiceError.RoleNotFound(roleCode);
+            throw new IdentityServiceException(error, "System role declaration is not ready");
         }
         if (validCodes.isEmpty()) {
             IdentityServiceError error = new IdentityServiceError.RoleNotFound(roleCode);
@@ -170,6 +169,7 @@ public class ReplaceAccessService implements ReplaceAccessUseCase {
                 roleCode,
                 roleCode,
                 null,
+                scope,
                 activeAuthorities
         );
         roles.save(newRole);

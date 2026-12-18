@@ -15,5 +15,12 @@ public interface AccessInvitationRepository {
 
     boolean existsPending(Email inviteeEmail, AccessScope scope, Instant now);
 
+    default boolean existsPendingByRoleId(Id roleId) {
+        return false;
+    }
+
+    default void detachNonPendingByRoleId(Id roleId) {
+    }
+
     AccessInvitation save(AccessInvitation invitation);
 }

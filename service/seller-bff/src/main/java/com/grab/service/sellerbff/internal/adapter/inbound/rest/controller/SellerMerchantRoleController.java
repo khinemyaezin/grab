@@ -2,20 +2,24 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.controller;
 
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.SellerMerchantRoleModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateRoleRequest;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.UpdateRoleRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.RoleResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.SellerAuthorityOptionResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminCommandService;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminQueryService;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantCommandService;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantQueryService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -29,13 +33,13 @@ import java.util.List;
 @RequestMapping("/api/v1/merchants/{merchantId}/roles")
 public class SellerMerchantRoleController {
 
-    private final SellerIdentityAdminCommandService commandService;
-    private final SellerIdentityAdminQueryService queryService;
+    private final SellerMerchantCommandService commandService;
+    private final SellerMerchantQueryService queryService;
     private final SellerMerchantRoleModelAssembler modelAssembler;
 
     public SellerMerchantRoleController(
-            SellerIdentityAdminCommandService commandService,
-            SellerIdentityAdminQueryService queryService,
+            SellerMerchantCommandService commandService,
+            SellerMerchantQueryService queryService,
             SellerMerchantRoleModelAssembler modelAssembler
     ) {
         this.commandService = commandService;
@@ -48,11 +52,14 @@ public class SellerMerchantRoleController {
             @PathVariable String merchantId,
             @RequestParam(required = false, defaultValue = "") String name,
             @RequestParam(required = false, defaultValue = "0") Integer page,
-            @RequestParam(required = false, defaultValue = "50") Integer size
+            @RequestParam(required = false, defaultValue = "50") Integer size,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal
     ) {
         int resolvedPage = page == null ? 0 : Math.max(page, 0);
         int resolvedSize = size == null ? 50 : Math.max(size, 1);
-        Page<RoleResponse> roles = queryService.listRoles(name, resolvedPage, resolvedSize);
+        String scopeKey = resolveScopeKey(principal);
+        String scopeId = resolveScopeId(principal);
+        Page<RoleResponse> roles = queryService.listRoles(merchantId, name, resolvedPage, resolvedSize, scopeKey, scopeId);
         PagedModel<EntityModel<RoleResponse>> model = modelAssembler.listRolesModel(
                 roles, merchantId, name, resolvedPage, resolvedSize);
         return ResponseEntity.ok(model);
@@ -62,7 +69,7 @@ public class SellerMerchantRoleController {
     public ResponseEntity<CollectionModel<EntityModel<SellerAuthorityOptionResponse>>> listAssignableAuthorities(
             @PathVariable String merchantId
     ) {
-        List<SellerAuthorityOptionResponse> authorities = queryService.listAssignableAuthorities();
+        List<SellerAuthorityOptionResponse> authorities = queryService.listAssignableAuthorities(merchantId);
         CollectionModel<EntityModel<SellerAuthorityOptionResponse>> model =
                 modelAssembler.listAssignableAuthoritiesModel(authorities, merchantId);
         return ResponseEntity.ok(model);
@@ -71,9 +78,12 @@ public class SellerMerchantRoleController {
     @PostMapping
     public ResponseEntity<EntityModel<RoleResponse>> createRole(
             @PathVariable String merchantId,
-            @Valid @RequestBody CreateRoleRequest request
+            @Valid @RequestBody CreateRoleRequest request,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal
     ) {
-        RoleResponse created = commandService.createRole(request);
+        String scopeKey = resolveScopeKey(principal);
+        String scopeId = resolveScopeId(principal);
+        RoleResponse created = commandService.createRole(merchantId, request, scopeKey, scopeId);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{roleCode}")
                 .buildAndExpand(created.code())
@@ -82,23 +92,37 @@ public class SellerMerchantRoleController {
         return ResponseEntity.created(location).body(model);
     }
 
-    @PostMapping("/{roleCode}/authorities/{authorityCode}")
-    public ResponseEntity<Void> grantAuthority(
+    @PutMapping("/{roleCode}")
+    public ResponseEntity<EntityModel<RoleResponse>> updateRole(
             @PathVariable String merchantId,
             @PathVariable String roleCode,
-            @PathVariable String authorityCode
+            @Valid @RequestBody UpdateRoleRequest request,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal
     ) {
-        commandService.grantAuthority(roleCode, authorityCode);
+        String scopeKey = resolveScopeKey(principal);
+        String scopeId = resolveScopeId(principal);
+        RoleResponse updated = commandService.updateRole(merchantId, roleCode, request, scopeKey, scopeId);
+        EntityModel<RoleResponse> model = modelAssembler.toRoleModel(updated, merchantId);
+        return ResponseEntity.ok(model);
+    }
+
+    @DeleteMapping("/{roleCode}")
+    public ResponseEntity<Void> removeRole(
+            @PathVariable String merchantId,
+            @PathVariable String roleCode,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal
+    ) {
+        String scopeKey = resolveScopeKey(principal);
+        String scopeId = resolveScopeId(principal);
+        commandService.removeRole(merchantId, roleCode, scopeKey, scopeId);
         return ResponseEntity.noContent().build();
     }
 
-    @DeleteMapping("/{roleCode}/authorities/{authorityCode}")
-    public ResponseEntity<Void> revokeAuthority(
-            @PathVariable String merchantId,
-            @PathVariable String roleCode,
-            @PathVariable String authorityCode
-    ) {
-        commandService.revokeAuthority(roleCode, authorityCode);
-        return ResponseEntity.noContent().build();
+    private static String resolveScopeKey(SellerSecurityPrincipal principal) {
+        return principal == null ? null : principal.getScopeKey().orElse(null);
+    }
+
+    private static String resolveScopeId(SellerSecurityPrincipal principal) {
+        return principal == null ? null : principal.getScopeId().orElse(null);
     }
 }

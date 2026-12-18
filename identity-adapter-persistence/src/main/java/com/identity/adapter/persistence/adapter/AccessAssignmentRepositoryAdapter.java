@@ -93,6 +93,21 @@ public class AccessAssignmentRepositoryAdapter implements AccessAssignmentReposi
     }
 
     @Override
+    public boolean existsActiveByRoleId(Id roleId) {
+        String roleUuid = roleId.getValue();
+        return executor.query("AccessAssignment", () -> assignments.existsActiveByRoleUuid(roleUuid));
+    }
+
+    @Override
+    public void detachInactiveByRoleId(Id roleId) {
+        String roleUuid = roleId.getValue();
+        executor.command("AccessAssignment", () -> {
+            assignments.detachInactiveByRoleUuid(roleUuid);
+            return null;
+        });
+    }
+
+    @Override
     public AccessAssignment save(AccessAssignment assignment) {
         return executor.command("AccessAssignment", () -> {
             AccessAssignmentEntity existing = assignments.findByUuid(assignment.getId().getValue()).orElse(null);

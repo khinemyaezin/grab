@@ -1,12 +1,17 @@
 package com.merchant.application.port.outbound;
 
-import java.util.Optional;
+import java.util.List;
 
 public interface MerchantRoleDirectoryPort {
-    Optional<RoleDirectoryEntry> findAssignableRole(String roleCode);
+    List<RoleDirectoryEntry> findRolesByScope(String scopeKey, String scopeId);
 
     record RoleDirectoryEntry(
-            String roleCode
+            String roleCode,
+            String kind,
+            boolean active,
+            boolean assignable,
+            String scopeKey,
+            String scopeId
     ) {
     }
 }

@@ -4,6 +4,9 @@ import com.identity.adapter.persistence.entity.AccessInvitationEntity;
 import com.identity.domain.enums.InvitationStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
@@ -38,4 +41,22 @@ public interface AccessInvitationJpaRepository extends JpaRepository<AccessInvit
             InvitationStatus status,
             Instant now
     );
+
+    @Query("""
+            select (count(invitation) > 0) from AccessInvitationEntity invitation
+            where invitation.role.uuid = :roleUuid
+              and invitation.status = com.identity.domain.enums.InvitationStatus.PENDING
+            """)
+    boolean existsPendingByRoleUuid(@Param("roleUuid") String roleUuid);
+
+    @Modifying
+    @Query("""
+            update AccessInvitationEntity invitation
+            set invitation.role = null
+            where invitation.role in (
+                select role from RoleEntity role where role.uuid = :roleUuid
+            )
+              and invitation.status <> com.identity.domain.enums.InvitationStatus.PENDING
+            """)
+    void detachNonPendingByRoleUuid(@Param("roleUuid") String roleUuid);
 }

@@ -9,7 +9,6 @@ import com.identity.application.model.read.RoleSearchCriteria;
 import com.identity.application.model.read.RoleView;
 import com.identity.application.model.read.ScopeCatalogView;
 import com.identity.application.model.read.UserAccessContextsResult;
-import com.identity.application.model.write.RoleResult;
 import com.identity.application.port.outbound.AccessAssignmentQueryPort;
 import com.identity.application.port.outbound.RoleQueryPort;
 import com.identity.application.port.outbound.ScopeCatalogQueryPort;
@@ -77,6 +76,11 @@ class GetUserAccessContextsServiceTest {
             }
 
             @Override
+            public List<RoleListView> findAllByScopeIsNullOrScope(String scopeKey, String scopeId) {
+                return List.of();
+            }
+
+            @Override
             public Map<String, Set<String>> findActiveRoleAuthoritiesByCodes(Set<String> roleCodes) {
                 roleQueryCount.incrementAndGet();
                 assertThat(roleCodes).containsExactlyInAnyOrder("MERCHANT_ADMIN", "STORE_MANAGER");
@@ -87,12 +91,12 @@ class GetUserAccessContextsServiceTest {
             }
 
             @Override
-            public java.util.Optional<RoleResult> findAssignableRoleByCode(String roleCode) {
-                return java.util.Optional.empty();
+            public List<AssignableAuthorityView> findActiveAuthoritiesByCodes(Set<String> authorityCodes) {
+                return List.of();
             }
 
             @Override
-            public List<AssignableAuthorityView> findActiveAuthoritiesByCodes(Set<String> authorityCodes) {
+            public List<AssignableAuthorityView> findAllActiveAuthorities() {
                 return List.of();
             }
         };

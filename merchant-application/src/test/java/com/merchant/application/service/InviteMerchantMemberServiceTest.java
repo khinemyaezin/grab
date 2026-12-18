@@ -31,6 +31,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -72,8 +73,18 @@ class InviteMerchantMemberServiceTest {
 
         when(ids.generateId()).thenReturn(new CommonId("new-member-id"));
         when(ids.convertIdFrom(targetUserId.getValue())).thenReturn(targetUserId);
-        when(roleDirectory.findAssignableRole("OPERATOR"))
-                .thenReturn(Optional.of(new RoleDirectoryEntry("OPERATOR")));
+        when(roleDirectory.findRolesByScope(MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()))
+                .thenReturn(List.of(
+                        new RoleDirectoryEntry("MERCHANT_ADMIN", "SYSTEM", true, true, null, null),
+                        new RoleDirectoryEntry("PLATFORM_ADMIN", "SYSTEM", true, true, null, null),
+                        new RoleDirectoryEntry("GLOBAL_CUSTOM", "CUSTOM", true, true, null, null),
+                        new RoleDirectoryEntry("OPERATOR", "CUSTOM", true, true,
+                                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()),
+                        new RoleDirectoryEntry("INACTIVE_ROLE", "CUSTOM", false, true,
+                                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()),
+                        new RoleDirectoryEntry("OTHER_MERCHANT_ROLE", "CUSTOM", true, true,
+                                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, "mer-other")
+                ));
         when(userDirectory.findByUserIds(Set.of(targetUserId.getValue())))
                 .thenReturn(Map.of(targetUserId.getValue(), new UserDirectoryEntry(targetUserId.getValue(), "target@store.test")));
         when(invitationPort.createInvitation(any(CreateInvitationRequest.class))).thenAnswer(invocation -> {
@@ -101,7 +112,8 @@ class InviteMerchantMemberServiceTest {
 
         MerchantRole operatorRole = MerchantRole.of("OPERATOR");
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, applicantId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of()
+                merchantId, applicantId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
         );
 
         MerchantMemberResult result = service.execute(command);
@@ -135,7 +147,8 @@ class InviteMerchantMemberServiceTest {
 
         MerchantRole operatorRole = MerchantRole.of("OPERATOR");
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, adminMemberUserId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of()
+                merchantId, adminMemberUserId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
         );
 
         MerchantMemberResult result = service.execute(command);
@@ -157,7 +170,8 @@ class InviteMerchantMemberServiceTest {
 
         MerchantRole operatorRole = MerchantRole.of("OPERATOR");
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, nonAdminUserId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of()
+                merchantId, nonAdminUserId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
         );
 
         assertThatThrownBy(() -> service.execute(command))
@@ -174,7 +188,8 @@ class InviteMerchantMemberServiceTest {
 
         MerchantRole operatorRole = MerchantRole.of("OPERATOR");
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, applicantId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of()
+                merchantId, applicantId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
         );
 
         assertThatThrownBy(() -> service.execute(command))
@@ -199,7 +214,8 @@ class InviteMerchantMemberServiceTest {
 
         MerchantRole operatorRole = MerchantRole.of("OPERATOR");
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, applicantId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of()
+                merchantId, applicantId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
         );
 
         assertThatThrownBy(() -> service.execute(command))
@@ -220,7 +236,8 @@ class InviteMerchantMemberServiceTest {
 
         MerchantRole operatorRole = MerchantRole.of("OPERATOR");
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, applicantId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of()
+                merchantId, applicantId, targetUserId, null, operatorRole, now.plusSeconds(86400), Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
         );
 
         assertThatThrownBy(() -> service.execute(command))
@@ -237,7 +254,8 @@ class InviteMerchantMemberServiceTest {
         when(members.findByMerchantIdAndUserId(merchantId, targetUserId)).thenReturn(Optional.empty());
 
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, applicantId, null, "staff@store.test", MerchantRole.of("OPERATOR"), now.plusSeconds(86400), Set.of()
+                merchantId, applicantId, null, "staff@store.test", MerchantRole.of("OPERATOR"), now.plusSeconds(86400), Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
         );
 
         MerchantMemberResult result = service.execute(command);
@@ -255,7 +273,8 @@ class InviteMerchantMemberServiceTest {
         when(userDirectory.findByEmail("newcomer@store.test")).thenReturn(Optional.empty());
 
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, applicantId, null, "NEWCOMER@store.test", MerchantRole.of("OPERATOR"), now.plusSeconds(86400), Set.of()
+                merchantId, applicantId, null, "NEWCOMER@store.test", MerchantRole.of("OPERATOR"), now.plusSeconds(86400), Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
         );
 
         MerchantMemberResult result = service.execute(command);
@@ -279,7 +298,8 @@ class InviteMerchantMemberServiceTest {
         when(members.findByMerchantIdAndUserId(merchantId, targetUserId)).thenReturn(Optional.of(removedMember));
 
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, applicantId, targetUserId, null, MerchantRole.merchantAdmin(), now.plusSeconds(86400), Set.of()
+                merchantId, applicantId, targetUserId, null, MerchantRole.merchantAdmin(), now.plusSeconds(86400), Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
         );
 
         MerchantMemberResult result = service.execute(command);
@@ -291,17 +311,98 @@ class InviteMerchantMemberServiceTest {
     }
 
     @Test
-    void invite_withUnknownCustomRole_shouldFailRoleNotFound() {
+    void invite_withUnknownOrNonMerchantRoles_shouldFailRoleNotFound() {
         MerchantAccount merchant = activeMerchant();
         when(merchants.findById(merchantId)).thenReturn(Optional.of(merchant));
-        when(roleDirectory.findAssignableRole("UNKNOWN_ROLE")).thenReturn(Optional.empty());
+
+        for (String rejectedRole : List.of("UNKNOWN_ROLE", "PLATFORM_ADMIN", "GLOBAL_CUSTOM", "INACTIVE_ROLE", "OTHER_MERCHANT_ROLE")) {
+            InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
+                    merchantId, applicantId, targetUserId, null, MerchantRole.of(rejectedRole), now.plusSeconds(86400), Set.of(),
+                    MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId.getValue()
+            );
+
+            assertThatThrownBy(() -> service.execute(command))
+                    .isInstanceOf(MerchantServiceException.class);
+        }
+    }
+
+    @Test
+    void invite_withExplicitAccessContextScope_shouldLookupRolesByScopeAndPropagateRequestScope() {
+        MerchantAccount merchant = activeMerchant();
+        when(merchants.findById(merchantId)).thenReturn(Optional.of(merchant));
+        when(members.findByMerchantIdAndUserId(merchantId, targetUserId)).thenReturn(Optional.empty());
+        when(roleDirectory.findRolesByScope("merchant.storefront", "sf-1"))
+                .thenReturn(List.of(
+                        new RoleDirectoryEntry("CASHIER", "CUSTOM", true, true, "merchant.storefront", "sf-1")
+                ));
 
         InviteMerchantMemberCommand command = new InviteMerchantMemberCommand(
-                merchantId, applicantId, targetUserId, null, MerchantRole.of("UNKNOWN_ROLE"), now.plusSeconds(86400), Set.of()
+                merchantId,
+                applicantId,
+                targetUserId,
+                null,
+                MerchantRole.of("CASHIER"),
+                now.plusSeconds(86400),
+                Set.of("MERCHANT_ADMIN"),
+                "merchant.storefront",
+                "sf-1"
         );
 
-        assertThatThrownBy(() -> service.execute(command))
-                .isInstanceOf(MerchantServiceException.class);
+        MerchantMemberResult result = service.execute(command);
+
+        assertThat(result.role()).isEqualTo("CASHIER");
+        assertThat(result.status()).isEqualTo("INVITED");
+        verify(roleDirectory).findRolesByScope("merchant.storefront", "sf-1");
+
+        ArgumentCaptor<CreateInvitationRequest> captor = ArgumentCaptor.forClass(CreateInvitationRequest.class);
+        verify(invitationPort).createInvitation(captor.capture());
+        CreateInvitationRequest sent = captor.getValue();
+        assertThat(sent.scopeKey()).isEqualTo("merchant.storefront");
+        assertThat(sent.scopeId()).isEqualTo("sf-1");
+        assertThat(sent.actorScopeKey()).isEqualTo("merchant.storefront");
+        assertThat(sent.actorScopeId()).isEqualTo("sf-1");
+        assertThat(sent.roleCode()).isEqualTo("CASHIER");
+    }
+
+    @Test
+    void invite_withMissingOrPartialScope_shouldFailInvalidField() {
+        MerchantAccount merchant = activeMerchant();
+        when(merchants.findById(merchantId)).thenReturn(Optional.of(merchant));
+
+        InviteMerchantMemberCommand missingScopeId = new InviteMerchantMemberCommand(
+                merchantId,
+                applicantId,
+                targetUserId,
+                null,
+                MerchantRole.of("OPERATOR"),
+                now.plusSeconds(86400),
+                Set.of(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+                null
+        );
+
+        assertThatThrownBy(() -> service.execute(missingScopeId))
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource().code())
+                        .isEqualTo("mer.domain.field_invalid"));
+
+        InviteMerchantMemberCommand missingBoth = new InviteMerchantMemberCommand(
+                merchantId,
+                applicantId,
+                targetUserId,
+                null,
+                MerchantRole.of("OPERATOR"),
+                now.plusSeconds(86400),
+                Set.of(),
+                null,
+                null
+        );
+
+        assertThatThrownBy(() -> service.execute(missingBoth))
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource().code())
+                        .isEqualTo("mer.domain.field_invalid"));
+        verify(invitationPort, never()).createInvitation(any());
     }
 
     private MerchantAccount activeMerchant() {

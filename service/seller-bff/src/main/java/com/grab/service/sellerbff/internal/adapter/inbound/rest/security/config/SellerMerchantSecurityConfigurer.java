@@ -45,6 +45,8 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
                 .hasAuthority(IdentityAuthorityManifest.ROLE_READ);
         access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/roles/**")
                 .hasAuthority(IdentityAuthorityManifest.ROLE_WRITE);
+        access.requestMatchers(PUT, "/api/v1/merchants/{merchantId}/roles/**")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_WRITE);
         access.requestMatchers(DELETE, "/api/v1/merchants/{merchantId}/roles/**")
                 .hasAuthority(IdentityAuthorityManifest.ROLE_WRITE);
         access.requestMatchers(GET, "/api/v1/merchants/{merchantId}/members",

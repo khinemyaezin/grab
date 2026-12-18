@@ -1,18 +1,24 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
+import com.grab.service.contract.http.account.identity.AssignableAuthorityHttpResponse;
+import com.grab.service.contract.http.account.identity.RoleItemHttpResponse;
+import com.grab.service.contract.http.account.identity.RolePageHttpResponse;
 import com.grab.service.contract.http.account.merchant.AcceptMerchantInvitationHttpRequest;
 import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
+import com.grab.service.contract.http.account.merchant.CreateMerchantRoleHttpRequest;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantInvitationHttpResponse;
 import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
+import com.grab.service.contract.http.account.merchant.UpdateMerchantRoleHttpRequest;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.MerchantHttpClientMapper;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.util.UriBuilder;
 
 import java.util.Collections;
 import java.util.List;
@@ -252,6 +258,92 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
                         .retrieve()
                         .bodyToMono(new ParameterizedTypeReference<List<MerchantInvitationHttpResponse>>() {}));
         return responses == null ? Collections.emptyList() : mapper.toInvitationResultList(responses);
+    }
+
+    @Override
+    public RoleOutboundResult createRole(String merchantId, CreateRoleRecord request) {
+        CreateMerchantRoleHttpRequest payload = mapper.toCreateRoleRequest(request);
+        RoleItemHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/{merchantId}/roles", merchantId)
+                        .bodyValue(payload)
+                        .retrieve()
+                        .bodyToMono(RoleItemHttpResponse.class));
+        return mapper.toRoleResult(response);
+    }
+
+    @Override
+    public RoleOutboundResult updateRole(String merchantId, String roleCode, UpdateRoleRecord request) {
+        UpdateMerchantRoleHttpRequest payload = mapper.toUpdateRoleRequest(request);
+        RoleItemHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.put()
+                        .uri("/internal/v1/merchants/{merchantId}/roles/{roleCode}", merchantId, roleCode)
+                        .bodyValue(payload)
+                        .retrieve()
+                        .bodyToMono(RoleItemHttpResponse.class));
+        return mapper.toRoleResult(response);
+    }
+
+    @Override
+    public void removeRole(String merchantId, String roleCode, String scopeKey, String scopeId) {
+        executor.run(SERVICE_NAME, () ->
+                accountWebClient.delete()
+                        .uri(uriBuilder -> {
+                            UriBuilder builder = uriBuilder.path("/internal/v1/merchants/{merchantId}/roles/{roleCode}");
+                            if (scopeKey != null && !scopeKey.isBlank()) {
+                                builder.queryParam("scopeKey", scopeKey.trim());
+                            }
+                            if (scopeId != null && !scopeId.isBlank()) {
+                                builder.queryParam("scopeId", scopeId.trim());
+                            }
+                            return builder.build(merchantId, roleCode);
+                        })
+                        .retrieve()
+                        .bodyToMono(Void.class));
+    }
+
+    @Override
+    public RolePageOutboundResult listRoles(
+            String merchantId, String name, int page, int size, String scopeKey, String scopeId
+    ) {
+        RolePageHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri(uriBuilder -> {
+                            UriBuilder builder = uriBuilder.path("/internal/v1/merchants/{merchantId}/roles")
+                                    .queryParam("page", page)
+                                    .queryParam("size", size);
+                            if (name != null && !name.isBlank()) {
+                                builder.queryParam("name", name.trim());
+                            }
+                            if (scopeKey != null && !scopeKey.isBlank()) {
+                                builder.queryParam("scopeKey", scopeKey.trim());
+                            }
+                            if (scopeId != null && !scopeId.isBlank()) {
+                                builder.queryParam("scopeId", scopeId.trim());
+                            }
+                            return builder.build(merchantId);
+                        })
+                        .retrieve()
+                        .bodyToMono(RolePageHttpResponse.class));
+        if (response == null) {
+            return new RolePageOutboundResult(Collections.emptyList(), page, size, 0L);
+        }
+        return mapper.toRolePageResult(response);
+    }
+
+    @Override
+    public List<AuthorityOptionOutboundResult> listAssignableMerchantAuthorities(String merchantId) {
+        ParameterizedTypeReference<List<AssignableAuthorityHttpResponse>> typeRef =
+                new ParameterizedTypeReference<>() {};
+        List<AssignableAuthorityHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+                accountWebClient.get()
+                        .uri("/internal/v1/merchants/{merchantId}/roles/assignable-authorities", merchantId)
+                        .retrieve()
+                        .bodyToMono(typeRef));
+        if (responses == null) {
+            return Collections.emptyList();
+        }
+        return mapper.toAuthorityOptionList(responses);
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.merchant.application.exception.MerchantServiceError;
 import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.write.InviteMerchantMemberCommand;
 import com.merchant.application.model.write.MerchantMemberResult;
+import com.merchant.application.policy.MerchantRoleVisibilityPolicy;
 import com.merchant.application.port.inbound.InviteMerchantMemberUseCase;
 import com.merchant.application.port.outbound.IdentityAccessInvitationPort;
 import com.merchant.application.port.outbound.IdentityAccessInvitationPort.CreateInvitationRequest;
@@ -15,7 +16,6 @@ import com.merchant.application.port.outbound.MerchantRoleDirectoryPort.RoleDire
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort;
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort.UserDirectoryEntry;
 import com.merchant.application.security.MerchantAdminAccessProfile;
-import com.merchant.application.security.MerchantScopeManifest;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
 import com.merchant.domain.enums.AccessProvisioningStatus;
@@ -64,8 +64,9 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
 
         merchant.requireSupportsTeamManagement();
 
+        MerchantAccessScope resolvedScope = MerchantAccessScope.require(command.scopeKey(), command.scopeId());
         MerchantRole requestedRole = command.role();
-        MerchantRole resolvedRole = resolveRole(requestedRole);
+        MerchantRole resolvedRole = resolveRole(requestedRole, resolvedScope);
         Set<String> actorRoles = requireCanInvite(merchant, command.actorId(), resolvedRole, command.actorRoleCodes());
 
         Instant now = Instant.now();
@@ -93,12 +94,12 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
         CreateInvitationRequest invitationRequest = new CreateInvitationRequest(
                 targetEmail,
                 roleCode,
-                MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
-                merchantId.getValue(),
+                resolvedScope.scopeKey(),
+                resolvedScope.scopeId(),
                 expiresAt,
                 command.actorId().getValue(),
-                MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
-                merchantId.getValue(),
+                resolvedScope.scopeKey(),
+                resolvedScope.scopeId(),
                 actorRoles
         );
         InvitationEntry created = requiredInvitationPort.createInvitation(invitationRequest);
@@ -186,7 +187,7 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
         return entry == null ? null : entry.email();
     }
 
-    private MerchantRole resolveRole(MerchantRole requestedRole) {
+    private MerchantRole resolveRole(MerchantRole requestedRole, MerchantAccessScope scope) {
         if (requestedRole == null) {
             throw new MerchantDomainException(
                     new MerchantDomainError.InvalidField("role"),
@@ -200,7 +201,19 @@ public class InviteMerchantMemberService implements InviteMerchantMemberUseCase 
             return requestedRole;
         }
         String roleCode = requestedRole.name().trim().toUpperCase(Locale.ROOT);
-        RoleDirectoryEntry found = roleDirectory.findAssignableRole(roleCode)
+        RoleDirectoryEntry found = roleDirectory.findRolesByScope(scope.scopeKey(), scope.scopeId()).stream()
+                .filter(entry -> entry.roleCode() != null && entry.roleCode().trim().equalsIgnoreCase(roleCode))
+                .filter(entry -> MerchantRoleVisibilityPolicy.isAssignableInScope(
+                        entry.roleCode(),
+                        entry.kind(),
+                        entry.active(),
+                        entry.assignable(),
+                        entry.scopeKey(),
+                        entry.scopeId(),
+                        scope.scopeKey(),
+                        scope.scopeId()
+                ))
+                .findFirst()
                 .orElseThrow(() -> new MerchantServiceException(
                         new MerchantServiceError.MerchantRoleNotFound(roleCode),
                         "Assignable merchant role not found: " + roleCode

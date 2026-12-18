@@ -3,6 +3,7 @@ package com.grab.service.sellerbff.port.outbound;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Seller Outbound Port for Merchant onboarding, storefronts, and team members.
@@ -46,6 +47,18 @@ public interface SellerMerchantOutboundPort {
     List<MerchantMemberOutboundResult> listMembers(String merchantId);
 
     List<MerchantInvitationOutboundResult> listMyPendingInvitations();
+
+    RoleOutboundResult createRole(String merchantId, CreateRoleRecord request);
+
+    RoleOutboundResult updateRole(String merchantId, String roleCode, UpdateRoleRecord request);
+
+    void removeRole(String merchantId, String roleCode, String scopeKey, String scopeId);
+
+    RolePageOutboundResult listRoles(
+            String merchantId, String name, int page, int size, String scopeKey, String scopeId
+    );
+
+    List<AuthorityOptionOutboundResult> listAssignableMerchantAuthorities(String merchantId);
 
     MerchantOutboundResult approveMerchant(String merchantId, String actorId);
 
@@ -108,18 +121,52 @@ public interface SellerMerchantOutboundPort {
             String targetUserId,
             String targetEmail,
             String role,
-            Instant expiresAt
-    ) {
-        public InviteMemberRecord(
-                String merchantId,
-                String actorId,
-                String targetUserId,
-                String role,
-                Instant expiresAt
-        ) {
-            this(merchantId, actorId, targetUserId, null, role, expiresAt);
-        }
-    }
+            Instant expiresAt,
+            String scopeKey,
+            String scopeId
+    ) {}
+
+    record CreateRoleRecord(
+            String code,
+            String name,
+            String description,
+            Set<String> authorityCodes,
+            String scopeKey,
+            String scopeId
+    ) {}
+
+    record UpdateRoleRecord(
+            String name,
+            String description,
+            boolean active,
+            Set<String> authorityCodes,
+            String scopeKey,
+            String scopeId
+    ) {}
+
+    record RoleOutboundResult(
+            String code,
+            String name,
+            String description,
+            String kind,
+            boolean active,
+            boolean assignable,
+            Set<String> authorities
+    ) {}
+
+    record RolePageOutboundResult(
+            List<RoleOutboundResult> content,
+            int page,
+            int size,
+            long totalElements
+    ) {}
+
+    record AuthorityOptionOutboundResult(
+            String code,
+            String moduleKey,
+            String name,
+            String description
+    ) {}
 
     record UpdateMemberRoleRecord(
             String merchantId,

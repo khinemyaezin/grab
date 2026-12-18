@@ -55,13 +55,16 @@ public class AcceptAccessInvitationService implements AcceptAccessInvitationUseC
         Instant now = Instant.now();
         Email acceptorEmail = resolveAcceptorEmail(command.userEmail(), user);
         invitation.accept(command.userId(), acceptorEmail, now);
-        Role role = roles.findByCode(invitation.getRoleCode()).orElseThrow(() ->
-                new IdentityServiceException(
-                        new IdentityServiceError.RoleNotFound(invitation.getRoleCode()),
-                        "Role not found"
-                )
-        );
-        role.requireAssignable();
+        String invitedRoleCode = invitation.getRoleCode();
+        AccessScope invitationScope = invitation.getScope();
+        Optional<Role> resolvedRole = roles.findByCodeAndScope(invitedRoleCode, invitationScope)
+                .or(() -> roles.findByCode(invitedRoleCode));
+        if (resolvedRole.isEmpty()) {
+            IdentityServiceError error = new IdentityServiceError.RoleNotFound(invitedRoleCode);
+            throw new IdentityServiceException(error, "Role not found");
+        }
+        Role role = resolvedRole.get();
+        role.requireAssignableTo(invitationScope);
         if (assignments.existsCurrent(
                 command.userId(),
                 invitation.getRoleCode(),

@@ -2,6 +2,7 @@ package com.grab.service.account.merchant.internal.adapter.inbound.http;
 
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.security.core.AccessContext;
 import com.grab.security.core.AuthenticatedActor;
 import com.grab.security.core.scope.RequireScope;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.AcceptMerchantMemberInvitationHttpMapper;
@@ -71,13 +72,22 @@ public class MerchantMembershipHttpAdapter {
             @RequestBody InviteMemberHttpRequest request,
             @AuthenticationPrincipal AuthenticatedActor actor) {
         String authenticatedUserId = actor.platformUserId();
+        AccessContext accessContext = actor.accessContext();
+        String scopeKey = accessContext != null && accessContext.scopeKey() != null && !accessContext.scopeKey().isBlank()
+                ? accessContext.scopeKey()
+                : request.scopeKey();
+        String scopeId = accessContext != null && accessContext.scopeId() != null && !accessContext.scopeId().isBlank()
+                ? accessContext.scopeId()
+                : request.scopeId();
         InviteMemberHttpRequest normalized = new InviteMemberHttpRequest(
                 merchantId,
                 authenticatedUserId,
                 request.targetUserId(),
                 request.targetEmail(),
                 request.role(),
-                request.expiresAt()
+                request.expiresAt(),
+                scopeKey,
+                scopeId
         );
         InviteMerchantMemberCommand command = inviteMemberMapper.toCommand(normalized, actor.roles());
         MerchantMemberResult result = commandBus.dispatch(command);

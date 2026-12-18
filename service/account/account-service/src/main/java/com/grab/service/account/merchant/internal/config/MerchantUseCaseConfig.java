@@ -7,27 +7,34 @@ import com.merchant.application.port.inbound.AutoApproveMerchantApplicationUseCa
 import com.merchant.application.port.inbound.ChangeMerchantLifecycleUseCase;
 import com.merchant.application.port.inbound.ChangeMerchantMemberRoleUseCase;
 import com.merchant.application.port.inbound.ChangeStorefrontLifecycleUseCase;
+import com.merchant.application.policy.MerchantRoleDelegationPolicy;
+import com.merchant.application.port.inbound.CreateMerchantRoleUseCase;
 import com.merchant.application.port.inbound.CreateStorefrontUseCase;
 import com.merchant.application.port.inbound.GetC2CApplicationUseCase;
 import com.merchant.application.port.inbound.GetBusinessMerchantApplicationUseCase;
 import com.merchant.application.port.inbound.GetMerchantUseCase;
 import com.merchant.application.port.inbound.GetStorefrontUseCase;
 import com.merchant.application.port.inbound.InviteMerchantMemberUseCase;
+import com.merchant.application.port.inbound.ListAssignableMerchantAuthoritiesUseCase;
 import com.merchant.application.port.inbound.ListMerchantMembersUseCase;
 import com.merchant.application.port.inbound.ListMerchantReviewQueueUseCase;
+import com.merchant.application.port.inbound.ListMerchantRolesUseCase;
 import com.merchant.application.port.inbound.ListMyPendingInvitationsUseCase;
 import com.merchant.application.port.inbound.ListMyMerchantsUseCase;
 import com.merchant.application.port.inbound.ListStorefrontsByMerchantUseCase;
 import com.merchant.application.port.inbound.ProvisionMerchantAdminUseCase;
 import com.merchant.application.port.inbound.RemoveMerchantMemberUseCase;
+import com.merchant.application.port.inbound.RemoveMerchantRoleUseCase;
 import com.merchant.application.port.inbound.RevokeMerchantMemberAccessUseCase;
 import com.merchant.application.port.inbound.StartMerchantApplicationUseCase;
 import com.merchant.application.port.inbound.SubmitMerchantApplicationUseCase;
 import com.merchant.application.port.inbound.SyncMerchantMemberRoleAccessUseCase;
 import com.merchant.application.port.inbound.UpdateMerchantProfileUseCase;
+import com.merchant.application.port.inbound.UpdateMerchantRoleUseCase;
 import com.merchant.application.port.inbound.UpdateStorefrontProfileUseCase;
 import com.merchant.application.port.outbound.IdentityAccessInvitationPort;
 import com.merchant.application.port.outbound.IdentityAccessManagementPort;
+import com.merchant.application.port.outbound.IdentityRoleManagementPort;
 import com.merchant.application.port.outbound.MerchantAccountQueryPort;
 import com.merchant.application.port.outbound.MerchantMemberQueryPort;
 import com.merchant.application.port.outbound.MerchantRoleDirectoryPort;
@@ -40,24 +47,29 @@ import com.merchant.application.service.AutoApproveMerchantApplicationService;
 import com.merchant.application.service.ChangeMerchantLifecycleService;
 import com.merchant.application.service.ChangeMerchantMemberRoleService;
 import com.merchant.application.service.ChangeStorefrontLifecycleService;
+import com.merchant.application.service.CreateMerchantRoleService;
 import com.merchant.application.service.CreateStorefrontService;
 import com.merchant.application.service.GetC2CApplicationService;
 import com.merchant.application.service.GetBusinessMerchantApplicationService;
 import com.merchant.application.service.GetMerchantService;
 import com.merchant.application.service.GetStorefrontService;
 import com.merchant.application.service.InviteMerchantMemberService;
+import com.merchant.application.service.ListAssignableMerchantAuthoritiesService;
 import com.merchant.application.service.ListMerchantMembersService;
 import com.merchant.application.service.ListMerchantReviewQueueService;
+import com.merchant.application.service.ListMerchantRolesService;
 import com.merchant.application.service.ListMyPendingInvitationsService;
 import com.merchant.application.service.ListMyMerchantsService;
 import com.merchant.application.service.ListStorefrontsByMerchantService;
 import com.merchant.application.service.ProvisionMerchantAdminService;
 import com.merchant.application.service.RemoveMerchantMemberService;
+import com.merchant.application.service.RemoveMerchantRoleService;
 import com.merchant.application.service.RevokeMerchantMemberAccessService;
 import com.merchant.application.service.StartMerchantApplicationService;
 import com.merchant.application.service.SubmitMerchantApplicationService;
 import com.merchant.application.service.SyncMerchantMemberRoleAccessService;
 import com.merchant.application.service.UpdateMerchantProfileService;
+import com.merchant.application.service.UpdateMerchantRoleService;
 import com.merchant.application.service.UpdateStorefrontProfileService;
 import com.merchant.domain.policy.MerchantApprovalPolicy;
 import com.merchant.domain.policy.MerchantOwnershipPolicy;
@@ -298,6 +310,54 @@ public class MerchantUseCaseConfig {
             IdentityAccessManagementPort identityAccessManagementPort
     ) {
         return new RevokeMerchantMemberAccessService(identityAccessManagementPort);
+    }
+
+    @Bean
+    public MerchantRoleDelegationPolicy merchantRoleDelegationPolicy() {
+        return new MerchantRoleDelegationPolicy();
+    }
+
+    @Bean
+    public ListMerchantRolesUseCase listMerchantRolesUseCase(
+            MerchantAccountQueryPort merchantAccounts,
+            IdentityRoleManagementPort roleManagement
+    ) {
+        return new ListMerchantRolesService(merchantAccounts, roleManagement);
+    }
+
+    @Bean
+    public ListAssignableMerchantAuthoritiesUseCase listAssignableMerchantAuthoritiesUseCase(
+            MerchantAccountQueryPort merchantAccounts,
+            MerchantRoleDelegationPolicy delegationPolicy,
+            IdentityRoleManagementPort roleManagement
+    ) {
+        return new ListAssignableMerchantAuthoritiesService(merchantAccounts, delegationPolicy, roleManagement);
+    }
+
+    @Bean
+    public CreateMerchantRoleUseCase createMerchantRoleUseCase(
+            MerchantAccountRepository merchants,
+            MerchantRoleDelegationPolicy delegationPolicy,
+            IdentityRoleManagementPort roleManagement
+    ) {
+        return new CreateMerchantRoleService(merchants, delegationPolicy, roleManagement);
+    }
+
+    @Bean
+    public UpdateMerchantRoleUseCase updateMerchantRoleUseCase(
+            MerchantAccountRepository merchants,
+            MerchantRoleDelegationPolicy delegationPolicy,
+            IdentityRoleManagementPort roleManagement
+    ) {
+        return new UpdateMerchantRoleService(merchants, delegationPolicy, roleManagement);
+    }
+
+    @Bean
+    public RemoveMerchantRoleUseCase removeMerchantRoleUseCase(
+            MerchantAccountRepository merchants,
+            IdentityRoleManagementPort roleManagement
+    ) {
+        return new RemoveMerchantRoleService(merchants, roleManagement);
     }
 }
 

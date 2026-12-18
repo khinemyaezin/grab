@@ -32,8 +32,10 @@ public class SellerMerchantAccessInvitationController {
             @PathVariable String merchantId,
             @Valid @RequestBody InviteMemberRequest request,
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
+        String scopeKey = principal.getScopeKey().orElse(null);
+        String scopeId = principal.getScopeId().orElse(null);
         MerchantMemberResponse response = commandService.inviteMember(
-                merchantId, principal.getPlatformUserId(), request);
+                merchantId, principal.getPlatformUserId(), scopeKey, scopeId, request);
         URI location = SellerMerchantMemberApiLinks.getMember(merchantId, response.memberId()).toUri();
         return ResponseEntity.created(location).body(modelAssembler.toModel(response));
     }

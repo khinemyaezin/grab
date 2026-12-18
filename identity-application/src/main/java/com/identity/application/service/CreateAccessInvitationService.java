@@ -11,7 +11,6 @@ import com.identity.domain.aggregate.AccessInvitation;
 import com.identity.domain.aggregate.Role;
 import com.identity.domain.aggregate.SecurityCatalog;
 import com.identity.domain.aggregate.User;
-import com.identity.domain.policy.RoleDelegationPolicy;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
@@ -22,6 +21,7 @@ import com.identity.domain.valueobject.Email;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
+import java.util.Optional;
 
 @RequiredArgsConstructor
 public class CreateAccessInvitationService implements CreateAccessInvitationUseCase {
@@ -29,31 +29,31 @@ public class CreateAccessInvitationService implements CreateAccessInvitationUseC
     private final RoleRepository roles;
     private final UserRepository users;
     private final AccessInvitationRepository invitations;
-    private final RoleDelegationPolicy delegationPolicy;
     private final InvitationTokenService invitationTokens;
     private final IdGenerator ids;
 
     @Override
     public AccessInvitationResult execute(CreateAccessInvitationCommand command) {
-        Role role = roles.findByCode(command.roleCode()).orElseThrow(() ->
-                new IdentityServiceException(
-                        new IdentityServiceError.RoleNotFound(command.roleCode()),
-                        "Role not found"
-                )
-        );
-        role.requireAssignable();
+        AccessScope scope = AccessScope.from(command.scopeKey(), command.scopeId());
+        String requestedRoleCode = command.roleCode();
+        Optional<Role> resolvedRole = roles.findByCodeAndScope(requestedRoleCode, scope)
+                .or(() -> roles.findByCode(requestedRoleCode));
+        if (resolvedRole.isEmpty()) {
+            IdentityServiceError error = new IdentityServiceError.RoleNotFound(requestedRoleCode);
+            throw new IdentityServiceException(error, "Role not found");
+        }
+        Role role = resolvedRole.get();
+        role.requireAssignableTo(scope);
         User inviter = users.findById(command.invitedBy()).orElseThrow(() ->
                 new IdentityServiceException(
                         new IdentityServiceError.UserNotFound(command.invitedBy().getValue()),
                         "Inviting user not found"
                 )
         );
-        AccessScope scope = AccessScope.from(command.scopeKey(), command.scopeId());
         SecurityCatalog catalog = catalogs.loadForUpdate();
         ScopeHierarchy hierarchy = catalog.hierarchy();
         AccessScope actorScope = AccessScope.from(command.actorScopeKey(), command.actorScopeId());
         actorScope.requireEncompasses(scope, hierarchy);
-        delegationPolicy.requireCanDelegate(command.actorRoleCodes(), command.roleCode());
         Email inviteeEmail = new Email(command.inviteeEmail());
         Instant now = Instant.now();
         if (invitations.existsPending(inviteeEmail, scope, now)) {

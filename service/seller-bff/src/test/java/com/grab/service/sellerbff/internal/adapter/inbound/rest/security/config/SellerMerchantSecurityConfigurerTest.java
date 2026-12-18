@@ -24,8 +24,6 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerBu
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerBusinessMerchantApplicationQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerC2CApplicationCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerC2CApplicationQueryService;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminCommandService;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantQueryService;
 import org.junit.jupiter.api.Test;
@@ -132,12 +130,6 @@ class SellerMerchantSecurityConfigurerTest {
     private BusinessMerchantApplicationAssembler businessMerchantApplicationAssembler;
 
     @MockitoBean
-    private SellerIdentityAdminCommandService identityAdminCommandService;
-
-    @MockitoBean
-    private SellerIdentityAdminQueryService identityAdminQueryService;
-
-    @MockitoBean
     private SellerMerchantRoleModelAssembler roleModelAssembler;
 
     @Test
@@ -223,7 +215,7 @@ class SellerMerchantSecurityConfigurerTest {
                 new RoleResponse("MERCHANT_ADMIN", "Merchant Admin", "Owner", "SYSTEM", true, true, Set.of("ROLE_READ"))
         );
         Page<RoleResponse> rolePage = new PageImpl<>(roles, PageRequest.of(0, 50), roles.size());
-        when(identityAdminQueryService.listRoles("", 0, 50)).thenReturn(rolePage);
+        when(queryService.listRoles("mer-1", "", 0, 50, "merchant.account", "mer-1")).thenReturn(rolePage);
         when(roleModelAssembler.listRolesModel(rolePage, "mer-1", "", 0, 50))
                 .thenReturn(PagedModel.of(
                         List.of(EntityModel.of(roles.getFirst())),

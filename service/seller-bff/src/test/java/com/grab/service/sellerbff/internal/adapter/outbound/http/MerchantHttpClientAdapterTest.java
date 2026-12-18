@@ -1,5 +1,6 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
+import com.grab.service.contract.http.account.identity.RolePageHttpResponse;
 import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.InviteMemberHttpRequest;
@@ -12,6 +13,7 @@ import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.Invit
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantInvitationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RolePageOutboundResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -177,7 +179,7 @@ class MerchantHttpClientAdapterTest {
                 }
                 """);
         MerchantMemberOutboundResult invited = inviteAdapter.inviteMember(
-                new InviteMemberRecord("mer-1", "owner-1", null, "staff@grab.test", "STAFF", null)
+                new InviteMemberRecord("mer-1", "owner-1", null, "staff@grab.test", "STAFF", null, "merchant.account", "mer-1")
         );
         assertThat(invited.memberId()).isEqualTo("mem-1");
         assertThat(inviteCaptured.get().method()).isEqualTo(HttpMethod.POST);
@@ -206,6 +208,30 @@ class MerchantHttpClientAdapterTest {
         assertThat(acceptCaptured.get().url().getPath()).isEqualTo("/internal/v1/merchants/invitations/accept");
     }
 
+    @Test
+    void listAndRemoveMerchantRolesForwardScopeQueryParams() {
+        AtomicReference<ClientRequest> captured = new AtomicReference<>();
+        MerchantHttpClientAdapter adapter = createAdapter(captured, """
+                {
+                  "content": [],
+                  "page": 0,
+                  "size": 20,
+                  "totalElements": 0
+                }
+                """);
+
+        RolePageOutboundResult listed = adapter.listRoles("mer-1", "cash", 0, 20, "merchant.account", "mer-1");
+        assertThat(listed.content()).isEmpty();
+        assertThat(captured.get().method()).isEqualTo(HttpMethod.GET);
+        assertThat(captured.get().url().getPath()).isEqualTo("/internal/v1/merchants/mer-1/roles");
+        assertThat(captured.get().url().getQuery()).contains("scopeKey=merchant.account").contains("scopeId=mer-1");
+
+        adapter.removeRole("mer-1", "CASHIER", "merchant.account", "mer-1");
+        assertThat(captured.get().method()).isEqualTo(HttpMethod.DELETE);
+        assertThat(captured.get().url().getPath()).isEqualTo("/internal/v1/merchants/mer-1/roles/CASHIER");
+        assertThat(captured.get().url().getQuery()).contains("scopeKey=merchant.account").contains("scopeId=mer-1");
+    }
+
     private static MerchantHttpClientAdapter createAdapter(AtomicReference<ClientRequest> captured, String jsonBody) {
         ExchangeFunction exchangeFunction = request -> {
             captured.set(request);
@@ -227,7 +253,7 @@ class MerchantHttpClientAdapterTest {
         );
         when(mapper.toInvitationResultList(any())).thenReturn(List.of(invitationResult));
         when(mapper.toInviteMemberRequest(any())).thenReturn(
-                new InviteMemberHttpRequest("mer-1", "owner-1", null, "staff@grab.test", "STAFF", null)
+                new InviteMemberHttpRequest("mer-1", "owner-1", null, "staff@grab.test", "STAFF", null, "merchant.account", "mer-1")
         );
         MerchantOutboundResult merchantResult = new MerchantOutboundResult(
                 "mer-1", "C2C", "DRAFT", "Legal Co", "Display Co", now, now
@@ -251,6 +277,8 @@ class MerchantHttpClientAdapterTest {
         when(mapper.toMemberResult(any(MemberHttpResponse.class))).thenReturn(memberResult);
         when(mapper.toC2CResult(any(C2CApplicationHttpResponse.class))).thenReturn(c2cResult);
         when(mapper.toBusinessResult(any(BusinessMerchantApplicationHttpResponse.class))).thenReturn(businessResult);
+        when(mapper.toRolePageResult(any(RolePageHttpResponse.class)))
+                .thenReturn(new RolePageOutboundResult(List.of(), 0, 20, 0L));
         return new MerchantHttpClientAdapter(webClient, executor, mapper);
     }
 }

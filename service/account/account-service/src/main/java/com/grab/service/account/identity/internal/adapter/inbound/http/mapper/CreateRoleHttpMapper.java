@@ -16,6 +16,7 @@ public abstract class CreateRoleHttpMapper {
                 request.roleCode(),
                 request.name(),
                 request.description(),
+                null,
                 request.authorityCodes()
         );
     }

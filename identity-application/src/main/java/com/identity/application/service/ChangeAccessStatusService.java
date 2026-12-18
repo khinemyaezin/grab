@@ -12,7 +12,6 @@ import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.SessionStore;
 import com.identity.domain.port.outbound.UserRepository;
 import com.identity.domain.policy.impl.RoleAdministrationPolicy;
-import com.identity.domain.policy.RoleDelegationPolicy;
 import com.identity.domain.valueobject.AccessScope;
 import lombok.RequiredArgsConstructor;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
@@ -22,7 +21,6 @@ public class ChangeAccessStatusService implements ChangeAccessStatusUseCase {
     private final SecurityCatalogRepository catalogs;
     private final AccessAssignmentRepository assignments;
     private final SessionStore sessions;
-    private final RoleDelegationPolicy delegationPolicy;
     private final UserRepository users;
     public AccessAssignmentResult execute(ChangeAccessStatusCommand command) {
         AccessAssignment assignment = assignments.findById(command.assignmentId()).orElseThrow(() ->
@@ -44,7 +42,6 @@ public class ChangeAccessStatusService implements ChangeAccessStatusUseCase {
         var hierarchy = catalog.hierarchy();
         AccessScope actorScope = AccessScope.from(command.actorScopeKey(), command.actorScopeId());
         actorScope.requireEncompasses(assignment.getScope(), hierarchy);
-        delegationPolicy.requireCanDelegate(command.actorRoleCodes(), assignment.getRoleCode());
         assignment.changeStatus(command.requestedStatus(), command.actorId());
         AccessAssignment saved = assignments.save(assignment);
         if (saved.getStatus() != AccessAssignmentStatus.ACTIVE) {

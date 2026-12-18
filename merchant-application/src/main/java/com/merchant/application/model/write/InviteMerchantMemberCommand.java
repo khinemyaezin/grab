@@ -14,9 +14,13 @@ public record InviteMerchantMemberCommand(
         String targetEmail,
         MerchantRole role,
         Instant expiresAt,
-        Set<String> actorRoleCodes
+        Set<String> actorRoleCodes,
+        String scopeKey,
+        String scopeId
 ) implements Command<MerchantMemberResult> {
     public InviteMerchantMemberCommand {
         actorRoleCodes = actorRoleCodes == null ? Set.of() : Set.copyOf(actorRoleCodes);
+        scopeKey = scopeKey == null || scopeKey.isBlank() ? null : scopeKey.trim();
+        scopeId = scopeId == null || scopeId.isBlank() ? null : scopeId.trim();
     }
 }

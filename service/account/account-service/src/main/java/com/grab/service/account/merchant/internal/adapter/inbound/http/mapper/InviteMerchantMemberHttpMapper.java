@@ -23,6 +23,8 @@ public abstract class InviteMerchantMemberHttpMapper {
     @Mapping(source = "request.role", target = "role")
     @Mapping(target = "expiresAt", expression = "java(request.expiresAt() != null ? request.expiresAt() : Instant.now().plusSeconds(86400 * 7))")
     @Mapping(source = "actorRoleCodes", target = "actorRoleCodes")
+    @Mapping(source = "request.scopeKey", target = "scopeKey")
+    @Mapping(source = "request.scopeId", target = "scopeId")
     public abstract InviteMerchantMemberCommand toCommand(InviteMemberHttpRequest request, Set<String> actorRoleCodes);
 
     public abstract MemberHttpResponse toResponse(MerchantMemberResult result);

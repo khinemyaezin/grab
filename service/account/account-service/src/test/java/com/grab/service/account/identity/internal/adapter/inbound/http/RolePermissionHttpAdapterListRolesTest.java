@@ -5,8 +5,9 @@ import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.CreateRoleHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListAssignableAuthoritiesHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListRolesHttpMapper;
-import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ManageAuthorityHttpMapper;
+import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.RemoveRoleHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.SearchRolesHttpMapper;
+import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.UpdateRoleHttpMapper;
 import com.grab.service.contract.http.account.identity.RoleItemHttpResponse;
 import com.grab.service.contract.http.account.identity.RolePageHttpResponse;
 import com.identity.application.model.read.ListRolesQuery;
@@ -56,7 +57,8 @@ class RolePermissionHttpAdapterListRolesTest {
                 commandBus,
                 queryBus,
                 mock(CreateRoleHttpMapper.class),
-                mock(ManageAuthorityHttpMapper.class),
+                mock(UpdateRoleHttpMapper.class),
+                mock(RemoveRoleHttpMapper.class),
                 listRolesMapper,
                 mock(SearchRolesHttpMapper.class),
                 mock(ListAssignableAuthoritiesHttpMapper.class)
@@ -66,7 +68,7 @@ class RolePermissionHttpAdapterListRolesTest {
     @Test
     void listRolesForwardsQueryParamsAndPaginationDirectlyToQueryBus() {
         List<ListRolesResult> pageContent = List.of(
-                new ListRolesResult("CATALOG_EDITOR", "Catalog Editor", "Catalog", "CUSTOM", true, true, Set.of("CATALOG_READ"))
+                new ListRolesResult("CATALOG_EDITOR", "Catalog Editor", "Catalog", "CUSTOM", true, true, Set.of("CATALOG_READ"), null, null)
         );
         when(queryBus.dispatch(any(ListRolesQuery.class)))
                 .thenReturn(new PageImpl<>(pageContent, PageRequest.of(1, 5), 11));

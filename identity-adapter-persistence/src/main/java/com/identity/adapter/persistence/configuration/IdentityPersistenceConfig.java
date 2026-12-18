@@ -43,7 +43,6 @@ import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.AuthorityRepository;
 import com.identity.domain.port.outbound.RoleDeclarationRepository;
-import com.identity.domain.port.outbound.RoleDelegationRuleRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.port.outbound.SecurityManifestInboxRepository;
@@ -208,14 +207,6 @@ public class IdentityPersistenceConfig {
             @Qualifier("identityPersistenceExecutor") PersistenceExecutor executor) {
         SecurityCatalogJpaAssembler assembler = new SecurityCatalogJpaAssembler(ids);
         return new SecurityCatalogRepositoryAdapter(states, modules, scopes, authorities, assembler, outbox, executor);
-    }
-
-    @Bean
-    public RoleDelegationRuleRepository roleDelegationRuleRepository(
-            RoleDelegationRuleJpaRepository rules,
-            @Qualifier("identityPersistenceExecutor") PersistenceExecutor executor
-    ) {
-        return new RoleDelegationRuleRepositoryAdapter(rules, executor);
     }
 
     @Bean

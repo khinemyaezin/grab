@@ -25,8 +25,10 @@ public class SellerMerchantRoleModelAssembler {
             model.add(SellerMerchantRoleApiLinks.listRoles(merchantId));
             boolean isSystemRole = "SYSTEM".equalsIgnoreCase(role.kind());
             if (!isSystemRole && role.code() != null) {
-                model.add(SellerMerchantRoleApiLinks.grantAuthority(merchantId, role.code(), null));
-                model.add(SellerMerchantRoleApiLinks.revokeAuthority(merchantId, role.code(), null));
+                Link updateLink = SellerMerchantRoleApiLinks.updateRole(merchantId, role.code());
+                Link removeLink = SellerMerchantRoleApiLinks.removeRole(merchantId, role.code());
+                model.add(updateLink);
+                model.add(removeLink);
             }
         }
         return model;

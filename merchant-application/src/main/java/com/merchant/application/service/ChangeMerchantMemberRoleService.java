@@ -5,11 +5,13 @@ import com.merchant.application.exception.MerchantServiceError;
 import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.write.ChangeMerchantMemberRoleCommand;
 import com.merchant.application.model.write.MerchantMemberResult;
+import com.merchant.application.policy.MerchantRoleVisibilityPolicy;
 import com.merchant.application.port.inbound.ChangeMerchantMemberRoleUseCase;
 import com.merchant.application.port.outbound.MerchantRoleDirectoryPort;
 import com.merchant.application.port.outbound.MerchantRoleDirectoryPort.RoleDirectoryEntry;
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort;
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort.UserDirectoryEntry;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
 import com.merchant.domain.exception.MerchantDomainError;
@@ -62,7 +64,7 @@ public class ChangeMerchantMemberRoleService implements ChangeMerchantMemberRole
             );
         }
 
-        MerchantRole resolvedRole = resolveRole(command.newRole());
+        MerchantRole resolvedRole = resolveRole(command.newRole(), merchantId);
 
         if (member.isActive() && member.isAdmin() && !resolvedRole.isAdmin()) {
             long activeAdminCount = members.countActiveAdmins(merchantId);
@@ -75,7 +77,7 @@ public class ChangeMerchantMemberRoleService implements ChangeMerchantMemberRole
         return MerchantMemberResult.from(saved, email);
     }
 
-    private MerchantRole resolveRole(MerchantRole requestedRole) {
+    private MerchantRole resolveRole(MerchantRole requestedRole, Id merchantId) {
         if (requestedRole == null) {
             throw new MerchantDomainException(
                     new MerchantDomainError.InvalidField("newRole"),
@@ -89,7 +91,21 @@ public class ChangeMerchantMemberRoleService implements ChangeMerchantMemberRole
             return requestedRole;
         }
         String roleCode = requestedRole.name().trim().toUpperCase(Locale.ROOT);
-        RoleDirectoryEntry found = roleDirectory.findAssignableRole(roleCode)
+        String scopeKey = MerchantScopeManifest.ACCOUNT_SCOPE_KEY;
+        String scopeId = merchantId.getValue();
+        RoleDirectoryEntry found = roleDirectory.findRolesByScope(scopeKey, scopeId).stream()
+                .filter(entry -> entry.roleCode() != null && entry.roleCode().trim().equalsIgnoreCase(roleCode))
+                .filter(entry -> MerchantRoleVisibilityPolicy.isAssignableInScope(
+                        entry.roleCode(),
+                        entry.kind(),
+                        entry.active(),
+                        entry.assignable(),
+                        entry.scopeKey(),
+                        entry.scopeId(),
+                        scopeKey,
+                        scopeId
+                ))
+                .findFirst()
                 .orElseThrow(() -> new MerchantServiceException(
                         new MerchantServiceError.MerchantRoleNotFound(roleCode),
                         "Assignable merchant role not found: " + roleCode

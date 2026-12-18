@@ -1,10 +1,12 @@
 package com.grab.service.sellerbff.internal.query.model;
 
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.AuthorityOptionOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.BusinessMerchantApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.C2CApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantInvitationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RolePageOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
 import com.grab.framework.cqrs.query.Query;
 
@@ -55,5 +57,18 @@ public final class SellerMerchantQueries {
     public record GetBusinessMerchantApplicationQuery(
             String applicantUserId
     ) implements Query<BusinessMerchantApplicationOutboundResult> {}
+
+    public record ListRolesQuery(
+            String merchantId,
+            String name,
+            int page,
+            int size,
+            String scopeKey,
+            String scopeId
+    ) implements Query<RolePageOutboundResult> {}
+
+    public record ListAssignableMerchantAuthoritiesQuery(
+            String merchantId
+    ) implements Query<List<AuthorityOptionOutboundResult>> {}
 }
 

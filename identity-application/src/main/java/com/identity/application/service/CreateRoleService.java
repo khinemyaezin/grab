@@ -9,11 +9,15 @@ import com.identity.application.exception.IdentityServiceError;
 import com.identity.application.exception.IdentityServiceException;
 import com.identity.domain.aggregate.Role;
 import com.identity.domain.aggregate.Authority;
+import com.identity.domain.enums.RoleKind;
+import com.identity.domain.exception.IdentityDomainError;
+import com.identity.domain.exception.IdentityDomainValidationException;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.policy.impl.RoleAdministrationPolicy;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -25,11 +29,18 @@ public class CreateRoleService implements CreateRoleUseCase {
 
     public RoleResult execute(CreateRoleCommand command) {
         String roleCode = command.code().trim().toUpperCase(Locale.ROOT);
-        if (roleRepository.findByCode(roleCode).isPresent()) {
-            throw new IdentityServiceException(
-                    new IdentityServiceError.RoleExists(roleCode),
-                    "Role already exists"
+        if (roleRepository.findByCode(roleCode)
+                .filter(existing -> existing.getKind() == RoleKind.SYSTEM)
+                .isPresent()) {
+            IdentityDomainError error = new IdentityDomainError.SystemRoleModificationForbidden(roleCode);
+            throw new IdentityDomainValidationException(
+                    error,
+                    "Cannot create custom role with system role code: " + roleCode
             );
+        }
+        if (roleRepository.findByCodeAndScope(roleCode, command.scope()).isPresent()) {
+            IdentityServiceError error = new IdentityServiceError.RoleExists(roleCode);
+            throw new IdentityServiceException(error, "Role already exists");
         }
 
         Role role = roleAdministrationPolicy.createCustomRole(
@@ -37,6 +48,7 @@ public class CreateRoleService implements CreateRoleUseCase {
                 roleCode,
                 command.name(),
                 command.description(),
+                command.scope(),
                 command.authorityCodes()
         );
         Role savedRole = roleRepository.save(role);
@@ -44,6 +56,11 @@ public class CreateRoleService implements CreateRoleUseCase {
     }
 
     private RoleResult toResult(Role role) {
+        Set<String> authorityCodes = role.getAuthorities().stream()
+                .map(Authority::getCode)
+                .collect(Collectors.toUnmodifiableSet());
+        String scopeKey = role.getScope() == null ? null : role.getScope().key().value();
+        String scopeId = role.getScope() == null ? null : role.getScope().scopeId();
         return new RoleResult(
                 role.getCode(),
                 role.getName(),
@@ -51,9 +68,9 @@ public class CreateRoleService implements CreateRoleUseCase {
                 role.getKind().name(),
                 role.isActive(),
                 role.isAssignable(),
-                role.getAuthorities().stream()
-                        .map(Authority::getCode)
-                        .collect(Collectors.toUnmodifiableSet())
+                authorityCodes,
+                scopeKey,
+                scopeId
         );
     }
 }
