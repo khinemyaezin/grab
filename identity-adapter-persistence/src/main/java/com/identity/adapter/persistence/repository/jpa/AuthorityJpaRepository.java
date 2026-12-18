@@ -12,6 +12,8 @@ public interface AuthorityJpaRepository extends JpaRepository<AuthorityEntity, L
 
     List<AuthorityEntity> findByCodeInAndActiveTrue(Collection<String> codes);
 
+    List<AuthorityEntity> findByActiveTrue();
+
     List<AuthorityEntity> findByCategory(String category);
 
     List<AuthorityEntity> findByCategoryNot(String category);

@@ -7,8 +7,10 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.Sel
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerIdentityAdminQueryService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,16 +44,17 @@ public class SellerMerchantRoleController {
     }
 
     @GetMapping
-    public ResponseEntity<CollectionModel<EntityModel<RoleResponse>>> listRoles(
+    public ResponseEntity<PagedModel<EntityModel<RoleResponse>>> listRoles(
             @PathVariable String merchantId,
             @RequestParam(required = false, defaultValue = "") String name,
             @RequestParam(required = false, defaultValue = "0") Integer page,
             @RequestParam(required = false, defaultValue = "50") Integer size
     ) {
-        int resolvedPage = page == null ? 0 : page;
-        int resolvedSize = size == null ? 50 : size;
-        List<RoleResponse> roles = queryService.listRoles(name, resolvedPage, resolvedSize);
-        CollectionModel<EntityModel<RoleResponse>> model = modelAssembler.listRolesModel(roles, merchantId);
+        int resolvedPage = page == null ? 0 : Math.max(page, 0);
+        int resolvedSize = size == null ? 50 : Math.max(size, 1);
+        Page<RoleResponse> roles = queryService.listRoles(name, resolvedPage, resolvedSize);
+        PagedModel<EntityModel<RoleResponse>> model = modelAssembler.listRolesModel(
+                roles, merchantId, name, resolvedPage, resolvedSize);
         return ResponseEntity.ok(model);
     }
 

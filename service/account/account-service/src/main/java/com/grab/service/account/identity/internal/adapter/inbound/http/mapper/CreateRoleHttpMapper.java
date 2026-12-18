@@ -8,18 +8,15 @@ import com.identity.application.model.write.CreateRoleCommand;
 import com.identity.application.model.write.RoleResult;
 import org.mapstruct.Mapper;
 
-import java.util.Set;
-
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class CreateRoleHttpMapper {
 
-    public CreateRoleCommand toCommand(CreateRoleHttpRequest request, Set<String> allowedAuthorityCodes) {
+    public CreateRoleCommand toCommand(CreateRoleHttpRequest request) {
         return new CreateRoleCommand(
                 request.roleCode(),
                 request.name(),
                 request.description(),
-                request.authorityCodes(),
-                allowedAuthorityCodes
+                request.authorityCodes()
         );
     }
 

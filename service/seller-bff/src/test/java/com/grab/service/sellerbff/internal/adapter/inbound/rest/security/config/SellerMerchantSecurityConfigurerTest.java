@@ -35,8 +35,12 @@ import org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAu
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.PagedModel;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -218,9 +222,13 @@ class SellerMerchantSecurityConfigurerTest {
         List<RoleResponse> roles = List.of(
                 new RoleResponse("MERCHANT_ADMIN", "Merchant Admin", "Owner", "SYSTEM", true, true, Set.of("ROLE_READ"))
         );
-        when(identityAdminQueryService.listRoles("", 0, 50)).thenReturn(roles);
-        when(roleModelAssembler.listRolesModel(roles, "mer-1"))
-                .thenReturn(CollectionModel.of(List.of(EntityModel.of(roles.getFirst()))));
+        Page<RoleResponse> rolePage = new PageImpl<>(roles, PageRequest.of(0, 50), roles.size());
+        when(identityAdminQueryService.listRoles("", 0, 50)).thenReturn(rolePage);
+        when(roleModelAssembler.listRolesModel(rolePage, "mer-1", "", 0, 50))
+                .thenReturn(PagedModel.of(
+                        List.of(EntityModel.of(roles.getFirst())),
+                        new PagedModel.PageMetadata(50, 0, roles.size())
+                ));
 
         mockMvc.perform(get("/api/v1/merchants/mer-1/roles")
                         .with(withAdminAuth))

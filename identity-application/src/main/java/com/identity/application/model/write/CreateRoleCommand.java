@@ -8,15 +8,6 @@ public record CreateRoleCommand(
         String code,
         String name,
         String description,
-        Set<String> authorityCodes,
-        Set<String> allowedAuthorityCodes
+        Set<String> authorityCodes
 ) implements Command<RoleResult> {
-    public CreateRoleCommand(
-            String code,
-            String name,
-            String description,
-            Set<String> authorityCodes
-    ) {
-        this(code, name, description, authorityCodes, null);
-    }
 }

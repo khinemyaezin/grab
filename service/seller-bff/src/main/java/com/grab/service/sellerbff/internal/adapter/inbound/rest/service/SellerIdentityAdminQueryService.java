@@ -8,8 +8,11 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ListSelle
 import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.ListAssignableMerchantAuthoritiesQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.ListRolesQuery;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AuthorityOptionOutboundResult;
-import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RolePageOutboundResult;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
@@ -33,13 +36,16 @@ public class SellerIdentityAdminQueryService {
         this.listAuthoritiesMapper = Objects.requireNonNull(listAuthoritiesMapper, "listAuthoritiesMapper is required");
     }
 
-    public List<RoleResponse> listRoles(String name, int page, int size) {
-        ListRolesQuery query = listRolesMapper.toQuery(name, page, size);
-        List<RoleOutboundResult> results = queryBus.dispatch(query);
-        if (results == null) {
-            return Collections.emptyList();
-        }
-        return listRolesMapper.toResponse(results);
+    public Page<RoleResponse> listRoles(String name, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.max(size, 1);
+        ListRolesQuery query = listRolesMapper.toQuery(name, safePage, safeSize);
+        RolePageOutboundResult result = queryBus.dispatch(query);
+        List<RoleResponse> content = result != null && result.content() != null
+                ? listRolesMapper.toResponse(result.content())
+                : Collections.emptyList();
+        long totalElements = result != null ? result.totalElements() : content.size();
+        return new PageImpl<>(content, PageRequest.of(safePage, safeSize), totalElements);
     }
 
     public List<SellerAuthorityOptionResponse> listAssignableAuthorities() {

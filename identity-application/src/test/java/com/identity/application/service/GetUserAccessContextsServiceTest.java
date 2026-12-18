@@ -5,6 +5,7 @@ import com.identity.application.model.read.AccessAssignmentView;
 import com.identity.application.model.read.AssignableAuthorityView;
 import com.identity.application.model.read.GetUserAccessContextsQuery;
 import com.identity.application.model.read.RoleListView;
+import com.identity.application.model.read.RoleSearchCriteria;
 import com.identity.application.model.read.RoleView;
 import com.identity.application.model.read.ScopeCatalogView;
 import com.identity.application.model.read.UserAccessContextsResult;
@@ -71,7 +72,7 @@ class GetUserAccessContextsServiceTest {
             }
 
             @Override
-            public Page<RoleListView> findAll(Pageable pageable) {
+            public Page<RoleListView> search(RoleSearchCriteria criteria, Pageable pageable) {
                 return Page.empty();
             }
 

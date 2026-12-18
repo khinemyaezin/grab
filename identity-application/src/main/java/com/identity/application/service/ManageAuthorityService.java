@@ -13,7 +13,6 @@ import com.identity.domain.policy.impl.RoleAdministrationPolicy;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Locale;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -25,19 +24,6 @@ public class ManageAuthorityService implements ManageAuthorityUseCase {
     public RoleResult execute(ManageAuthorityCommand command) {
         String roleCode = command.roleCode().trim().toUpperCase(Locale.ROOT);
         String authorityCode = command.authorityCode().trim().toUpperCase(Locale.ROOT);
-
-        Set<String> allowedAuthorities = command.allowedAuthorityCodes();
-        if (allowedAuthorities != null) {
-            Set<String> normalizedAllowed = allowedAuthorities.stream()
-                    .map(code -> code.trim().toUpperCase(Locale.ROOT))
-                    .collect(Collectors.toSet());
-            if (!normalizedAllowed.contains(authorityCode)) {
-                throw new IdentityServiceException(
-                        new IdentityServiceError.AuthorityDelegationForbidden(authorityCode),
-                        "Caller cannot delegate authority: " + authorityCode
-                );
-            }
-        }
 
         Role role = roleRepository.findByCode(roleCode)
                 .orElseThrow(() -> new IdentityServiceException(

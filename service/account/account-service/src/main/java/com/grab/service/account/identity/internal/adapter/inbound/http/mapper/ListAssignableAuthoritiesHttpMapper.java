@@ -7,13 +7,11 @@ import com.identity.application.model.read.AssignableAuthorityView;
 import com.identity.application.model.read.ListAuthoritiesByCodesQuery;
 import org.mapstruct.Mapper;
 
-import java.util.Set;
-
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class ListAssignableAuthoritiesHttpMapper {
 
-    public ListAuthoritiesByCodesQuery toQuery(Set<String> authorityCodes) {
-        return new ListAuthoritiesByCodesQuery(authorityCodes);
+    public ListAuthoritiesByCodesQuery toQuery() {
+        return new ListAuthoritiesByCodesQuery();
     }
 
     public abstract AssignableAuthorityHttpResponse toResponse(AssignableAuthorityView result);

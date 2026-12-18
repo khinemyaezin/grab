@@ -8,4 +8,7 @@ import java.util.Set;
 public record ListAuthoritiesByCodesQuery(
         Set<String> authorityCodes
 ) implements Query<List<AssignableAuthorityView>> {
+    public ListAuthoritiesByCodesQuery() {
+        this(null);
+    }
 }

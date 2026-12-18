@@ -13,7 +13,7 @@ public class ListRolesService implements ListRolesUseCase {
     private final RoleQueryPort roleQueryPort;
 
     public Page<ListRolesResult> execute(ListRolesQuery query) {
-        return roleQueryPort.findAll(query.pageable()).map(role -> new ListRolesResult(
+        return roleQueryPort.search(query.criteria(), query.pageable()).map(role -> new ListRolesResult(
                 role.code(),
                 role.name(),
                 role.description(),

@@ -189,6 +189,20 @@ class ServiceArchitectureTest {
         noScopeMethodAnnotations.check(classes);
     }
 
+    @Test
+    void httpAdapters_mustNotDependOnDomainAccessProfilesOrScopeHierarchyGraph() {
+        JavaClasses classes = importProductionClasses();
+
+        ArchRule noManualScopeProfileChecks = ArchRuleDefinition.noClasses()
+                .that().resideInAPackage("..adapter.inbound.http..")
+                .should().dependOnClassesThat()
+                .haveFullyQualifiedName("com.merchant.application.security.MerchantAdminAccessProfile")
+                .orShould().dependOnClassesThat()
+                .haveFullyQualifiedName("com.grab.security.core.scope.ScopeHierarchyGraph");
+
+        noManualScopeProfileChecks.check(classes);
+    }
+
     private static JavaClasses importProductionClasses() {
         ClassFileImporter importer = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS);

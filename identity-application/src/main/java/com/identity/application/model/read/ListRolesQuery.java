@@ -6,8 +6,16 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public record ListRolesQuery(
-        String name,
+        RoleSearchCriteria criteria,
         Pageable pageable
 )
         implements Query<Page<ListRolesResult>>, PageableQueryRequest {
+
+    public ListRolesQuery {
+        criteria = criteria == null ? RoleSearchCriteria.empty() : criteria;
+    }
+
+    public ListRolesQuery(String name, Pageable pageable) {
+        this(RoleSearchCriteria.byQuery(name), pageable);
+    }
 }

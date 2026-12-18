@@ -16,10 +16,13 @@ public class ListAuthoritiesByCodesService implements ListAuthoritiesByCodesUseC
 
     @Override
     public List<AssignableAuthorityView> execute(ListAuthoritiesByCodesQuery query) {
-        if (query == null || query.authorityCodes() == null || query.authorityCodes().isEmpty()) {
-            return List.of();
+        if (query == null || query.authorityCodes() == null) {
+            return roleQueryPort.findAllActiveAuthorities();
         }
         Set<String> codes = query.authorityCodes();
+        if (codes.isEmpty()) {
+            return List.of();
+        }
         return roleQueryPort.findActiveAuthoritiesByCodes(codes);
     }
 }

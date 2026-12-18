@@ -7,6 +7,7 @@ import com.grab.service.contract.http.account.identity.AssignableAuthorityHttpRe
 import com.grab.service.contract.http.account.identity.AuthTokensHttpResponse;
 import com.grab.service.contract.http.account.identity.ChangeAssignmentStatusHttpRequest;
 import com.grab.service.contract.http.account.identity.RoleItemHttpResponse;
+import com.grab.service.contract.http.account.identity.RolePageHttpResponse;
 import com.grab.service.contract.http.account.identity.RoleSuggestionHttpResponse;
 import com.grab.service.contract.http.account.identity.SwitchContextHttpRequest;
 import com.grab.service.contract.http.account.identity.UserDetailHttpResponse;
@@ -82,21 +83,24 @@ public class SellerIdentityAdminHttpClientAdapter implements SellerIdentityAdmin
     }
 
     @Override
-    public List<RoleOutboundResult> listRoles(String name, int page, int size) {
-        List<RoleItemHttpResponse> responses = executor.call(SERVICE_NAME, () ->
+    public RolePageOutboundResult listRoles(String name, int page, int size) {
+        RolePageHttpResponse response = executor.call(SERVICE_NAME, () ->
                 accountWebClient.get()
                         .uri(uriBuilder -> {
                             var b = uriBuilder.path("/internal/v1/identity/roles")
                                     .queryParam("page", page)
                                     .queryParam("size", size);
-                            if (name != null) {
-                                b.queryParam("name", name);
+                            if (name != null && !name.isBlank()) {
+                                b.queryParam("name", name.trim());
                             }
                             return b.build();
                         })
                         .retrieve()
-                        .bodyToMono(new ParameterizedTypeReference<List<RoleItemHttpResponse>>() {}));
-        return responses == null ? Collections.emptyList() : mapper.toRoleResultList(responses);
+                        .bodyToMono(RolePageHttpResponse.class));
+        if (response == null) {
+            return new RolePageOutboundResult(Collections.emptyList(), page, size, 0L);
+        }
+        return mapper.toRolePageResult(response);
     }
 
     @Override

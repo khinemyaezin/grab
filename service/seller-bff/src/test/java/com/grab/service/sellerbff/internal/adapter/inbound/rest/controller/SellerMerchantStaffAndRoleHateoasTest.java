@@ -20,6 +20,8 @@ import org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAu
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
@@ -197,16 +199,46 @@ class SellerMerchantStaffAndRoleHateoasTest {
         RoleResponse customRole = new RoleResponse(
                 "CATALOG_EDITOR", "Catalog Editor", "Manages products", "CUSTOM", true, true, Set.of("PRODUCT_WRITE")
         );
-        when(roleQueryService.listRoles("", 0, 50)).thenReturn(List.of(systemRole, customRole));
+        when(roleQueryService.listRoles("", 0, 50)).thenReturn(
+                new PageImpl<>(List.of(systemRole, customRole), PageRequest.of(0, 50), 2)
+        );
 
         mockMvc.perform(get("/api/v1/merchants/mer-b2c/roles")
                         .with(withPrincipal("plat-1", "mer-b2c")))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(50))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(1))
+                .andExpect(jsonPath("$.page.number").value(0))
                 .andExpect(jsonPath("$._links.create-merchant-role.href").exists())
                 .andExpect(jsonPath("$._links.list-assignable-merchant-authorities.href").exists())
                 .andExpect(jsonPath("$._embedded.roleResponseList[0]._links.grant-merchant-role-authority").doesNotExist())
                 .andExpect(jsonPath("$._embedded.roleResponseList[1]._links.grant-merchant-role-authority.href").exists())
                 .andExpect(jsonPath("$._embedded.roleResponseList[1]._links.revoke-merchant-role-authority.href").exists());
+    }
+
+    @Test
+    void listRolesReturnsPagedMetadataAndNavigationLinksWhenFilteredAndPaginated() throws Exception {
+        RoleResponse customRole = new RoleResponse(
+                "CATALOG_EDITOR", "Catalog Editor", "Manages products", "CUSTOM", true, true, Set.of("PRODUCT_WRITE")
+        );
+        when(roleQueryService.listRoles("catalog", 1, 5)).thenReturn(
+                new PageImpl<>(List.of(customRole), PageRequest.of(1, 5), 12)
+        );
+
+        mockMvc.perform(get("/api/v1/merchants/mer-b2c/roles")
+                        .param("name", "catalog")
+                        .param("page", "1")
+                        .param("size", "5")
+                        .with(withPrincipal("plat-1", "mer-b2c")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(5))
+                .andExpect(jsonPath("$.page.totalElements").value(12))
+                .andExpect(jsonPath("$.page.totalPages").value(3))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/v1/merchants/mer-b2c/roles?name=catalog&page=1&size=5"))
+                .andExpect(jsonPath("$._links.prev.href").value("http://localhost/api/v1/merchants/mer-b2c/roles?name=catalog&page=0&size=5"))
+                .andExpect(jsonPath("$._links.next.href").value("http://localhost/api/v1/merchants/mer-b2c/roles?name=catalog&page=2&size=5"));
     }
 
     private static RequestPostProcessor withPrincipal(String userId, String merchantId) {

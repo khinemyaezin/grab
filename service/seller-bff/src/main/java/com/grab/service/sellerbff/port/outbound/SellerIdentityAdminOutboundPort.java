@@ -18,7 +18,7 @@ public interface SellerIdentityAdminOutboundPort {
 
     void revokeAuthorityFromRole(String roleCode, String authorityCode);
 
-    List<RoleOutboundResult> listRoles(String name, int page, int size);
+    RolePageOutboundResult listRoles(String name, int page, int size);
 
     List<RoleSearchOutboundResult> searchRoles(String name);
 
@@ -86,6 +86,13 @@ public interface SellerIdentityAdminOutboundPort {
             boolean active,
             boolean assignable,
             Set<String> authorities
+    ) {}
+
+    record RolePageOutboundResult(
+            List<RoleOutboundResult> content,
+            int page,
+            int size,
+            long totalElements
     ) {}
 
     record RoleSearchOutboundResult(

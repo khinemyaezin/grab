@@ -4,7 +4,7 @@ import com.grab.framework.cqrs.query.Query;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessAssignmentOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessContextOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AuthorityOptionOutboundResult;
-import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RolePageOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.RoleSearchOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.UserProfileDetailOutboundResult;
 
@@ -34,7 +34,7 @@ public final class SellerIdentityAdminQueries {
             String name,
             int page,
             int size
-    ) implements Query<List<RoleOutboundResult>> {}
+    ) implements Query<RolePageOutboundResult> {}
 
     public record SearchRolesQuery(
             String name

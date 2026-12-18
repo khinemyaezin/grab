@@ -14,7 +14,6 @@ import com.identity.domain.policy.impl.RoleAdministrationPolicy;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Locale;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -33,32 +32,12 @@ public class CreateRoleService implements CreateRoleUseCase {
             );
         }
 
-        Set<String> requestedAuthorities = command.authorityCodes();
-        Set<String> allowedAuthorities = command.allowedAuthorityCodes();
-        if (allowedAuthorities != null && requestedAuthorities != null) {
-            Set<String> normalizedAllowed = allowedAuthorities.stream()
-                    .map(code -> code.trim().toUpperCase(Locale.ROOT))
-                    .collect(Collectors.toSet());
-            for (String requestedAuthority : requestedAuthorities) {
-                if (requestedAuthority == null) {
-                    continue;
-                }
-                String normalizedRequested = requestedAuthority.trim().toUpperCase(Locale.ROOT);
-                if (!normalizedAllowed.contains(normalizedRequested)) {
-                    throw new IdentityServiceException(
-                            new IdentityServiceError.AuthorityDelegationForbidden(normalizedRequested),
-                            "Caller cannot delegate authority: " + normalizedRequested
-                    );
-                }
-            }
-        }
-
         Role role = roleAdministrationPolicy.createCustomRole(
                 idGenerator.generateId(),
                 roleCode,
                 command.name(),
                 command.description(),
-                requestedAuthorities
+                command.authorityCodes()
         );
         Role savedRole = roleRepository.save(role);
         return toResult(savedRole);

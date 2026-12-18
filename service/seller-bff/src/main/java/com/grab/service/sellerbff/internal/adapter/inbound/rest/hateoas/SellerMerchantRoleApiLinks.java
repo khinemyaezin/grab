@@ -12,7 +12,11 @@ public final class SellerMerchantRoleApiLinks {
     }
 
     public static Link listRoles(String merchantId) {
-        return linkTo(methodOn(SellerMerchantRoleController.class).listRoles(merchantId, null, null, null))
+        return listRoles(merchantId, null, null, null);
+    }
+
+    public static Link listRoles(String merchantId, String name, Integer page, Integer size) {
+        return linkTo(methodOn(SellerMerchantRoleController.class).listRoles(merchantId, name, page, size))
                 .withRel("list-merchant-roles");
     }
 
