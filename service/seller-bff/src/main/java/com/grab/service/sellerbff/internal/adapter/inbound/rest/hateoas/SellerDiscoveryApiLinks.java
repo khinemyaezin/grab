@@ -18,7 +18,7 @@ public final class SellerDiscoveryApiLinks {
 
     public static Link authRoot() {
         return linkTo(methodOn(SellerAuthRootController.class).root())
-                .withRel("get-identity-root");
+                .withRel("get-auth-root");
     }
 
     public static Link salesChannelRoot() {

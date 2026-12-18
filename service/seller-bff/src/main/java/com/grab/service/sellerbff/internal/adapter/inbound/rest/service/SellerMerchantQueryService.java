@@ -97,6 +97,15 @@ public class SellerMerchantQueryService {
         return listMembersMapper.toResponse(results);
     }
 
+    public Optional<MerchantMemberResponse> getMember(String merchantIdStr, String memberIdStr) {
+        if (memberIdStr == null || memberIdStr.isBlank()) {
+            return Optional.empty();
+        }
+        return listMembers(merchantIdStr).stream()
+                .filter(member -> memberIdStr.equals(member.memberId()))
+                .findFirst();
+    }
+
     public List<MerchantInvitationResponse> listMyPendingInvitations() {
         ListMyPendingMerchantInvitationsQuery query = listMyInvitationsMapper.toQuery();
         List<MerchantInvitationOutboundResult> results = queryBus.dispatch(query);

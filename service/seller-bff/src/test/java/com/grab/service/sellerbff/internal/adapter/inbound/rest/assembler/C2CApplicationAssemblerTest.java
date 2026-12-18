@@ -20,8 +20,9 @@ class C2CApplicationAssemblerTest {
         );
 
         EntityModel<GetC2CApplicationResponse> missingModel = assembler.toModel(missingAddress);
-        assertThat(missingModel.hasLink("update-merchant-profile")).isTrue();
-        assertThat(missingModel.hasLink("submit-merchant-application")).isFalse();
+        assertThat(missingModel.getRequiredLink("self").getHref()).endsWith("/api/v1/onboarding/applications/c2c");
+        assertThat(missingModel.hasLink("update-merchant")).isTrue();
+        assertThat(missingModel.hasLink("submit-application")).isFalse();
 
         GetC2CApplicationResponse complete = new GetC2CApplicationResponse(
                 "mer-c2c", "user-1", "C2C_SELLER", "DRAFT", "SG",
@@ -31,8 +32,10 @@ class C2CApplicationAssemblerTest {
         );
 
         EntityModel<GetC2CApplicationResponse> completeModel = assembler.toModel(complete);
-        assertThat(completeModel.hasLink("update-merchant-profile")).isTrue();
-        assertThat(completeModel.hasLink("submit-merchant-application")).isTrue();
+        assertThat(completeModel.hasLink("update-merchant")).isTrue();
+        assertThat(completeModel.getRequiredLink("update-merchant").getHref()).endsWith("/api/v1/merchants/mer-c2c");
+        assertThat(completeModel.hasLink("submit-application")).isTrue();
+        assertThat(completeModel.getRequiredLink("submit-application").getHref()).endsWith("/api/v1/onboarding/applications");
 
         GetC2CApplicationResponse active = new GetC2CApplicationResponse(
                 "mer-c2c", "user-1", "C2C_SELLER", "ACTIVE", "SG",
@@ -42,7 +45,7 @@ class C2CApplicationAssemblerTest {
         );
 
         EntityModel<GetC2CApplicationResponse> activeModel = assembler.toModel(active);
-        assertThat(activeModel.hasLink("update-merchant-profile")).isFalse();
-        assertThat(activeModel.hasLink("submit-merchant-application")).isFalse();
+        assertThat(activeModel.hasLink("update-merchant")).isFalse();
+        assertThat(activeModel.hasLink("submit-application")).isFalse();
     }
 }

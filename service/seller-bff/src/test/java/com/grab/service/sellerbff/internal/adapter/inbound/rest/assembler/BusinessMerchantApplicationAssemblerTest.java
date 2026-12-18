@@ -21,9 +21,12 @@ class BusinessMerchantApplicationAssemblerTest {
 
         EntityModel<GetBusinessMerchantApplicationResponse> draftModel = assembler.toModel(draftComplete);
         assertThat(draftModel.hasLink("self")).isTrue();
-        assertThat(draftModel.hasLink("get-merchant-application")).isTrue();
-        assertThat(draftModel.hasLink("update-merchant-profile")).isTrue();
-        assertThat(draftModel.hasLink("submit-merchant-application")).isTrue();
+        assertThat(draftModel.getRequiredLink("self").getHref()).endsWith("/api/v1/onboarding/applications/b2c");
+        assertThat(draftModel.hasLink("update-merchant")).isTrue();
+        assertThat(draftModel.getRequiredLink("update-merchant").getHref()).endsWith("/api/v1/merchants/mer-1");
+        assertThat(draftModel.hasLink("submit-application")).isTrue();
+        assertThat(draftModel.getRequiredLink("submit-application").getHref()).endsWith("/api/v1/onboarding/applications");
+        assertThat(draftModel.hasLink("get-merchant-application")).isFalse();
 
         GetBusinessMerchantApplicationResponse pendingReview = new GetBusinessMerchantApplicationResponse(
                 "mer-1", "user-1", "THIRD_PARTY", "PENDING_REVIEW", "SG",
@@ -34,8 +37,7 @@ class BusinessMerchantApplicationAssemblerTest {
 
         EntityModel<GetBusinessMerchantApplicationResponse> pendingModel = assembler.toModel(pendingReview);
         assertThat(pendingModel.hasLink("self")).isTrue();
-        assertThat(pendingModel.hasLink("get-merchant-application")).isTrue();
-        assertThat(pendingModel.hasLink("update-merchant-profile")).isFalse();
-        assertThat(pendingModel.hasLink("submit-merchant-application")).isFalse();
+        assertThat(pendingModel.hasLink("update-merchant")).isFalse();
+        assertThat(pendingModel.hasLink("submit-application")).isFalse();
     }
 }

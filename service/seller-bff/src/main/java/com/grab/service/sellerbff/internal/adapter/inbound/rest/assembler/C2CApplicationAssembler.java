@@ -13,24 +13,23 @@ public class C2CApplicationAssembler
 
     @Override
     public EntityModel<GetC2CApplicationResponse> toModel(GetC2CApplicationResponse entity) {
+        if (entity == null) {
+            return null;
+        }
 
         EntityModel<GetC2CApplicationResponse> model = EntityModel.of(
                 entity,
                 SellerMerchantApplicationApiLinks.getC2CApplication().withSelfRel()
         );
 
-        if (entity.merchantId() != null) {
-            model.add(SellerMerchantApplicationApiLinks.getApplication(entity.merchantId()));
-        }
-
         if (isEditableStatus(entity.status()) && entity.merchantId() != null) {
             if (entity.completedBasicInfo()) {
-                model.add(SellerMerchantApiLinks.updateProfile(entity.merchantId()));
+                model.add(SellerMerchantApiLinks.updateMerchant(entity.merchantId()));
             }
             if (entity.completedBasicInfo()
                     && entity.completedContactInfo()
                     && entity.completedAddressInfo()) {
-                model.add(SellerMerchantApplicationApiLinks.submitApplication(entity.merchantId()));
+                model.add(SellerMerchantApplicationApiLinks.submitApplication());
             }
         }
 

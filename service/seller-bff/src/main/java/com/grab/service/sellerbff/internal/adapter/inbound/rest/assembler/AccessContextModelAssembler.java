@@ -27,8 +27,9 @@ public class AccessContextModelAssembler implements RepresentationModelAssembler
     public CollectionModel<EntityModel<AccessContextResponse>> toCollectionModel(List<AccessContextResponse> responses) {
         List<EntityModel<AccessContextResponse>> models = responses.stream().map(this::toModel).toList();
         CollectionModel<EntityModel<AccessContextResponse>> collection = CollectionModel.of(models);
-        collection.add(SellerSessionApiLinks.listContexts().withSelfRel());
-        collection.add(SellerSessionApiLinks.listContexts());
+        collection.add(SellerSessionApiLinks.listAccessAssignments().withSelfRel());
+        collection.add(SellerSessionApiLinks.switchContext());
+        collection.add(SellerSessionApiLinks.selectContext(null));
         return collection;
     }
 }

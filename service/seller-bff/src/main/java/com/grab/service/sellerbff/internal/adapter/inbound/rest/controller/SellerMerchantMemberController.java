@@ -1,7 +1,6 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.controller;
 
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.MerchantMemberModelAssembler;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.InviteMemberRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.UpdateMemberRoleRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantMemberResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
@@ -12,12 +11,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -29,28 +31,21 @@ public class SellerMerchantMemberController {
     private final SellerMerchantQueryService queryService;
     private final MerchantMemberModelAssembler modelAssembler;
 
-    @PostMapping("/invite")
-    public ResponseEntity<EntityModel<MerchantMemberResponse>> inviteMember(
-            @PathVariable String merchantId,
-            @Valid @RequestBody InviteMemberRequest request,
-            @AuthenticationPrincipal SellerSecurityPrincipal principal) {
-        MerchantMemberResponse response = commandService.inviteMember(
-                merchantId, principal.getPlatformUserId(), request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
-                .path("/{id}")
-                .buildAndExpand(response.memberId())
-                .toUri();
-        return ResponseEntity.created(location).body(modelAssembler.toModel(response));
+    @GetMapping
+    public ResponseEntity<CollectionModel<EntityModel<MerchantMemberResponse>>> listMembers(
+            @PathVariable String merchantId) {
+        List<MerchantMemberResponse> results = queryService.listMembers(merchantId);
+        return ResponseEntity.ok(modelAssembler.listMembersModel(results, merchantId));
     }
 
-    @PostMapping("/{memberId}/accept")
-    public ResponseEntity<EntityModel<MerchantMemberResponse>> acceptInvitation(
+    @GetMapping("/{memberId}")
+    public ResponseEntity<EntityModel<MerchantMemberResponse>> getMember(
             @PathVariable String merchantId,
-            @PathVariable String memberId,
-            @AuthenticationPrincipal SellerSecurityPrincipal principal) {
-        MerchantMemberResponse response = commandService.acceptInvitation(
-                merchantId, memberId, principal.getPlatformUserId());
-        return ResponseEntity.ok(modelAssembler.toModel(response));
+            @PathVariable String memberId) {
+        return queryService.getMember(merchantId, memberId)
+                .map(modelAssembler::toModel)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PatchMapping("/{memberId}/role")
@@ -71,12 +66,5 @@ public class SellerMerchantMemberController {
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
         commandService.removeMember(merchantId, memberId, principal.getPlatformUserId());
         return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping
-    public ResponseEntity<CollectionModel<EntityModel<MerchantMemberResponse>>> listMembers(
-            @PathVariable String merchantId) {
-        List<MerchantMemberResponse> results = queryService.listMembers(merchantId);
-        return ResponseEntity.ok(modelAssembler.listMembersModel(results, merchantId));
     }
 }

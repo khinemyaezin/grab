@@ -33,8 +33,8 @@ public class SellerMerchantRoleModelAssembler {
         List<EntityModel<RoleResponse>> items = roles.stream()
                 .map(role -> toRoleModel(role, merchantId))
                 .toList();
-        Link collection = SellerMerchantRoleApiLinks.listRoles(merchantId).expand();
-        CollectionModel<EntityModel<RoleResponse>> model = CollectionModel.of(items, collection.withSelfRel(), collection);
+        Link self = SellerMerchantRoleApiLinks.listRoles(merchantId).expand().withSelfRel();
+        CollectionModel<EntityModel<RoleResponse>> model = CollectionModel.of(items, self);
         model.add(SellerMerchantRoleApiLinks.createRole(merchantId));
         model.add(SellerMerchantRoleApiLinks.listAssignableAuthorities(merchantId));
         return model;

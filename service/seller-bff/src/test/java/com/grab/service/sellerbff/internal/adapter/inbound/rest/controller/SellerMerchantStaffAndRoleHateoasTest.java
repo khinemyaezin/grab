@@ -41,6 +41,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,6 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         controllers = {
                 SellerMerchantController.class,
                 SellerMerchantMemberController.class,
+                SellerMerchantAccessInvitationController.class,
                 SellerMerchantRoleController.class
         },
         excludeAutoConfiguration = {
@@ -59,6 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ContextConfiguration(classes = {
         SellerMerchantController.class,
         SellerMerchantMemberController.class,
+        SellerMerchantAccessInvitationController.class,
         SellerMerchantRoleController.class
 })
 @Import({
@@ -84,7 +87,7 @@ class SellerMerchantStaffAndRoleHateoasTest {
     private SellerIdentityAdminQueryService roleQueryService;
 
     @Test
-    void thirdPartyMerchantExposesStaffAndRoleLinksWhileC2cDoesNot() throws Exception {
+    void thirdPartyMerchantExposesCollectionRootsAndPushesActionsDownToCollections() throws Exception {
         Instant now = Instant.parse("2026-12-15T00:00:00Z");
         MerchantResponse thirdParty = new MerchantResponse(
                 "mer-b2c", "THIRD_PARTY", "ACTIVE", "B2C Co", "B2C Store", now, now
@@ -99,20 +102,57 @@ class SellerMerchantStaffAndRoleHateoasTest {
 
         mockMvc.perform(get("/api/v1/merchants/mer-b2c").with(auth))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$._links.list-merchant-members.href").exists())
-                .andExpect(jsonPath("$._links.invite-merchant-member.href").exists())
+                .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/v1/merchants/mer-b2c"))
+                .andExpect(jsonPath("$._links.list-merchant-members.href").value("http://localhost/api/v1/merchants/mer-b2c/members"))
                 .andExpect(jsonPath("$._links.list-merchant-roles.href").exists())
-                .andExpect(jsonPath("$._links.create-merchant-role.href").exists());
+                .andExpect(jsonPath("$._links.list-storefronts.href").value("http://localhost/api/v1/merchants/mer-b2c/storefronts"))
+                .andExpect(jsonPath("$._links.create-storefront.href").value("http://localhost/api/v1/merchants/mer-b2c/storefronts"))
+                .andExpect(jsonPath("$._links.get-storefront.href").exists())
+                .andExpect(jsonPath("$._links.create-merchant-access-invitation").doesNotExist())
+                .andExpect(jsonPath("$._links.invite-merchant-member").doesNotExist())
+                .andExpect(jsonPath("$._links.create-merchant-role").doesNotExist())
+                .andExpect(jsonPath("$._links.list-assignable-merchant-authorities").doesNotExist())
+                .andExpect(jsonPath("$._links.list-merchants").doesNotExist());
 
         mockMvc.perform(get("/api/v1/merchants/mer-c2c").with(withPrincipal("plat-1", "mer-c2c")))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.list-storefronts.href").value("http://localhost/api/v1/merchants/mer-c2c/storefronts"))
                 .andExpect(jsonPath("$._links.list-merchant-members").doesNotExist())
-                .andExpect(jsonPath("$._links.invite-merchant-member").doesNotExist())
                 .andExpect(jsonPath("$._links.list-merchant-roles").doesNotExist());
     }
 
     @Test
-    void inviteMemberByEmailSucceedsAndInvitedRowIncludesRemoveLink() throws Exception {
+    void membersCollectionExposesCreateAccessInvitationAndMemberItemExposesSelfRoleAndRemove() throws Exception {
+        Instant now = Instant.parse("2026-12-15T00:00:00Z");
+        MerchantMemberResponse activeMember = new MerchantMemberResponse(
+                "mem-1", "mer-b2c", "plat-1", "owner@grab.test", "MERCHANT_ADMIN", "ACTIVE",
+                "plat-1", null, now, now, now, 1L
+        );
+        when(merchantQueryService.listMembers("mer-b2c")).thenReturn(List.of(activeMember));
+        when(merchantQueryService.getMember("mer-b2c", "mem-1")).thenReturn(Optional.of(activeMember));
+
+        mockMvc.perform(get("/api/v1/merchants/mer-b2c/members").with(withPrincipal("plat-1", "mer-b2c")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/v1/merchants/mer-b2c/members"))
+                .andExpect(jsonPath("$._links.create-merchant-access-invitation.href")
+                        .value("http://localhost/api/v1/merchants/mer-b2c/access-invitations"))
+                .andExpect(jsonPath("$._embedded.merchantMemberResponseList[0]._links.self.href")
+                        .value("http://localhost/api/v1/merchants/mer-b2c/members/mem-1"))
+                .andExpect(jsonPath("$._embedded.merchantMemberResponseList[0]._links.update-merchant-member-role.href")
+                        .value("http://localhost/api/v1/merchants/mer-b2c/members/mem-1/role"))
+                .andExpect(jsonPath("$._embedded.merchantMemberResponseList[0]._links.remove-merchant-member.href")
+                        .value("http://localhost/api/v1/merchants/mer-b2c/members/mem-1"));
+
+        mockMvc.perform(get("/api/v1/merchants/mer-b2c/members/mem-1").with(withPrincipal("plat-1", "mer-b2c")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberId").value("mem-1"))
+                .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/v1/merchants/mer-b2c/members/mem-1"))
+                .andExpect(jsonPath("$._links.update-merchant-member-role.href").exists())
+                .andExpect(jsonPath("$._links.remove-merchant-member.href").exists());
+    }
+
+    @Test
+    void createMerchantAccessInvitationByEmailSucceedsAndInvitedRowIncludesRemoveLink() throws Exception {
         Instant now = Instant.parse("2026-12-15T00:00:00Z");
         MerchantMemberResponse invited = new MerchantMemberResponse(
                 "mem-2", "mer-b2c", "plat-2", "staff@grab.test", "MERCHANT_ADMIN", "INVITED",
@@ -126,20 +166,23 @@ class SellerMerchantStaffAndRoleHateoasTest {
                   "role": "MERCHANT_ADMIN"
                 }
                 """;
-        mockMvc.perform(post("/api/v1/merchants/mer-b2c/members/invite")
+        mockMvc.perform(post("/api/v1/merchants/mer-b2c/access-invitations")
                         .with(withPrincipal("plat-1", "mer-b2c"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/v1/merchants/mer-b2c/members/mem-2"))
                 .andExpect(jsonPath("$.email").value("staff@grab.test"))
-                .andExpect(jsonPath("$._links.remove-merchant-member.href").exists());
+                .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/v1/merchants/mer-b2c/members/mem-2"))
+                .andExpect(jsonPath("$._links.remove-merchant-member.href").exists())
+                .andExpect(jsonPath("$._links.accept-merchant-member-invitation").doesNotExist());
 
         String invalidBody = """
                 {
                   "role": "STAFF"
                 }
                 """;
-        mockMvc.perform(post("/api/v1/merchants/mer-b2c/members/invite")
+        mockMvc.perform(post("/api/v1/merchants/mer-b2c/access-invitations")
                         .with(withPrincipal("plat-1", "mer-b2c"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidBody))
@@ -159,6 +202,8 @@ class SellerMerchantStaffAndRoleHateoasTest {
         mockMvc.perform(get("/api/v1/merchants/mer-b2c/roles")
                         .with(withPrincipal("plat-1", "mer-b2c")))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.create-merchant-role.href").exists())
+                .andExpect(jsonPath("$._links.list-assignable-merchant-authorities.href").exists())
                 .andExpect(jsonPath("$._embedded.roleResponseList[0]._links.grant-merchant-role-authority").doesNotExist())
                 .andExpect(jsonPath("$._embedded.roleResponseList[1]._links.grant-merchant-role-authority.href").exists())
                 .andExpect(jsonPath("$._embedded.roleResponseList[1]._links.revoke-merchant-role-authority.href").exists());
