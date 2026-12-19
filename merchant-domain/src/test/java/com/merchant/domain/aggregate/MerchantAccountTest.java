@@ -122,6 +122,47 @@ class MerchantAccountTest {
                         .isEqualTo("mer.domain.team_management_not_supported"));
     }
 
+    @Test
+    void requireReadyForTeamManagement_shouldEnforceOperationalAndMerchantType() {
+        MerchantAccount draftB2c = draft(MerchantType.THIRD_PARTY);
+        assertThat(draftB2c.canManageTeam()).isFalse();
+        assertThatThrownBy(draftB2c::requireReadyForTeamManagement)
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource().code())
+                        .isEqualTo("mer.domain.merchant_not_operational"));
+
+        MerchantAccount activeB2c = pendingMerchant();
+        activeB2c.approve(user("reviewer-1"), now);
+        assertThat(activeB2c.canManageTeam()).isTrue();
+        activeB2c.requireReadyForTeamManagement();
+
+        MerchantAccount activeC2c = draft(MerchantType.C2C_SELLER);
+        activeC2c.updateProfile(new MerchantName("Alex Tan", "Alex Closet"), null, contact(), address(), now);
+        activeC2c.submit(user("applicant-1"), now);
+        activeC2c.approve(user("reviewer-1"), now);
+        assertThat(activeC2c.canManageTeam()).isFalse();
+        assertThatThrownBy(activeC2c::requireReadyForTeamManagement)
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource().code())
+                        .isEqualTo("mer.domain.team_management_not_supported"));
+    }
+
+    @Test
+    void startDraft_shouldEmitTrimmedDisplayNameInEvent() {
+        MerchantAccount merchant = MerchantAccount.startDraft(
+                user("merchant-1"),
+                user("applicant-1"),
+                MerchantType.THIRD_PARTY,
+                "us",
+                "  Display Name  ",
+                now
+        );
+
+        MerchantApplicationStartedEvent event = (MerchantApplicationStartedEvent) merchant.getEvents().getFirst();
+        assertThat(event.merchantName()).isEqualTo("Display Name");
+        assertThat(merchant.getPrimaryMarketCountryCode()).isEqualTo("US");
+    }
+
     private MerchantAccount pendingMerchant() {
         MerchantAccount merchant = draft(MerchantType.FIRST_PARTY_RETAILER);
         merchant.updateProfile(

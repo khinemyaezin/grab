@@ -1,12 +1,8 @@
 package com.merchant.adapter.persistence.repository.jpa;
 
-import com.merchant.adapter.persistence.entity.MerchantAccountEntity;
 import com.merchant.adapter.persistence.entity.MerchantMemberEntity;
 import com.merchant.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
-import com.merchant.application.model.read.MerchantInvitationView;
 import com.merchant.domain.enums.MemberStatus;
-import com.merchant.domain.enums.MerchantStatus;
-import com.merchant.domain.enums.MerchantType;
 import jakarta.persistence.EntityManager;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -79,38 +74,6 @@ class MerchantMemberJpaRepositoryTest extends RepositoryTestConfig {
 
         assertThat(activeOrInvited).isFalse();
         assertThat(firstMemberPresent).isTrue();
-    }
-
-    @Test
-    void findPendingInvitationsByUserId_returnsNonExpiredInvitedRows() {
-        merchantRepository.deleteAll();
-        MerchantAccountEntity merchant = new MerchantAccountEntity();
-        merchant.setUuid("mer-2");
-        merchant.setDisplayName("Fresh Mart");
-        merchant.setApplicantUserId("usr-owner");
-        merchant.setType(MerchantType.THIRD_PARTY);
-        merchant.setPrimaryMarketCountryCode("SG");
-        merchant.setStatus(MerchantStatus.ACTIVE);
-        merchant.setCreatedAt(now);
-        merchant.setUpdatedAt(now);
-        merchant.setVersion(0L);
-        merchantRepository.saveAndFlush(merchant);
-
-        MerchantMemberEntity validInvite = member("mem-inv-1", "mer-2", "usr-invitee", "STAFF", MemberStatus.INVITED);
-        validInvite.setInvitedBy("usr-owner");
-        validInvite.setInvitationExpiresAt(now.plusSeconds(3600));
-        repository.saveAndFlush(validInvite);
-
-        MerchantMemberEntity expiredInvite = member("mem-inv-2", "mer-1", "usr-invitee", "STAFF", MemberStatus.INVITED);
-        expiredInvite.setInvitedBy("usr-1");
-        expiredInvite.setInvitationExpiresAt(now.minusSeconds(60));
-        repository.saveAndFlush(expiredInvite);
-
-        List<MerchantInvitationView> pending = repository.findPendingInvitationsByUserId("usr-invitee", now);
-        assertThat(pending).hasSize(1);
-        MerchantInvitationView view = pending.getFirst();
-        assertThat(view.memberId()).isEqualTo("mem-inv-1");
-        assertThat(view.merchantDisplayName()).isEqualTo("Fresh Mart");
     }
 
     private MerchantMemberEntity member(

@@ -7,7 +7,6 @@ import com.merchant.application.port.inbound.AutoApproveMerchantApplicationUseCa
 import com.merchant.application.port.inbound.ChangeMerchantLifecycleUseCase;
 import com.merchant.application.port.inbound.ChangeMerchantMemberRoleUseCase;
 import com.merchant.application.port.inbound.ChangeStorefrontLifecycleUseCase;
-import com.merchant.application.policy.MerchantRoleDelegationPolicy;
 import com.merchant.application.port.inbound.CreateMerchantRoleUseCase;
 import com.merchant.application.port.inbound.CreateStorefrontUseCase;
 import com.merchant.application.port.inbound.GetC2CApplicationUseCase;
@@ -72,12 +71,13 @@ import com.merchant.application.service.UpdateMerchantProfileService;
 import com.merchant.application.service.UpdateMerchantRoleService;
 import com.merchant.application.service.UpdateStorefrontProfileService;
 import com.merchant.domain.policy.MerchantApprovalPolicy;
-import com.merchant.domain.policy.MerchantOwnershipPolicy;
 import com.merchant.domain.policy.impl.SystemDefaultMerchantApprovalPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
 import com.merchant.domain.port.outbound.StorefrontRepository;
+import com.merchant.domain.service.MerchantAuthorityDelegationService;
 import com.merchant.domain.service.MerchantRegistrationPolicy;
+import com.merchant.domain.service.MerchantTeamGovernanceService;
 import com.merchant.domain.service.StorefrontProvisioningService;
 import com.merchant.domain.service.StorefrontSlugPolicy;
 import org.springframework.context.annotation.Bean;
@@ -107,8 +107,8 @@ public class MerchantUseCaseConfig {
     }
 
     @Bean
-    public MerchantOwnershipPolicy merchantOwnershipPolicy() {
-        return new MerchantOwnershipPolicy();
+    public MerchantTeamGovernanceService merchantTeamGovernanceService() {
+        return new MerchantTeamGovernanceService();
     }
 
     @Bean
@@ -222,10 +222,10 @@ public class MerchantUseCaseConfig {
             MerchantMemberRepository members,
             IdGenerator ids,
             MerchantUserDirectoryPort userDirectory,
-            MerchantRoleDirectoryPort roleDirectory,
-            IdentityAccessInvitationPort invitationPort
+            IdentityAccessInvitationPort invitationPort,
+            MerchantTeamGovernanceService teamGovernance
     ) {
-        return new InviteMerchantMemberService(merchants, members, ids, userDirectory, roleDirectory, invitationPort);
+        return new InviteMerchantMemberService(merchants, members, ids, userDirectory, invitationPort, teamGovernance);
     }
 
     @Bean
@@ -250,21 +250,21 @@ public class MerchantUseCaseConfig {
     public ChangeMerchantMemberRoleUseCase changeMerchantMemberRoleUseCase(
             MerchantAccountRepository merchants,
             MerchantMemberRepository members,
-            MerchantOwnershipPolicy ownershipPolicy,
+            MerchantTeamGovernanceService teamGovernance,
             MerchantRoleDirectoryPort roleDirectory,
             MerchantUserDirectoryPort userDirectory
     ) {
-        return new ChangeMerchantMemberRoleService(merchants, members, ownershipPolicy, roleDirectory, userDirectory);
+        return new ChangeMerchantMemberRoleService(merchants, members, teamGovernance, roleDirectory, userDirectory);
     }
 
     @Bean
     public RemoveMerchantMemberUseCase removeMerchantMemberUseCase(
             MerchantAccountRepository merchants,
             MerchantMemberRepository members,
-            MerchantOwnershipPolicy ownershipPolicy,
+            MerchantTeamGovernanceService teamGovernance,
             IdentityAccessInvitationPort invitationPort
     ) {
-        return new RemoveMerchantMemberService(merchants, members, ownershipPolicy, invitationPort);
+        return new RemoveMerchantMemberService(merchants, members, teamGovernance, invitationPort);
     }
 
     @Bean
@@ -313,8 +313,8 @@ public class MerchantUseCaseConfig {
     }
 
     @Bean
-    public MerchantRoleDelegationPolicy merchantRoleDelegationPolicy() {
-        return new MerchantRoleDelegationPolicy();
+    public MerchantAuthorityDelegationService merchantAuthorityDelegationService() {
+        return new MerchantAuthorityDelegationService();
     }
 
     @Bean
@@ -328,28 +328,28 @@ public class MerchantUseCaseConfig {
     @Bean
     public ListAssignableMerchantAuthoritiesUseCase listAssignableMerchantAuthoritiesUseCase(
             MerchantAccountQueryPort merchantAccounts,
-            MerchantRoleDelegationPolicy delegationPolicy,
+            MerchantAuthorityDelegationService delegationService,
             IdentityRoleManagementPort roleManagement
     ) {
-        return new ListAssignableMerchantAuthoritiesService(merchantAccounts, delegationPolicy, roleManagement);
+        return new ListAssignableMerchantAuthoritiesService(merchantAccounts, delegationService, roleManagement);
     }
 
     @Bean
     public CreateMerchantRoleUseCase createMerchantRoleUseCase(
             MerchantAccountRepository merchants,
-            MerchantRoleDelegationPolicy delegationPolicy,
+            MerchantAuthorityDelegationService delegationService,
             IdentityRoleManagementPort roleManagement
     ) {
-        return new CreateMerchantRoleService(merchants, delegationPolicy, roleManagement);
+        return new CreateMerchantRoleService(merchants, delegationService, roleManagement);
     }
 
     @Bean
     public UpdateMerchantRoleUseCase updateMerchantRoleUseCase(
             MerchantAccountRepository merchants,
-            MerchantRoleDelegationPolicy delegationPolicy,
+            MerchantAuthorityDelegationService delegationService,
             IdentityRoleManagementPort roleManagement
     ) {
-        return new UpdateMerchantRoleService(merchants, delegationPolicy, roleManagement);
+        return new UpdateMerchantRoleService(merchants, delegationService, roleManagement);
     }
 
     @Bean

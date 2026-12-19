@@ -17,7 +17,7 @@ import com.identity.domain.valueobject.AccessScope;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 
@@ -41,7 +41,7 @@ public class IdentityRoleManagementAdapter implements IdentityRoleManagementPort
 
     @Override
     @MerchantTransactional(propagation = Propagation.NOT_SUPPORTED)
-    public List<MerchantRoleEntry> listRoles(ListMerchantRolesRequest request) {
+    public MerchantRolePage listRoles(ListMerchantRolesRequest request) {
         RoleKind kind = parseKind(request.kind());
         AccessScope scope = AccessScope.from(request.scopeKey(), request.scopeId());
         RoleSearchCriteria criteria = new RoleSearchCriteria(
@@ -52,16 +52,22 @@ public class IdentityRoleManagementAdapter implements IdentityRoleManagementPort
                 request.assignable(),
                 request.authorityCode(),
                 scope,
-                true
+                true,
+                request.allowedUnscopedSystemRoleCodes()
         );
-        ListRolesQuery query = new ListRolesQuery(criteria, Pageable.unpaged());
+        int safePage = Math.max(request.page(), 0);
+        int safeSize = Math.max(request.size(), 1);
+        PageRequest pageable = PageRequest.of(safePage, safeSize);
+        ListRolesQuery query = new ListRolesQuery(criteria, pageable);
         Page<ListRolesResult> page = queryBus.dispatch(query);
         if (page == null || page.isEmpty()) {
-            return List.of();
+            long total = page == null ? 0L : page.getTotalElements();
+            return new MerchantRolePage(List.of(), total);
         }
-        return page.getContent().stream()
+        List<MerchantRoleEntry> content = page.getContent().stream()
                 .map(IdentityRoleManagementAdapter::toEntry)
                 .toList();
+        return new MerchantRolePage(content, page.getTotalElements());
     }
 
     @Override

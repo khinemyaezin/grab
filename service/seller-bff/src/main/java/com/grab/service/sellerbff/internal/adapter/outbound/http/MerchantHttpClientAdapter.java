@@ -219,7 +219,6 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
                 accountWebClient.put()
                         .uri(uriBuilder -> uriBuilder
                                 .path("/internal/v1/merchants/{merchantId}/members/{memberId}/role")
-                                .queryParam("actorId", record.actorId())
                                 .queryParam("newRole", record.newRole())
                                 .build(record.merchantId(), record.memberId()))
                         .retrieve()
@@ -233,7 +232,6 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
                 accountWebClient.delete()
                         .uri(uriBuilder -> uriBuilder
                                 .path("/internal/v1/merchants/{merchantId}/members/{memberId}")
-                                .queryParam("actorId", actorId)
                                 .build(merchantId, memberId))
                         .retrieve()
                         .bodyToMono(MemberHttpResponse.class));

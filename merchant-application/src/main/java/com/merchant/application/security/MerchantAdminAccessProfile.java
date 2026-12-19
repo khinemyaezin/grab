@@ -6,6 +6,8 @@ import com.merchant.domain.valueobject.MerchantRole;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class MerchantAdminAccessProfile {
     public static final String ADMIN_ROLE_CODE = MerchantRole.MERCHANT_ADMIN;
@@ -44,7 +46,15 @@ public final class MerchantAdminAccessProfile {
             )
     );
 
+    private static final Set<String> DECLARED_AUTHORITY_CODES = DECLARATION.permissions().stream()
+            .map(RolePermissionReference::code)
+            .collect(Collectors.toUnmodifiableSet());
+
     private MerchantAdminAccessProfile() {
+    }
+
+    public static Set<String> declaredAuthorityCodes() {
+        return DECLARED_AUTHORITY_CODES;
     }
 
     public static String toRoleCode(String roleName) {

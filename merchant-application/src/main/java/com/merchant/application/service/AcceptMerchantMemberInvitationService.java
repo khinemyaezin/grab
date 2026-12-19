@@ -54,35 +54,24 @@ public class AcceptMerchantMemberInvitationService implements AcceptMerchantMemb
                 ? command.merchantId()
                 : ids.convertIdFrom(accepted.scopeId());
         Id resolvedUserId = command.actorUserId();
-        MerchantMember activeMember = ensureActiveMember(resolvedMerchantId, resolvedUserId, accepted);
+        Id invitedBy = accepted.invitedBy() == null ? null : ids.convertIdFrom(accepted.invitedBy());
+        MerchantRole role = MerchantRole.of(accepted.roleCode());
+        MerchantMember activeMember = activateOrCreate(resolvedMerchantId, resolvedUserId, role, invitedBy);
         String email = resolveEmail(command.actorEmail(), actorUserIdValue);
         return MerchantMemberResult.from(activeMember, email);
     }
 
-    private MerchantMember ensureActiveMember(
-            Id merchantId,
-            Id userId,
-            AcceptedInvitationEntry accepted
-    ) {
+    private MerchantMember activateOrCreate(Id merchantId, Id userId, MerchantRole role, Id invitedBy) {
         Optional<MerchantMember> existingOptional = members.findByMerchantIdAndUserId(merchantId, userId);
+        Instant now = Instant.now();
         if (existingOptional.isPresent()) {
             MerchantMember existing = existingOptional.get();
             if (existing.isActive()) {
                 return existing;
             }
-            Instant now = Instant.now();
-            Id invitedBy = accepted.invitedBy() == null ? null : ids.convertIdFrom(accepted.invitedBy());
-            MerchantRole role = MerchantRole.of(accepted.roleCode());
-            if (existing.isRemoved()) {
-                existing.reactivateFromInvitation(role, invitedBy, now);
-                return members.save(existing);
-            }
-            existing.accept(userId, now);
+            existing.activateFromInvitation(role, invitedBy, now);
             return members.save(existing);
         }
-        Instant now = Instant.now();
-        Id invitedBy = accepted.invitedBy() == null ? null : ids.convertIdFrom(accepted.invitedBy());
-        MerchantRole role = MerchantRole.of(accepted.roleCode());
         MerchantMember created = MerchantMember.activateFromInvitation(
                 ids.generateId(),
                 merchantId,

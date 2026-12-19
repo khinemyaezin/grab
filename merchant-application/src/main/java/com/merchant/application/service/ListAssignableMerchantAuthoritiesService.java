@@ -5,11 +5,12 @@ import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.read.AssignableMerchantAuthorityResult;
 import com.merchant.application.model.read.ListAssignableMerchantAuthoritiesQuery;
 import com.merchant.application.model.read.MerchantAccountView;
-import com.merchant.application.policy.MerchantRoleDelegationPolicy;
 import com.merchant.application.port.inbound.ListAssignableMerchantAuthoritiesUseCase;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.AssignableAuthorityEntry;
 import com.merchant.application.port.outbound.MerchantAccountQueryPort;
+import com.merchant.application.security.MerchantAdminAccessProfile;
+import com.merchant.domain.service.MerchantAuthorityDelegationService;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
@@ -20,7 +21,7 @@ import java.util.Set;
 public class ListAssignableMerchantAuthoritiesService implements ListAssignableMerchantAuthoritiesUseCase {
 
     private final MerchantAccountQueryPort merchantAccounts;
-    private final MerchantRoleDelegationPolicy delegationPolicy;
+    private final MerchantAuthorityDelegationService delegationService;
     private final IdentityRoleManagementPort roleManagement;
 
     @Override
@@ -31,7 +32,10 @@ public class ListAssignableMerchantAuthoritiesService implements ListAssignableM
             MerchantServiceError error = new MerchantServiceError.MerchantNotFound(merchantId);
             throw new MerchantServiceException(error, "Merchant not found");
         }
-        Set<String> allowed = delegationPolicy.resolveAssignableAuthorities(query.actorAuthorities());
+        Set<String> allowed = delegationService.resolveAssignableAuthorities(
+                MerchantAdminAccessProfile.declaredAuthorityCodes(),
+                query.actorAuthorities()
+        );
         if (allowed.isEmpty()) {
             return List.of();
         }

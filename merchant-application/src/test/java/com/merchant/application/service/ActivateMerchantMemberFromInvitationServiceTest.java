@@ -79,7 +79,7 @@ class ActivateMerchantMemberFromInvitationServiceTest {
         MerchantMember removed = MerchantMember.activateFromInvitation(
                 new CommonId("mem-old"), merchantId, userId, MerchantRole.of("OPERATOR"), inviterId, now
         );
-        removed.remove(now.plusSeconds(60));
+        removed.remove(2L, now.plusSeconds(60));
         when(members.findByMerchantIdAndUserId(merchantId, userId)).thenReturn(Optional.of(removed));
 
         ActivateMerchantMemberFromInvitationCommand command = new ActivateMerchantMemberFromInvitationCommand(

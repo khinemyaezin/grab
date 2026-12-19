@@ -7,9 +7,8 @@ import com.merchant.application.model.write.RemoveMerchantRoleCommand;
 import com.merchant.application.port.inbound.RemoveMerchantRoleUseCase;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.RemoveMerchantRoleRequest;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.merchant.domain.aggregate.MerchantAccount;
-import com.merchant.domain.exception.MerchantDomainError;
-import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import lombok.RequiredArgsConstructor;
 
@@ -31,17 +30,11 @@ public class RemoveMerchantRoleService implements RemoveMerchantRoleUseCase {
             throw new MerchantServiceException(error, "Merchant not found");
         }
         MerchantAccount merchant = found.get();
-        if (!merchant.isOperational()) {
-            String statusName = merchant.getStatus().name();
-            MerchantDomainError error = new MerchantDomainError.MerchantNotOperational(merchantIdValue, statusName);
-            throw new MerchantDomainException(error, "Cannot manage roles for non-operational merchant");
-        }
-        merchant.requireSupportsTeamManagement();
+        merchant.requireReadyForTeamManagement();
 
-        MerchantAccessScope scope = MerchantAccessScope.require(command.scopeKey(), command.scopeId());
         RemoveMerchantRoleRequest request = new RemoveMerchantRoleRequest(
-                scope.scopeKey(),
-                scope.scopeId(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+                merchantIdValue,
                 command.roleCode()
         );
         roleManagement.removeRole(request);

@@ -10,6 +10,7 @@ import com.merchant.adapter.persistence.repository.jpa.MerchantMemberJpaReposito
 import com.merchant.domain.aggregate.MerchantMember;
 import com.merchant.domain.enums.MemberStatus;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
+import com.merchant.domain.valueobject.MerchantRole;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
@@ -40,7 +41,7 @@ public class MerchantMemberRepositoryAdapter implements MerchantMemberRepository
         return executor.query("MerchantMember", () ->
                 members.countByMerchantIdAndRoleAndStatus(
                         merchantId.getValue(),
-                        "MERCHANT_ADMIN",
+                        MerchantRole.MERCHANT_ADMIN,
                         MemberStatus.ACTIVE
                 ));
     }

@@ -56,7 +56,7 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
                         "/api/v1/merchants/{merchantId}/members/{memberId}")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_READ);
         access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/access-invitations")
-                .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_WRITE);
+                .hasAuthority(IdentityAuthorityManifest.ACCESS_INVITATION_WRITE);
         access.requestMatchers(PATCH, "/api/v1/merchants/{merchantId}/members/{memberId}/role")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_WRITE);
         access.requestMatchers(DELETE, "/api/v1/merchants/{merchantId}/members/{memberId}")

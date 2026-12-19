@@ -3,12 +3,10 @@ package com.merchant.adapter.persistence.adapter;
 import com.grab.framework.support.PersistenceExecutor;
 import com.merchant.adapter.persistence.entity.MerchantMemberEntity;
 import com.merchant.adapter.persistence.repository.jpa.MerchantMemberJpaRepository;
-import com.merchant.application.model.read.MerchantInvitationView;
 import com.merchant.application.model.read.MerchantMemberView;
 import com.merchant.application.port.outbound.MerchantMemberQueryPort;
 import lombok.RequiredArgsConstructor;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,12 +33,6 @@ public class MerchantMemberQueryAdapter implements MerchantMemberQueryPort {
     public Optional<MerchantMemberView> findByMerchantIdAndUserId(String merchantId, String userId) {
         return executor.query("MerchantMember", () ->
                 jpaRepository.findByMerchantIdAndUserId(merchantId, userId).map(this::toView));
-    }
-
-    @Override
-    public List<MerchantInvitationView> findPendingInvitationsByUserId(String userId, Instant now) {
-        return executor.query("MerchantMember", () ->
-                jpaRepository.findPendingInvitationsByUserId(userId, now));
     }
 
     private MerchantMemberView toView(MerchantMemberEntity entity) {

@@ -5,7 +5,7 @@ import java.util.Set;
 
 public interface IdentityRoleManagementPort {
 
-    List<MerchantRoleEntry> listRoles(ListMerchantRolesRequest request);
+    MerchantRolePage listRoles(ListMerchantRolesRequest request);
 
     MerchantRoleEntry createRole(CreateMerchantRoleRequest request);
 
@@ -23,8 +23,25 @@ public interface IdentityRoleManagementPort {
             String kind,
             Boolean active,
             Boolean assignable,
-            String authorityCode
+            String authorityCode,
+            Set<String> allowedUnscopedSystemRoleCodes,
+            int page,
+            int size
     ) {
+        public ListMerchantRolesRequest {
+            allowedUnscopedSystemRoleCodes = allowedUnscopedSystemRoleCodes == null
+                    ? Set.of()
+                    : Set.copyOf(allowedUnscopedSystemRoleCodes);
+        }
+    }
+
+    record MerchantRolePage(
+            List<MerchantRoleEntry> content,
+            long totalElements
+    ) {
+        public MerchantRolePage {
+            content = content == null ? List.of() : List.copyOf(content);
+        }
     }
 
     record CreateMerchantRoleRequest(

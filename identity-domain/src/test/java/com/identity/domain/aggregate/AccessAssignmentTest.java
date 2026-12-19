@@ -148,6 +148,54 @@ class AccessAssignmentTest {
         );
     }
 
+    @Test
+    void expireIfDue_andRetire_shouldUseProvidedTimestampAndMatchRoleCaseInsensitively() {
+        Instant createdAt = Instant.parse("2026-10-01T00:00:00Z");
+        Instant expiresAt = createdAt.plusSeconds(60);
+        Instant checkAt = createdAt.plusSeconds(120);
+        AccessAssignment expiring = AccessAssignment.create(
+                new CommonId("assignment-1"),
+                new CommonId("user-1"),
+                "MERCHANT_OWNER",
+                new AccessScope(new ScopeKey("merchant.account"), "merchant-1"),
+                new CommonId("admin-1"),
+                expiresAt,
+                createdAt
+        );
+        expiring.pullEvents();
+
+        assertTrue(expiring.hasRole(" merchant_owner "));
+        assertFalse(expiring.hasRole("CASHIER"));
+        assertEquals(AccessAssignmentStatus.EXPIRED, expiring.statusAt(checkAt));
+        assertTrue(expiring.expireIfDue(checkAt));
+        assertEquals(checkAt, expiring.getUpdatedAt());
+        AccessAssignmentChangedEvent expiredEvent = assertInstanceOf(
+                AccessAssignmentChangedEvent.class,
+                expiring.getEvents().getFirst()
+        );
+        assertEquals(checkAt, expiredEvent.occurredAt());
+
+        AccessAssignment permanent = AccessAssignment.create(
+                new CommonId("assignment-2"),
+                new CommonId("user-1"),
+                "CASHIER",
+                new AccessScope(new ScopeKey("merchant.account"), "merchant-1"),
+                new CommonId("admin-1"),
+                null,
+                createdAt
+        );
+        permanent.pullEvents();
+
+        permanent.retire(checkAt);
+        assertEquals(AccessAssignmentStatus.REVOKED, permanent.getStatus());
+        assertEquals(checkAt, permanent.getUpdatedAt());
+        AccessAssignmentChangedEvent revokedEvent = assertInstanceOf(
+                AccessAssignmentChangedEvent.class,
+                permanent.getEvents().getFirst()
+        );
+        assertEquals(checkAt, revokedEvent.occurredAt());
+    }
+
     private AccessAssignment activeAssignment() {
         Instant now = Instant.now();
         return new AccessAssignment(

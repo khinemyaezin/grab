@@ -5,22 +5,29 @@ import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.read.ListMerchantRolesQuery;
 import com.merchant.application.model.read.MerchantAccountView;
 import com.merchant.application.model.write.MerchantRoleResult;
-import com.merchant.application.policy.MerchantRoleVisibilityPolicy;
 import com.merchant.application.port.inbound.ListMerchantRolesUseCase;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.ListMerchantRolesRequest;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.MerchantRoleEntry;
+import com.merchant.application.port.outbound.IdentityRoleManagementPort.MerchantRolePage;
 import com.merchant.application.port.outbound.MerchantAccountQueryPort;
+import com.merchant.application.security.MerchantAdminAccessProfile;
+import com.merchant.application.security.MerchantScopeManifest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @RequiredArgsConstructor
 public class ListMerchantRolesService implements ListMerchantRolesUseCase {
+
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final Set<String> ALLOWED_SYSTEM_ROLES = Set.of(MerchantAdminAccessProfile.ADMIN_ROLE_CODE);
 
     private final MerchantAccountQueryPort merchantAccounts;
     private final IdentityRoleManagementPort roleManagement;
@@ -33,40 +40,31 @@ public class ListMerchantRolesService implements ListMerchantRolesUseCase {
             MerchantServiceError error = new MerchantServiceError.MerchantNotFound(merchantId);
             throw new MerchantServiceException(error, "Merchant not found");
         }
-        MerchantAccessScope scope = MerchantAccessScope.require(query.scopeKey(), query.scopeId());
-        Pageable pageable = query.pageable();
+        Pageable pageable = query.pageable() == null || query.pageable().isUnpaged()
+                ? PageRequest.of(0, DEFAULT_PAGE_SIZE)
+                : query.pageable();
         ListMerchantRolesRequest request = new ListMerchantRolesRequest(
-                scope.scopeKey(),
-                scope.scopeId(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+                merchantId,
                 query.name(),
                 query.code(),
                 query.kind(),
                 query.active(),
                 query.assignable(),
-                query.authorityCode()
+                query.authorityCode(),
+                ALLOWED_SYSTEM_ROLES,
+                pageable.getPageNumber(),
+                pageable.getPageSize()
         );
-        List<MerchantRoleEntry> generalRoles = roleManagement.listRoles(request);
-        List<MerchantRoleResult> filtered = (generalRoles == null ? List.<MerchantRoleEntry>of() : generalRoles)
-                .stream()
-                .filter(entry -> MerchantRoleVisibilityPolicy.isVisibleInScope(
-                        entry.code(),
-                        entry.kind(),
-                        entry.scopeKey(),
-                        entry.scopeId(),
-                        scope.scopeKey(),
-                        scope.scopeId()
-                ))
+        MerchantRolePage rolePage = roleManagement.listRoles(request);
+        if (rolePage == null || rolePage.content().isEmpty()) {
+            long total = rolePage == null ? 0L : rolePage.totalElements();
+            return new PageImpl<>(List.of(), pageable, total);
+        }
+        List<MerchantRoleResult> content = rolePage.content().stream()
                 .map(ListMerchantRolesService::toResult)
                 .toList();
-
-        if (pageable == null || pageable.isUnpaged()) {
-            return new PageImpl<>(filtered);
-        }
-        int total = filtered.size();
-        int fromIndex = (int) Math.min(pageable.getOffset(), total);
-        int toIndex = Math.min(fromIndex + pageable.getPageSize(), total);
-        List<MerchantRoleResult> pageContent = filtered.subList(fromIndex, toIndex);
-        return new PageImpl<>(pageContent, pageable, total);
+        return new PageImpl<>(content, pageable, rolePage.totalElements());
     }
 
     private static MerchantRoleResult toResult(MerchantRoleEntry entry) {

@@ -59,7 +59,10 @@ import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.port.outbound.SessionStore;
 import com.identity.domain.port.outbound.UserRepository;
 import com.identity.domain.security.CatalogScope;
+import com.identity.domain.service.AccessInvitationDomainService;
+import com.identity.domain.service.AccessReplacementDomainService;
 import com.identity.domain.service.InvitationTokenService;
+import com.identity.domain.service.RoleCatalogDomainService;
 import com.identity.domain.valueobject.AccessScope;
 import com.identity.domain.valueobject.Email;
 import com.identity.domain.valueobject.HashedPassword;
@@ -94,9 +97,9 @@ import com.merchant.domain.enums.MemberStatus;
 import com.merchant.domain.enums.MerchantStatus;
 import com.merchant.domain.enums.MerchantType;
 import com.merchant.domain.event.MerchantMemberRoleChangedEvent;
-import com.merchant.domain.policy.MerchantOwnershipPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
+import com.merchant.domain.service.MerchantTeamGovernanceService;
 import com.merchant.domain.valueobject.BusinessRegistration;
 import com.merchant.domain.valueobject.ContactInformation;
 import com.merchant.domain.valueobject.MerchantName;
@@ -224,13 +227,21 @@ class MerchantAccessInvitationFlowTest {
 
         SessionStore sessionStore = mock(SessionStore.class);
 
+        RoleCatalogDomainService roleCatalogService = new RoleCatalogDomainService();
+        AccessInvitationDomainService invitationDomainService = new AccessInvitationDomainService();
+        AccessReplacementDomainService replacementDomainService = new AccessReplacementDomainService();
+        MerchantTeamGovernanceService teamGovernance = new MerchantTeamGovernanceService();
+
         CreateAccessInvitationService createInv = new CreateAccessInvitationService(
                 identityStore.catalogRepo(),
                 identityStore.roleRepo(),
                 identityStore.userRepo(),
                 identityStore.invitationRepo(),
                 tokenService,
-                idGenerator
+                idGenerator,
+                roleCatalogService,
+                invitationDomainService,
+                null
         );
         AcceptAccessInvitationService acceptInv = new AcceptAccessInvitationService(
                 identityStore.catalogRepo(),
@@ -240,20 +251,25 @@ class MerchantAccessInvitationFlowTest {
                 tokenService,
                 idGenerator,
                 identityStore.userRepo(),
-                sessionStore
+                sessionStore,
+                roleCatalogService,
+                invitationDomainService
         );
         CancelAccessInvitationService cancelInv = new CancelAccessInvitationService(
                 identityStore.catalogRepo(),
-                identityStore.invitationRepo()
+                identityStore.invitationRepo(),
+                invitationDomainService,
+                null
         );
         ReplaceAccessService replaceAccess = new ReplaceAccessService(
                 identityStore.userRepo(),
                 identityStore.roleRepo(),
-                identityStore.authorityRepo(),
                 identityStore.assignmentRepo(),
                 sessionStore,
                 idGenerator,
-                identityStore.catalogRepo()
+                identityStore.catalogRepo(),
+                roleCatalogService,
+                replacementDomainService
         );
         ListPendingAccessInvitationsByEmailService listByEmail =
                 new ListPendingAccessInvitationsByEmailService(identityStore.invitationQueryPort());
@@ -281,8 +297,8 @@ class MerchantAccessInvitationFlowTest {
                 merchantStore.memberRepo(),
                 idGenerator,
                 userDirectory,
-                roleDirectory,
-                invitationAdapter
+                invitationAdapter,
+                teamGovernance
         );
         acceptService = new AcceptMerchantMemberInvitationService(
                 merchantStore.memberRepo(),
@@ -293,7 +309,7 @@ class MerchantAccessInvitationFlowTest {
         removeService = new RemoveMerchantMemberService(
                 merchantStore.merchantRepo(),
                 merchantStore.memberRepo(),
-                new MerchantOwnershipPolicy(),
+                teamGovernance,
                 invitationAdapter
         );
         listMembersService = new ListMerchantMembersService(
@@ -309,7 +325,7 @@ class MerchantAccessInvitationFlowTest {
         changeRoleService = new ChangeMerchantMemberRoleService(
                 merchantStore.merchantRepo(),
                 merchantStore.memberRepo(),
-                new MerchantOwnershipPolicy(),
+                teamGovernance,
                 roleDirectory,
                 userDirectory
         );
@@ -340,8 +356,8 @@ class MerchantAccessInvitationFlowTest {
                 merchantStore.memberRepo(),
                 idGenerator,
                 userDirectory,
-                roleDirectory,
-                wiredInvitationAdapter
+                wiredInvitationAdapter,
+                teamGovernance
         );
         acceptService = new AcceptMerchantMemberInvitationService(
                 merchantStore.memberRepo(),
@@ -352,7 +368,7 @@ class MerchantAccessInvitationFlowTest {
         removeService = new RemoveMerchantMemberService(
                 merchantStore.merchantRepo(),
                 merchantStore.memberRepo(),
-                new MerchantOwnershipPolicy(),
+                teamGovernance,
                 wiredInvitationAdapter
         );
         listMembersService = new ListMerchantMembersService(
@@ -449,8 +465,8 @@ class MerchantAccessInvitationFlowTest {
                 merchantStore.memberRepo(),
                 idGenerator,
                 userDirectory,
-                roleDirectory,
-                wiredInvitationAdapter
+                wiredInvitationAdapter,
+                teamGovernance
         );
         acceptService = new AcceptMerchantMemberInvitationService(
                 merchantStore.memberRepo(),
@@ -461,7 +477,7 @@ class MerchantAccessInvitationFlowTest {
         removeService = new RemoveMerchantMemberService(
                 merchantStore.merchantRepo(),
                 merchantStore.memberRepo(),
-                new MerchantOwnershipPolicy(),
+                teamGovernance,
                 wiredInvitationAdapter
         );
         listMembersService = new ListMerchantMembersService(
@@ -599,7 +615,7 @@ class MerchantAccessInvitationFlowTest {
                 Set.of("MERCHANT_ADMIN"),
                 MERCHANT_SCOPE,
                 merchantId.getValue()
-        ))).isInstanceOf(MerchantServiceException.class);
+        ))).isInstanceOf(com.identity.application.exception.IdentityServiceException.class);
     }
 
     private MerchantAccount activeMerchant() {
@@ -1103,11 +1119,6 @@ class MerchantAccessInvitationFlowTest {
                                     && m.getUserId().getValue().equals(userId))
                             .findFirst()
                             .map(this::toView);
-                }
-
-                @Override
-                public List<MerchantInvitationView> findPendingInvitationsByUserId(String userId, Instant now) {
-                    return List.of();
                 }
 
                 private MerchantMemberView toView(MerchantMember m) {

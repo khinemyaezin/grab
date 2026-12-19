@@ -99,10 +99,11 @@ import com.identity.application.service.SwitchAccessContextService;
 import com.identity.application.service.UpdateExternalUserService;
 import com.identity.application.service.UpdateRoleService;
 import com.identity.application.service.UpdateScopeDisplayService;
-import com.identity.domain.policy.impl.RoleAdministrationPolicy;
+import com.grab.service.account.internal.config.AccountScopeOwnershipAdapter;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.AuthorityRepository;
+import com.identity.domain.port.outbound.ExternalIdentityRepository;
 import com.identity.domain.port.outbound.RoleDeclarationRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
@@ -110,10 +111,13 @@ import com.identity.domain.port.outbound.SecurityManifestInboxRepository;
 import com.identity.domain.port.outbound.SecurityManifestRevisionRepository;
 import com.identity.domain.port.outbound.SessionStore;
 import com.identity.domain.port.outbound.UserRepository;
-import com.identity.domain.port.outbound.ExternalIdentityRepository;
+import com.identity.domain.service.AccessInvitationDomainService;
+import com.identity.domain.service.AccessReplacementDomainService;
 import com.identity.domain.service.InvitationTokenService;
 import com.identity.domain.service.PasswordHasher;
+import com.identity.domain.service.RoleCatalogDomainService;
 import com.identity.domain.service.TokenLifeCycle;
+import com.merchant.application.port.outbound.StorefrontQueryPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -129,8 +133,18 @@ public class IdentityUseCaseConfig {
     }
 
     @Bean
-    public RoleAdministrationPolicy roleAdministrationPolicy(AuthorityRepository authorities) {
-        return new RoleAdministrationPolicy(authorities);
+    public RoleCatalogDomainService roleCatalogDomainService() {
+        return new RoleCatalogDomainService();
+    }
+
+    @Bean
+    public AccessInvitationDomainService accessInvitationDomainService() {
+        return new AccessInvitationDomainService();
+    }
+
+    @Bean
+    public AccessReplacementDomainService accessReplacementDomainService() {
+        return new AccessReplacementDomainService();
     }
 
     @Bean
@@ -149,18 +163,32 @@ public class IdentityUseCaseConfig {
             IdGenerator ids,
             UserRepository users,
             SessionStore sessions,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            RoleCatalogDomainService roleCatalogService,
+            AccessInvitationDomainService invitationDomainService
     ) {
         return new AcceptAccessInvitationService(
-                catalogs, invitations, assignments, roles, invitationTokens, ids, users, sessions);
+                catalogs,
+                invitations,
+                assignments,
+                roles,
+                invitationTokens,
+                ids,
+                users,
+                sessions,
+                roleCatalogService,
+                invitationDomainService
+        );
     }
 
     @Bean
     public CancelAccessInvitationUseCase cancelAccessInvitationUseCase(
             AccessInvitationRepository invitations,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            AccessInvitationDomainService invitationDomainService,
+            ScopeOwnershipPort scopeOwnershipPort
     ) {
-        return new CancelAccessInvitationService(catalogs, invitations);
+        return new CancelAccessInvitationService(catalogs, invitations, invitationDomainService, scopeOwnershipPort);
     }
 
     @Bean
@@ -168,9 +196,10 @@ public class IdentityUseCaseConfig {
             AccessAssignmentRepository assignments,
             SessionStore sessions,
             UserRepository users,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            ScopeOwnershipPort scopeOwnershipPort
     ) {
-        return new ChangeAccessStatusService(catalogs, assignments, sessions, users);
+        return new ChangeAccessStatusService(catalogs, assignments, sessions, users, scopeOwnershipPort);
     }
 
     @Bean
@@ -201,9 +230,22 @@ public class IdentityUseCaseConfig {
             AccessInvitationRepository invitations,
             InvitationTokenService invitationTokens,
             IdGenerator ids,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            RoleCatalogDomainService roleCatalogService,
+            AccessInvitationDomainService invitationDomainService,
+            ScopeOwnershipPort scopeOwnershipPort
     ) {
-        return new CreateAccessInvitationService(catalogs, roles, users, invitations, invitationTokens, ids);
+        return new CreateAccessInvitationService(
+                catalogs,
+                roles,
+                users,
+                invitations,
+                invitationTokens,
+                ids,
+                roleCatalogService,
+                invitationDomainService,
+                scopeOwnershipPort
+        );
     }
 
     @Bean
@@ -223,10 +265,11 @@ public class IdentityUseCaseConfig {
     @Bean
     public CreateRoleUseCase createRoleUseCase(
             RoleRepository roleRepository,
-            RoleAdministrationPolicy roleAdministrationPolicy,
+            AuthorityRepository authorityRepository,
+            RoleCatalogDomainService roleCatalogService,
             IdGenerator idGenerator
     ) {
-        return new CreateRoleService(roleRepository, roleAdministrationPolicy, idGenerator);
+        return new CreateRoleService(roleRepository, authorityRepository, roleCatalogService, idGenerator);
     }
 
     @Bean
@@ -235,8 +278,8 @@ public class IdentityUseCaseConfig {
     }
 
     @Bean
-    public ScopeOwnershipPort scopeOwnershipPort() {
-        return (actorScopeKey, actorScopeId, targetScopeKey, targetScopeId) -> actorScopeKey.equals(targetScopeKey);
+    public ScopeOwnershipPort scopeOwnershipPort(StorefrontQueryPort storefrontQueryPort) {
+        return new AccountScopeOwnershipAdapter(storefrontQueryPort);
     }
 
     @Bean
@@ -247,10 +290,12 @@ public class IdentityUseCaseConfig {
             IdGenerator ids,
             ScopeOwnershipPort scopeOwnershipPort,
             SecurityCatalogRepository catalogs,
-            SessionStore sessions
+            SessionStore sessions,
+            RoleCatalogDomainService roleCatalogService
     ) {
         return new GrantAccessService(
-                users, roles, assignments, ids, scopeOwnershipPort, catalogs, sessions);
+                users, roles, assignments, ids, scopeOwnershipPort, catalogs, sessions, roleCatalogService
+        );
     }
 
     @Bean
@@ -300,21 +345,24 @@ public class IdentityUseCaseConfig {
     @Bean
     public UpdateRoleUseCase updateRoleUseCase(
             RoleRepository roleRepository,
-            RoleAdministrationPolicy roleAdministrationPolicy
+            AuthorityRepository authorityRepository,
+            RoleCatalogDomainService roleCatalogService
     ) {
-        return new UpdateRoleService(roleRepository, roleAdministrationPolicy);
+        return new UpdateRoleService(roleRepository, authorityRepository, roleCatalogService);
     }
 
     @Bean
     public RemoveRoleUseCase removeRoleUseCase(
             RoleRepository roleRepository,
             AccessAssignmentRepository accessAssignmentRepository,
-            AccessInvitationRepository accessInvitationRepository
+            AccessInvitationRepository accessInvitationRepository,
+            RoleCatalogDomainService roleCatalogService
     ) {
         return new RemoveRoleService(
                 roleRepository,
                 accessAssignmentRepository,
-                accessInvitationRepository
+                accessInvitationRepository,
+                roleCatalogService
         );
     }
 
@@ -368,13 +416,16 @@ public class IdentityUseCaseConfig {
     public ReplaceAccessUseCase replaceAccessUseCase(
             UserRepository users,
             RoleRepository roles,
-            AuthorityRepository authorities,
             AccessAssignmentRepository assignments,
             SessionStore sessions,
             IdGenerator ids,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            RoleCatalogDomainService roleCatalogService,
+            AccessReplacementDomainService accessReplacementService
     ) {
-        return new ReplaceAccessService(users, roles, authorities, assignments, sessions, ids, catalogs);
+        return new ReplaceAccessService(
+                users, roles, assignments, sessions, ids, catalogs, roleCatalogService, accessReplacementService
+        );
     }
 
     @Bean

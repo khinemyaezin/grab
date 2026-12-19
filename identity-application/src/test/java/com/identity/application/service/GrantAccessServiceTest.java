@@ -16,6 +16,7 @@ import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.port.outbound.UserRepository;
 import com.identity.domain.security.CatalogScope;
+import com.identity.domain.service.RoleCatalogDomainService;
 import com.identity.domain.valueobject.AccessScope;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,9 +49,13 @@ class GrantAccessServiceTest {
         var userId = new CommonId("user");
         command = new GrantAccessCommand(userId, "MANAGER", "inventory.location", "location-1", null,
                 new CommonId("actor"), "merchant.account", "merchant-1", Set.of("OWNER"));
-        service = new GrantAccessService(users, roles, assignments, ids, ownership, catalogs, null);
+        service = new GrantAccessService(
+                users, roles, assignments, ids, ownership, catalogs, null, new RoleCatalogDomainService()
+        );
         when(users.findById(userId)).thenReturn(Optional.of(mock(User.class)));
-        when(roles.findByCode("MANAGER")).thenReturn(Optional.of(mock(Role.class)));
+        Role managerRole = mock(Role.class);
+        lenient().when(managerRole.getCode()).thenReturn("MANAGER");
+        when(roles.findByCode("MANAGER")).thenReturn(Optional.of(managerRole));
         when(catalogs.loadForUpdate()).thenReturn(catalog(Lifecycle.ACTIVE));
     }
 

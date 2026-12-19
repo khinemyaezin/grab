@@ -14,6 +14,8 @@ import org.springframework.data.jpa.domain.Specification;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class RoleSearchSpecification {
 
@@ -45,12 +47,20 @@ public final class RoleSearchSpecification {
         }
         AccessScope scope = criteria.scope();
         if (scope != null) {
-            specifications.add(forScope(scope, criteria.includeUnscoped()));
+            specifications.add(forScope(scope, criteria.includeUnscoped(), criteria.allowedUnscopedSystemRoleCodes()));
         }
         return Specification.allOf(specifications);
     }
 
     public static Specification<RoleEntity> forScope(AccessScope scope, boolean includeUnscoped) {
+        return forScope(scope, includeUnscoped, null);
+    }
+
+    public static Specification<RoleEntity> forScope(
+            AccessScope scope,
+            boolean includeUnscoped,
+            Set<String> allowedUnscopedSystemRoleCodes
+    ) {
         String scopeKey = scope.key().value();
         String scopeId = scope.scopeId();
         return (root, criteriaQuery, cb) -> {
@@ -60,8 +70,24 @@ public final class RoleSearchSpecification {
             if (!includeUnscoped) {
                 return exactScope;
             }
-            Predicate unscoped = cb.isNull(root.get("scopeKey"));
-            return cb.or(unscoped, exactScope);
+            if (allowedUnscopedSystemRoleCodes == null) {
+                Predicate unscoped = cb.isNull(root.get("scopeKey"));
+                return cb.or(unscoped, exactScope);
+            }
+            Set<String> normalizedCodes = allowedUnscopedSystemRoleCodes.stream()
+                    .filter(code -> code != null && !code.isBlank())
+                    .map(code -> code.trim().toUpperCase(Locale.ROOT))
+                    .collect(Collectors.toUnmodifiableSet());
+            Predicate scopedCustom = cb.and(exactScope, cb.equal(root.get("kind"), RoleKind.CUSTOM));
+            if (normalizedCodes.isEmpty()) {
+                return scopedCustom;
+            }
+            Predicate unscopedSystem = cb.and(
+                    cb.isNull(root.get("scopeKey")),
+                    cb.equal(root.get("kind"), RoleKind.SYSTEM),
+                    cb.upper(root.get("code")).in(normalizedCodes)
+            );
+            return cb.or(scopedCustom, unscopedSystem);
         };
     }
 

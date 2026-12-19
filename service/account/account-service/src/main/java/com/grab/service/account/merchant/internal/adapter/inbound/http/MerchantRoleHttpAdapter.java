@@ -2,7 +2,6 @@ package com.grab.service.account.merchant.internal.adapter.inbound.http;
 
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
-import com.grab.security.core.AccessContext;
 import com.grab.security.core.AuthenticatedActor;
 import com.grab.security.core.scope.RequireScope;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.CreateMerchantRoleHttpMapper;
@@ -92,8 +91,8 @@ public class MerchantRoleHttpAdapter {
         int safePage = Math.max(page, 0);
         int safeSize = Math.max(size, 1);
         PageRequest pageable = PageRequest.of(safePage, safeSize);
-        String resolvedScopeKey = resolveScopeKey(actor, scopeKey);
-        String resolvedScopeId = resolveScopeId(actor, scopeId);
+        String resolvedScopeKey = MerchantScopeManifest.ACCOUNT_SCOPE_KEY;
+        String resolvedScopeId = merchantId;
         ListMerchantRolesQuery query = listRolesMapper.toQuery(
                 merchantId, name, code, kind, active, assignable, authorityCode, pageable, resolvedScopeKey, resolvedScopeId
         );
@@ -142,10 +141,8 @@ public class MerchantRoleHttpAdapter {
             @AuthenticationPrincipal AuthenticatedActor actor
     ) {
         Set<String> actorAuthorities = actor == null ? Set.of() : actor.authorities();
-        String scopeKey = resolveScopeKey(actor, request == null ? null : request.scopeKey());
-        String scopeId = resolveScopeId(actor, request == null ? null : request.scopeId());
         CreateMerchantRoleCommand command = createRoleMapper.toCommand(
-                merchantId, request, actorAuthorities, scopeKey, scopeId
+                merchantId, request, actorAuthorities, MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId
         );
         MerchantRoleResult result = commandBus.dispatch(command);
         RoleItemHttpResponse response = createRoleMapper.toResponse(result);
@@ -161,10 +158,8 @@ public class MerchantRoleHttpAdapter {
             @AuthenticationPrincipal AuthenticatedActor actor
     ) {
         Set<String> actorAuthorities = actor == null ? Set.of() : actor.authorities();
-        String scopeKey = resolveScopeKey(actor, request == null ? null : request.scopeKey());
-        String scopeId = resolveScopeId(actor, request == null ? null : request.scopeId());
         UpdateMerchantRoleCommand command = updateRoleMapper.toCommand(
-                merchantId, roleCode, request, actorAuthorities, scopeKey, scopeId
+                merchantId, roleCode, request, actorAuthorities, MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId
         );
         MerchantRoleResult result = commandBus.dispatch(command);
         RoleItemHttpResponse response = updateRoleMapper.toResponse(result);
@@ -180,28 +175,10 @@ public class MerchantRoleHttpAdapter {
             @RequestParam(required = false) String scopeId,
             @AuthenticationPrincipal AuthenticatedActor actor
     ) {
-        String resolvedScopeKey = resolveScopeKey(actor, scopeKey);
-        String resolvedScopeId = resolveScopeId(actor, scopeId);
         RemoveMerchantRoleCommand command = removeRoleMapper.toCommand(
-                merchantId, roleCode, resolvedScopeKey, resolvedScopeId
+                merchantId, roleCode, MerchantScopeManifest.ACCOUNT_SCOPE_KEY, merchantId
         );
         commandBus.dispatch(command);
         return ResponseEntity.noContent().build();
-    }
-
-    private static String resolveScopeKey(AuthenticatedActor actor, String fallback) {
-        AccessContext accessContext = actor == null ? null : actor.accessContext();
-        if (accessContext != null && accessContext.scopeKey() != null && !accessContext.scopeKey().isBlank()) {
-            return accessContext.scopeKey();
-        }
-        return fallback;
-    }
-
-    private static String resolveScopeId(AuthenticatedActor actor, String fallback) {
-        AccessContext accessContext = actor == null ? null : actor.accessContext();
-        if (accessContext != null && accessContext.scopeId() != null && !accessContext.scopeId().isBlank()) {
-            return accessContext.scopeId();
-        }
-        return fallback;
     }
 }

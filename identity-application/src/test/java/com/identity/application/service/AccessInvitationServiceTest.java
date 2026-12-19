@@ -30,7 +30,9 @@ import com.identity.domain.port.outbound.SessionStore;
 import com.identity.domain.port.outbound.UserRepository;
 import com.identity.application.port.outbound.AccessInvitationQueryPort;
 import com.identity.domain.security.CatalogScope;
+import com.identity.domain.service.AccessInvitationDomainService;
 import com.identity.domain.service.InvitationTokenService;
+import com.identity.domain.service.RoleCatalogDomainService;
 import com.identity.domain.valueobject.AccessScope;
 import com.identity.domain.valueobject.Email;
 import com.identity.domain.valueobject.HashedPassword;
@@ -93,11 +95,30 @@ class AccessInvitationServiceTest {
         when(invitations.save(any(AccessInvitation.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(assignments.save(any(AccessAssignment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        RoleCatalogDomainService roleCatalogService = new RoleCatalogDomainService();
+        AccessInvitationDomainService invitationDomainService = new AccessInvitationDomainService();
         createService = new CreateAccessInvitationService(
-                catalogs, roles, users, invitations, tokenService, ids
+                catalogs,
+                roles,
+                users,
+                invitations,
+                tokenService,
+                ids,
+                roleCatalogService,
+                invitationDomainService,
+                null
         );
         acceptService = new AcceptAccessInvitationService(
-                catalogs, invitations, assignments, roles, tokenService, ids, users, sessions
+                catalogs,
+                invitations,
+                assignments,
+                roles,
+                tokenService,
+                ids,
+                users,
+                sessions,
+                roleCatalogService,
+                invitationDomainService
         );
     }
 

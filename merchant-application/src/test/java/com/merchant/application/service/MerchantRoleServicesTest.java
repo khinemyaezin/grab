@@ -2,8 +2,6 @@ package com.merchant.application.service;
 
 import com.grab.framework.id.Id;
 import com.grab.framework.id.impl.CommonId;
-import com.merchant.application.exception.MerchantServiceError;
-import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.read.AssignableMerchantAuthorityResult;
 import com.merchant.application.model.read.ListAssignableMerchantAuthoritiesQuery;
 import com.merchant.application.model.read.ListMerchantRolesQuery;
@@ -12,12 +10,12 @@ import com.merchant.application.model.write.CreateMerchantRoleCommand;
 import com.merchant.application.model.write.MerchantRoleResult;
 import com.merchant.application.model.write.RemoveMerchantRoleCommand;
 import com.merchant.application.model.write.UpdateMerchantRoleCommand;
-import com.merchant.application.policy.MerchantRoleDelegationPolicy;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.AssignableAuthorityEntry;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.CreateMerchantRoleRequest;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.ListMerchantRolesRequest;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.MerchantRoleEntry;
+import com.merchant.application.port.outbound.IdentityRoleManagementPort.MerchantRolePage;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.RemoveMerchantRoleRequest;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.UpdateMerchantRoleRequest;
 import com.merchant.application.port.outbound.MerchantAccountQueryPort;
@@ -25,8 +23,10 @@ import com.merchant.application.security.MerchantScopeManifest;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.enums.MerchantStatus;
 import com.merchant.domain.enums.MerchantType;
+import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
+import com.merchant.domain.service.MerchantAuthorityDelegationService;
 import com.merchant.domain.valueobject.BusinessRegistration;
 import com.merchant.domain.valueobject.ContactInformation;
 import com.merchant.domain.valueobject.MerchantName;
@@ -55,7 +55,6 @@ class MerchantRoleServicesTest {
 
     private MerchantAccountRepository merchants;
     private MerchantAccountQueryPort merchantAccounts;
-    private MerchantRoleDelegationPolicy delegationPolicy;
     private IdentityRoleManagementPort roleManagement;
     private ListMerchantRolesService listService;
     private ListAssignableMerchantAuthoritiesService assignableService;
@@ -67,15 +66,15 @@ class MerchantRoleServicesTest {
     void setUp() {
         merchants = mock(MerchantAccountRepository.class);
         merchantAccounts = mock(MerchantAccountQueryPort.class);
-        delegationPolicy = new MerchantRoleDelegationPolicy();
+        MerchantAuthorityDelegationService delegationService = new MerchantAuthorityDelegationService();
         roleManagement = mock(IdentityRoleManagementPort.class);
 
         listService = new ListMerchantRolesService(merchantAccounts, roleManagement);
         assignableService = new ListAssignableMerchantAuthoritiesService(
-                merchantAccounts, delegationPolicy, roleManagement
+                merchantAccounts, delegationService, roleManagement
         );
-        createService = new CreateMerchantRoleService(merchants, delegationPolicy, roleManagement);
-        updateService = new UpdateMerchantRoleService(merchants, delegationPolicy, roleManagement);
+        createService = new CreateMerchantRoleService(merchants, delegationService, roleManagement);
+        updateService = new UpdateMerchantRoleService(merchants, delegationService, roleManagement);
         removeService = new RemoveMerchantRoleService(merchants, roleManagement);
 
         Instant now = Instant.now();
@@ -89,69 +88,36 @@ class MerchantRoleServicesTest {
         RegisteredAddress address = new RegisteredAddress("1 Main St", null, "NY", "NY", "10001", "US");
         merchant.updateProfile(name, registration, contact, address, now);
         merchant.submit(applicantId, now);
-        CommonId reviewerId = new CommonId("reviewer-1");
-        merchant.approve(reviewerId, now);
+        merchant.approve(new CommonId("reviewer-1"), now);
         when(merchants.findById(MERCHANT_ID)).thenReturn(Optional.of(merchant));
 
         MerchantAccountView view = new MerchantAccountView(
-                "mer-1",
-                "owner-1",
-                MerchantType.THIRD_PARTY,
-                "US",
-                "Acme",
-                "Acme Store",
-                "US",
-                "REG-1",
-                "owner@acme.test",
-                "+15550001",
-                "1 Main St",
-                null,
-                "NY",
-                "NY",
-                "10001",
-                "US",
-                MerchantStatus.ACTIVE,
-                null,
-                null,
-                null,
-                now,
-                now,
-                1L
+                "mer-1", "owner-1", MerchantType.THIRD_PARTY, "US", "Acme", "Acme Store",
+                "US", "REG-1", "owner@acme.test", "+15550001", "1 Main St", null,
+                "NY", "NY", "10001", "US", MerchantStatus.ACTIVE, null, null, null, now, now, 1L
         );
         when(merchantAccounts.findById("mer-1")).thenReturn(Optional.of(view));
     }
 
     @Test
-    void listRoles_validMerchant_filtersGeneralRolesAndPaginatesAccurately() {
+    void listRoles_validMerchant_delegatesSqlPaginationAndAllowedSystemRoles() {
         MerchantRoleEntry systemAdmin = new MerchantRoleEntry(
                 "MERCHANT_ADMIN", "Merchant Admin", null, "SYSTEM", true, true, Set.of("ROLE_READ"), null, null
         );
-        MerchantRoleEntry platformAdmin = new MerchantRoleEntry(
-                "PLATFORM_ADMIN", "Platform Admin", null, "SYSTEM", true, true, Set.of("PLATFORM_ADMIN"), null, null
-        );
-        MerchantRoleEntry globalCustom = new MerchantRoleEntry(
-                "GLOBAL_CUSTOM", "Global Custom", null, "CUSTOM", true, true, Set.of("CATALOG_READ"), null, null
-        );
         MerchantRoleEntry scopedCashier = new MerchantRoleEntry(
-                "CASHIER", "Cashier", null, "CUSTOM", true, true, Set.of("CATALOG_READ"), "merchant.storefront", "sf-1"
+                "CASHIER", "Cashier", null, "CUSTOM", true, true, Set.of("CATALOG_READ"),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, "mer-1"
         );
-        MerchantRoleEntry scopedManager = new MerchantRoleEntry(
-                "STORE_MANAGER", "Store Manager", null, "CUSTOM", true, true, Set.of("CATALOG_READ"), "merchant.storefront", "sf-1"
-        );
-        MerchantRoleEntry otherScopeCustom = new MerchantRoleEntry(
-                "OTHER_CASHIER", "Other Cashier", null, "CUSTOM", true, true, Set.of("CATALOG_READ"), "merchant.storefront", "sf-other"
-        );
-        when(roleManagement.listRoles(any())).thenReturn(List.of(
-                systemAdmin, platformAdmin, globalCustom, scopedCashier, scopedManager, otherScopeCustom
-        ));
+        when(roleManagement.listRoles(any())).thenReturn(new MerchantRolePage(List.of(systemAdmin, scopedCashier), 3L));
 
         PageRequest pageable = PageRequest.of(0, 2);
         ListMerchantRolesQuery query = new ListMerchantRolesQuery(
-                MERCHANT_ID, null, null, null, null, null, null, pageable, "merchant.storefront", "sf-1"
+                MERCHANT_ID, null, null, null, null, null, null, pageable,
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, "mer-1"
         );
         Page<MerchantRoleResult> result = listService.execute(query);
 
-        assertThat(result.getTotalElements()).isEqualTo(3);
+        assertThat(result.getTotalElements()).isEqualTo(3L);
         assertThat(result.getTotalPages()).isEqualTo(2);
         assertThat(result.getContent())
                 .extracting(MerchantRoleResult::code)
@@ -160,8 +126,11 @@ class MerchantRoleServicesTest {
         ArgumentCaptor<ListMerchantRolesRequest> captor = ArgumentCaptor.forClass(ListMerchantRolesRequest.class);
         verify(roleManagement).listRoles(captor.capture());
         ListMerchantRolesRequest captured = captor.getValue();
-        assertThat(captured.scopeKey()).isEqualTo("merchant.storefront");
-        assertThat(captured.scopeId()).isEqualTo("sf-1");
+        assertThat(captured.scopeKey()).isEqualTo(MerchantScopeManifest.ACCOUNT_SCOPE_KEY);
+        assertThat(captured.scopeId()).isEqualTo("mer-1");
+        assertThat(captured.allowedUnscopedSystemRoleCodes()).containsExactly("MERCHANT_ADMIN");
+        assertThat(captured.page()).isEqualTo(0);
+        assertThat(captured.size()).isEqualTo(2);
     }
 
     @Test
@@ -181,7 +150,7 @@ class MerchantRoleServicesTest {
     }
 
     @Test
-    void createAndUpdateRole_validAndOutOfBoundsAuthorities_enforcesCeilingAndForwardsScope() {
+    void createAndUpdateRole_enforcesCanonicalMerchantScopeAndDelegationCeiling() {
         MerchantRoleEntry createdEntry = new MerchantRoleEntry(
                 "CATALOG_EDITOR", "Catalog Editor", "Desc", "CUSTOM", true, true,
                 Set.of("CATALOG_READ"), MerchantScopeManifest.ACCOUNT_SCOPE_KEY, "mer-1"
@@ -196,7 +165,7 @@ class MerchantRoleServicesTest {
         CreateMerchantRoleCommand createCommand = new CreateMerchantRoleCommand(
                 MERCHANT_ID, "CATALOG_EDITOR", "Catalog Editor", "Desc",
                 Set.of("CATALOG_READ"), Set.of("CATALOG_READ", "CATALOG_WRITE"),
-                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, "mer-1"
+                "merchant.storefront", "sf-untrusted"
         );
         MerchantRoleResult created = createService.execute(createCommand);
         assertThat(created.scopeId()).isEqualTo("mer-1");
@@ -208,14 +177,14 @@ class MerchantRoleServicesTest {
         UpdateMerchantRoleCommand updateCommand = new UpdateMerchantRoleCommand(
                 MERCHANT_ID, "CATALOG_EDITOR", "Catalog Editor V2", "Desc2", false,
                 Set.of("CATALOG_WRITE"), Set.of("CATALOG_READ", "CATALOG_WRITE"),
-                "merchant.storefront", "sf-1"
+                "merchant.storefront", "sf-untrusted"
         );
         MerchantRoleResult updated = updateService.execute(updateCommand);
         assertThat(updated.active()).isFalse();
         ArgumentCaptor<UpdateMerchantRoleRequest> updateCaptor = ArgumentCaptor.forClass(UpdateMerchantRoleRequest.class);
         verify(roleManagement).updateRole(updateCaptor.capture());
-        assertThat(updateCaptor.getValue().scopeKey()).isEqualTo("merchant.storefront");
-        assertThat(updateCaptor.getValue().scopeId()).isEqualTo("sf-1");
+        assertThat(updateCaptor.getValue().scopeKey()).isEqualTo(MerchantScopeManifest.ACCOUNT_SCOPE_KEY);
+        assertThat(updateCaptor.getValue().scopeId()).isEqualTo("mer-1");
         assertThat(updateCaptor.getValue().authorityCodes()).containsExactly("CATALOG_WRITE");
 
         CreateMerchantRoleCommand forbiddenCreate = new CreateMerchantRoleCommand(
@@ -224,9 +193,9 @@ class MerchantRoleServicesTest {
                 MerchantScopeManifest.ACCOUNT_SCOPE_KEY, "mer-1"
         );
         assertThatThrownBy(() -> createService.execute(forbiddenCreate))
-                .isInstanceOf(MerchantServiceException.class)
-                .satisfies(ex -> assertThat(((MerchantServiceException) ex).getMessageSource())
-                        .isInstanceOf(MerchantServiceError.AuthorityDelegationForbidden.class));
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource())
+                        .isInstanceOf(MerchantDomainError.AuthorityDelegationForbidden.class));
 
         UpdateMerchantRoleCommand forbiddenUpdate = new UpdateMerchantRoleCommand(
                 MERCHANT_ID, "CATALOG_EDITOR", "Catalog", null, true,
@@ -234,52 +203,23 @@ class MerchantRoleServicesTest {
                 MerchantScopeManifest.ACCOUNT_SCOPE_KEY, "mer-1"
         );
         assertThatThrownBy(() -> updateService.execute(forbiddenUpdate))
-                .isInstanceOf(MerchantServiceException.class)
-                .satisfies(ex -> assertThat(((MerchantServiceException) ex).getMessageSource())
-                        .isInstanceOf(MerchantServiceError.AuthorityDelegationForbidden.class));
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource())
+                        .isInstanceOf(MerchantDomainError.AuthorityDelegationForbidden.class));
     }
 
     @Test
-    void removeRole_operationalMerchant_forwardsRequestScope() {
+    void removeRole_operationalMerchant_usesCanonicalMerchantScope() {
         RemoveMerchantRoleCommand command = new RemoveMerchantRoleCommand(
-                MERCHANT_ID, "CATALOG_EDITOR", "merchant.storefront", "sf-1"
+                MERCHANT_ID, "CATALOG_EDITOR", "merchant.storefront", "sf-untrusted"
         );
         removeService.execute(command);
 
         ArgumentCaptor<RemoveMerchantRoleRequest> captor = ArgumentCaptor.forClass(RemoveMerchantRoleRequest.class);
         verify(roleManagement).removeRole(captor.capture());
         RemoveMerchantRoleRequest captured = captor.getValue();
-        assertThat(captured.scopeKey()).isEqualTo("merchant.storefront");
-        assertThat(captured.scopeId()).isEqualTo("sf-1");
+        assertThat(captured.scopeKey()).isEqualTo(MerchantScopeManifest.ACCOUNT_SCOPE_KEY);
+        assertThat(captured.scopeId()).isEqualTo("mer-1");
         assertThat(captured.roleCode()).isEqualTo("CATALOG_EDITOR");
-    }
-
-    @Test
-    void roleCrud_missingAccessScope_failsClosed() {
-        ListMerchantRolesQuery missingListScope = new ListMerchantRolesQuery(
-                MERCHANT_ID, null, null, null, null, null, null, PageRequest.of(0, 20), null, "mer-1"
-        );
-        assertThatThrownBy(() -> listService.execute(missingListScope))
-                .isInstanceOf(MerchantDomainException.class);
-
-        CreateMerchantRoleCommand missingCreateScope = new CreateMerchantRoleCommand(
-                MERCHANT_ID, "CASHIER", "Cashier", null, Set.of("CATALOG_READ"), Set.of("CATALOG_READ"),
-                MerchantScopeManifest.ACCOUNT_SCOPE_KEY, null
-        );
-        assertThatThrownBy(() -> createService.execute(missingCreateScope))
-                .isInstanceOf(MerchantDomainException.class);
-
-        UpdateMerchantRoleCommand missingUpdateScope = new UpdateMerchantRoleCommand(
-                MERCHANT_ID, "CASHIER", "Cashier", null, true, Set.of("CATALOG_READ"), Set.of("CATALOG_READ"),
-                null, null
-        );
-        assertThatThrownBy(() -> updateService.execute(missingUpdateScope))
-                .isInstanceOf(MerchantDomainException.class);
-
-        RemoveMerchantRoleCommand missingRemoveScope = new RemoveMerchantRoleCommand(
-                MERCHANT_ID, "CASHIER", "", "mer-1"
-        );
-        assertThatThrownBy(() -> removeService.execute(missingRemoveScope))
-                .isInstanceOf(MerchantDomainException.class);
     }
 }

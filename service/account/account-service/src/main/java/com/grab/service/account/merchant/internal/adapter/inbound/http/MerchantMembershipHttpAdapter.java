@@ -115,7 +115,6 @@ public class MerchantMembershipHttpAdapter {
     public ResponseEntity<MemberHttpResponse> updateMemberRole(
             @PathVariable String merchantId,
             @PathVariable String memberId,
-            @RequestParam(required = false) String actorId,
             @RequestParam String newRole,
             @AuthenticationPrincipal AuthenticatedActor actor) {
         String authenticatedUserId = actor.platformUserId();
@@ -131,7 +130,6 @@ public class MerchantMembershipHttpAdapter {
     public ResponseEntity<MemberHttpResponse> removeMember(
             @PathVariable String merchantId,
             @PathVariable String memberId,
-            @RequestParam(required = false) String actorId,
             @AuthenticationPrincipal AuthenticatedActor actor) {
         String authenticatedUserId = actor.platformUserId();
         RemoveMerchantMemberCommand command = removeMemberMapper.toCommand(

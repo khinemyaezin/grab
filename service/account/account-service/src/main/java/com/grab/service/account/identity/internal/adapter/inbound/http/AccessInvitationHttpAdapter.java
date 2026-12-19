@@ -78,11 +78,9 @@ public class AccessInvitationHttpAdapter {
             @RequestBody CreateAccessInvitationHttpRequest request,
             @AuthenticationPrincipal AuthenticatedActor actor) {
         AccessContext context = actor.accessContext();
-        String actorScopeKey = request.actorScopeKey() != null ? request.actorScopeKey() : (context == null ? null : context.scopeKey());
-        String actorScopeId = request.actorScopeId() != null ? request.actorScopeId() : (context == null ? null : context.scopeId());
-        Set<String> actorRoles = request.actorRoleCodes() != null && !request.actorRoleCodes().isEmpty()
-                ? request.actorRoleCodes()
-                : actor.roles();
+        String actorScopeKey = context == null ? null : context.scopeKey();
+        String actorScopeId = context == null ? null : context.scopeId();
+        Set<String> actorRoles = actor.roles();
         CreateAccessInvitationHttpRequest normalized = new CreateAccessInvitationHttpRequest(
                 request.inviteeEmail(),
                 request.roleCode(),

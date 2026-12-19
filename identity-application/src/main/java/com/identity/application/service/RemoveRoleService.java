@@ -6,15 +6,14 @@ import com.identity.application.exception.IdentityServiceException;
 import com.identity.application.model.write.RemoveRoleCommand;
 import com.identity.application.port.inbound.RemoveRoleUseCase;
 import com.identity.domain.aggregate.Role;
-import com.identity.domain.enums.RoleKind;
 import com.identity.domain.exception.IdentityDomainError;
 import com.identity.domain.exception.IdentityDomainValidationException;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.RoleRepository;
+import com.identity.domain.service.RoleCatalogDomainService;
 import lombok.RequiredArgsConstructor;
 
-import java.util.Locale;
 import java.util.Optional;
 
 @RequiredArgsConstructor
@@ -23,16 +22,17 @@ public class RemoveRoleService implements RemoveRoleUseCase {
     private final RoleRepository roleRepository;
     private final AccessAssignmentRepository accessAssignmentRepository;
     private final AccessInvitationRepository accessInvitationRepository;
+    private final RoleCatalogDomainService roleCatalogService;
 
     @Override
     public void execute(RemoveRoleCommand command) {
-        String roleCode = command.roleCode().trim().toUpperCase(Locale.ROOT);
+        String roleCode = roleCatalogService.normalizeRoleCode(command.roleCode());
         Optional<Role> existing = roleRepository.findByCodeAndScope(roleCode, command.scope());
         if (existing.isEmpty()) {
-            if (command.scope() != null
-                    && roleRepository.findByCode(roleCode)
-                    .filter(r -> r.getKind() == RoleKind.SYSTEM)
-                    .isPresent()) {
+            Optional<Role> existingGlobal = command.scope() == null
+                    ? Optional.empty()
+                    : roleRepository.findByCode(roleCode);
+            if (roleCatalogService.isSystemRoleConflict(roleCode, command.scope(), existingGlobal)) {
                 IdentityDomainError error = new IdentityDomainError.SystemRoleModificationForbidden(roleCode);
                 throw new IdentityDomainValidationException(
                         error,
@@ -45,18 +45,10 @@ public class RemoveRoleService implements RemoveRoleUseCase {
 
         Role role = existing.get();
         role.requireOwnedBy(command.scope());
-        role.requireRemovable();
-
         Id roleId = role.getId();
         boolean hasActiveAssignment = accessAssignmentRepository.existsActiveByRoleId(roleId);
         boolean hasPendingInvitation = accessInvitationRepository.existsPendingByRoleId(roleId);
-        if (hasActiveAssignment || hasPendingInvitation) {
-            IdentityDomainError error = new IdentityDomainError.RoleInUse(role.getCode());
-            throw new IdentityDomainValidationException(
-                    error,
-                    "Role is currently referenced by active assignments or pending invitations"
-            );
-        }
+        role.requireRemovable(hasActiveAssignment, hasPendingInvitation);
 
         accessAssignmentRepository.detachInactiveByRoleId(roleId);
         accessInvitationRepository.detachNonPendingByRoleId(roleId);

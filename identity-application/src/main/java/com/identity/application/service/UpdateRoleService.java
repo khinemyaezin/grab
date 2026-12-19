@@ -7,14 +7,13 @@ import com.identity.application.model.write.UpdateRoleCommand;
 import com.identity.application.port.inbound.UpdateRoleUseCase;
 import com.identity.domain.aggregate.Authority;
 import com.identity.domain.aggregate.Role;
-import com.identity.domain.enums.RoleKind;
 import com.identity.domain.exception.IdentityDomainError;
 import com.identity.domain.exception.IdentityDomainValidationException;
-import com.identity.domain.policy.impl.RoleAdministrationPolicy;
+import com.identity.domain.port.outbound.AuthorityRepository;
 import com.identity.domain.port.outbound.RoleRepository;
+import com.identity.domain.service.RoleCatalogDomainService;
 import lombok.RequiredArgsConstructor;
 
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -23,17 +22,18 @@ import java.util.stream.Collectors;
 public class UpdateRoleService implements UpdateRoleUseCase {
 
     private final RoleRepository roleRepository;
-    private final RoleAdministrationPolicy roleAdministrationPolicy;
+    private final AuthorityRepository authorityRepository;
+    private final RoleCatalogDomainService roleCatalogService;
 
     @Override
     public RoleResult execute(UpdateRoleCommand command) {
-        String roleCode = command.roleCode().trim().toUpperCase(Locale.ROOT);
+        String roleCode = roleCatalogService.normalizeRoleCode(command.roleCode());
         Optional<Role> existing = roleRepository.findByCodeAndScope(roleCode, command.scope());
         if (existing.isEmpty()) {
-            if (command.scope() != null
-                    && roleRepository.findByCode(roleCode)
-                    .filter(r -> r.getKind() == RoleKind.SYSTEM)
-                    .isPresent()) {
+            Optional<Role> existingGlobal = command.scope() == null
+                    ? Optional.empty()
+                    : roleRepository.findByCode(roleCode);
+            if (roleCatalogService.isSystemRoleConflict(roleCode, command.scope(), existingGlobal)) {
                 IdentityDomainError error = new IdentityDomainError.SystemRoleModificationForbidden(roleCode);
                 throw new IdentityDomainValidationException(
                         error,
@@ -45,13 +45,16 @@ public class UpdateRoleService implements UpdateRoleUseCase {
         }
 
         Role role = existing.get();
-        role.requireOwnedBy(command.scope());
-        roleAdministrationPolicy.updateCustomRole(
+        Set<String> normalizedCodes = roleCatalogService.normalizeAuthorityCodes(command.authorityCodes());
+        Set<Authority> loadedActive = authorityRepository.findActiveByCodes(normalizedCodes);
+        roleCatalogService.updateCustomRole(
                 role,
+                command.scope(),
                 command.name(),
                 command.description(),
                 command.active(),
-                command.authorityCodes()
+                normalizedCodes,
+                loadedActive
         );
         Role saved = roleRepository.save(role);
         return toResult(saved);

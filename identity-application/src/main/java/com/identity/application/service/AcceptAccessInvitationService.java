@@ -12,14 +12,15 @@ import com.identity.domain.aggregate.AccessInvitation;
 import com.identity.domain.aggregate.Role;
 import com.identity.domain.aggregate.SecurityCatalog;
 import com.identity.domain.aggregate.User;
-import com.identity.domain.policy.impl.RoleAdministrationPolicy;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.port.outbound.SessionStore;
 import com.identity.domain.port.outbound.UserRepository;
+import com.identity.domain.service.AccessInvitationDomainService;
 import com.identity.domain.service.InvitationTokenService;
+import com.identity.domain.service.RoleCatalogDomainService;
 import com.identity.domain.valueobject.AccessScope;
 import com.identity.domain.valueobject.Email;
 import lombok.RequiredArgsConstructor;
@@ -37,11 +38,16 @@ public class AcceptAccessInvitationService implements AcceptAccessInvitationUseC
     private final IdGenerator ids;
     private final UserRepository users;
     private final SessionStore sessions;
+    private final RoleCatalogDomainService roleCatalogService;
+    private final AccessInvitationDomainService invitationDomainService;
 
     @Override
     public AccessAssignmentResult execute(AcceptAccessInvitationCommand command) {
         AccessInvitation invitation = resolveInvitation(command);
-        requireExpectedScope(invitation, command.expectedScopeKey(), command.expectedScopeId());
+        AccessScope expectedScope = buildExpectedScope(command.expectedScopeKey(), command.expectedScopeId());
+        if (!invitation.matchesScope(expectedScope)) {
+            throw invitationNotFound();
+        }
         Optional<User> userLookup = users.findByIdForUpdate(command.userId());
         if (userLookup.isEmpty()) {
             userLookup = users.findById(command.userId());
@@ -51,49 +57,36 @@ public class AcceptAccessInvitationService implements AcceptAccessInvitationUseC
                 "User not found"
         ));
         SecurityCatalog catalog = catalogs.loadForUpdate();
-        catalog.requireEffectiveScope(invitation.getScope().key().value());
-        Instant now = Instant.now();
-        Email acceptorEmail = resolveAcceptorEmail(command.userEmail(), user);
-        invitation.accept(command.userId(), acceptorEmail, now);
         String invitedRoleCode = invitation.getRoleCode();
         AccessScope invitationScope = invitation.getScope();
-        Optional<Role> resolvedRole = roles.findByCodeAndScope(invitedRoleCode, invitationScope)
-                .or(() -> roles.findByCode(invitedRoleCode));
-        if (resolvedRole.isEmpty()) {
+        Optional<Role> scopedRole = roles.findByCodeAndScope(invitedRoleCode, invitationScope);
+        Optional<Role> globalRole = scopedRole.isPresent() ? Optional.empty() : roles.findByCode(invitedRoleCode);
+        Role role = roleCatalogService.resolveAssignableRole(invitationScope, scopedRole, globalRole);
+        if (role == null) {
             IdentityServiceError error = new IdentityServiceError.RoleNotFound(invitedRoleCode);
             throw new IdentityServiceException(error, "Role not found");
         }
-        Role role = resolvedRole.get();
-        role.requireAssignableTo(invitationScope);
-        if (assignments.existsCurrent(
-                command.userId(),
-                invitation.getRoleCode(),
-                invitation.getScope()
-        )) {
-            throw new IdentityServiceException(
-                    new IdentityServiceError.AccessAssignmentExists(
-                            command.userId().getValue(), invitation.getRoleCode(), invitation.getScope().scopeId()
-                    ),
-                    "Access assignment already exists"
+        if (assignments.existsCurrent(command.userId(), invitedRoleCode, invitationScope)) {
+            IdentityServiceError error = new IdentityServiceError.AccessAssignmentExists(
+                    command.userId().getValue(),
+                    invitedRoleCode,
+                    invitationScope.scopeId()
             );
+            throw new IdentityServiceException(error, "Access assignment already exists");
         }
-        AccessAssignment createdAssignment = AccessAssignment.create(
+        Email suppliedEmail = command.userEmail() == null || command.userEmail().isBlank()
+                ? null
+                : new Email(command.userEmail());
+        AccessAssignment createdAssignment = invitationDomainService.acceptInvitation(
+                invitation,
                 ids.generateId(),
-                command.userId(),
-                invitation.getRoleCode(),
-                invitation.getScope(),
-                invitation.getInvitedBy(),
-                null
+                user,
+                suppliedEmail,
+                role,
+                catalog,
+                Instant.now()
         );
         AccessAssignment saved = assignments.save(createdAssignment);
-        String roleCode = invitation.getRoleCode();
-        if (RoleAdministrationPolicy.requiresSessionRevocation(roleCode)) {
-            user.invalidateAuthenticationSessions();
-            users.save(user);
-            Id userId = user.getId();
-            String userIdValue = userId.getValue();
-            sessions.revokeAll(userIdValue);
-        }
         invitations.save(invitation);
         return AccessAssignmentResult.from(saved);
     }
@@ -113,24 +106,12 @@ public class AcceptAccessInvitationService implements AcceptAccessInvitationUseC
         throw invitationNotFound();
     }
 
-    private void requireExpectedScope(AccessInvitation invitation, String expectedScopeKey, String expectedScopeId) {
+    private static AccessScope buildExpectedScope(String expectedScopeKey, String expectedScopeId) {
         if (expectedScopeKey == null || expectedScopeKey.isBlank()
                 || expectedScopeId == null || expectedScopeId.isBlank()) {
-            return;
+            return null;
         }
-        AccessScope actual = invitation.getScope();
-        boolean keyMatches = actual.key().value().equalsIgnoreCase(expectedScopeKey.trim());
-        boolean idMatches = actual.scopeId().equals(expectedScopeId.trim());
-        if (!keyMatches || !idMatches) {
-            throw invitationNotFound();
-        }
-    }
-
-    private Email resolveAcceptorEmail(String suppliedEmail, User user) {
-        if (suppliedEmail != null && !suppliedEmail.isBlank()) {
-            return new Email(suppliedEmail);
-        }
-        return user.getEmail();
+        return AccessScope.from(expectedScopeKey, expectedScopeId);
     }
 
     private IdentityServiceException invitationNotFound() {

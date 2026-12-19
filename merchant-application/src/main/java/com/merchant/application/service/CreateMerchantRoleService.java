@@ -5,15 +5,15 @@ import com.merchant.application.exception.MerchantServiceError;
 import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.write.CreateMerchantRoleCommand;
 import com.merchant.application.model.write.MerchantRoleResult;
-import com.merchant.application.policy.MerchantRoleDelegationPolicy;
 import com.merchant.application.port.inbound.CreateMerchantRoleUseCase;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.CreateMerchantRoleRequest;
 import com.merchant.application.port.outbound.IdentityRoleManagementPort.MerchantRoleEntry;
+import com.merchant.application.security.MerchantAdminAccessProfile;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.merchant.domain.aggregate.MerchantAccount;
-import com.merchant.domain.exception.MerchantDomainError;
-import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
+import com.merchant.domain.service.MerchantAuthorityDelegationService;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Optional;
@@ -23,7 +23,7 @@ import java.util.Set;
 public class CreateMerchantRoleService implements CreateMerchantRoleUseCase {
 
     private final MerchantAccountRepository merchants;
-    private final MerchantRoleDelegationPolicy  delegationPolicy;
+    private final MerchantAuthorityDelegationService delegationService;
     private final IdentityRoleManagementPort roleManagement;
 
     @Override
@@ -36,21 +36,16 @@ public class CreateMerchantRoleService implements CreateMerchantRoleUseCase {
             throw new MerchantServiceException(error, "Merchant not found");
         }
         MerchantAccount merchant = found.get();
-        if (!merchant.isOperational()) {
-            String statusName = merchant.getStatus().name();
-            MerchantDomainError error = new MerchantDomainError.MerchantNotOperational(merchantIdValue, statusName);
-            throw new MerchantDomainException(error, "Cannot manage roles for non-operational merchant");
-        }
-        merchant.requireSupportsTeamManagement();
+        merchant.requireReadyForTeamManagement();
 
-        MerchantAccessScope scope = MerchantAccessScope.require(command.scopeKey(), command.scopeId());
-        Set<String> allowedAuthorities = delegationPolicy.requireDelegableAuthorities(
+        Set<String> allowedAuthorities = delegationService.requireDelegableAuthorities(
                 command.authorityCodes(),
+                MerchantAdminAccessProfile.declaredAuthorityCodes(),
                 command.actorAuthorities()
         );
         CreateMerchantRoleRequest request = new CreateMerchantRoleRequest(
-                scope.scopeKey(),
-                scope.scopeId(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+                merchantIdValue,
                 command.roleCode(),
                 command.name(),
                 command.description(),

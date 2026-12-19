@@ -124,6 +124,56 @@ class AccessInvitationTest {
                 exception.getMessageSource());
     }
 
+    @Test
+    void create_withNullExpiration_shouldRejectWithInvalidAccessExpiration() {
+        Instant now = Instant.parse("2026-10-01T00:00:00Z");
+        IdentityDomainValidationException exception = assertThrows(
+                IdentityDomainValidationException.class,
+                () -> AccessInvitation.create(
+                        new CommonId("invitation-1"),
+                        new Email("staff@example.com"),
+                        "STOREFRONT_MANAGER",
+                        new AccessScope(new ScopeKey("merchant.storefront"), "storefront-1"),
+                        TOKEN_HASH,
+                        new CommonId("owner-1"),
+                        new Email("owner@example.com"),
+                        null,
+                        now
+                )
+        );
+
+        assertInstanceOf(IdentityDomainError.InvalidAccessExpiration.class, exception.getMessageSource());
+    }
+
+    @Test
+    void cancel_withDeterministicTimestamp_shouldRecordExactUpdatedAtAndEventTimestamp() {
+        Instant createdAt = Instant.parse("2026-10-01T00:00:00Z");
+        Instant expiresAt = createdAt.plusSeconds(3600);
+        Instant cancelledAt = createdAt.plusSeconds(300);
+        AccessInvitation invitation = AccessInvitation.create(
+                new CommonId("invitation-1"),
+                new Email("staff@example.com"),
+                "STOREFRONT_MANAGER",
+                new AccessScope(new ScopeKey("merchant.storefront"), "storefront-1"),
+                TOKEN_HASH,
+                new CommonId("owner-1"),
+                new Email("owner@example.com"),
+                expiresAt,
+                createdAt
+        );
+        invitation.pullEvents();
+
+        invitation.cancel(cancelledAt);
+
+        assertEquals(InvitationStatus.CANCELLED, invitation.getStatus());
+        assertEquals(cancelledAt, invitation.getUpdatedAt());
+        AccessInvitationChangedEvent event = assertInstanceOf(
+                AccessInvitationChangedEvent.class,
+                invitation.getEvents().getFirst()
+        );
+        assertEquals(cancelledAt, event.occurredAt());
+    }
+
     private AccessInvitation pendingInvitation(Instant expiresAt) {
         Instant createdAt = expiresAt.minusSeconds(3600);
         return new AccessInvitation(

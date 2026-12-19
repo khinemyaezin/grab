@@ -31,19 +31,13 @@ public class ActivateMerchantMemberFromInvitationService implements ActivateMerc
             if (existing.isActive()) {
                 return MerchantMemberResult.from(existing);
             }
-            if (existing.isRemoved()) {
-                existing.reactivateFromInvitation(role, command.invitedBy(), now);
-                MerchantMember reactivated = members.save(existing);
-                return MerchantMemberResult.from(reactivated);
-            }
-            existing.accept(userId, now);
-            MerchantMember accepted = members.save(existing);
-            return MerchantMemberResult.from(accepted);
+            existing.activateFromInvitation(role, command.invitedBy(), now);
+            MerchantMember saved = members.save(existing);
+            return MerchantMemberResult.from(saved);
         }
 
-        Id memberId = ids.generateId();
         MerchantMember created = MerchantMember.activateFromInvitation(
-                memberId,
+                ids.generateId(),
                 merchantId,
                 userId,
                 role,

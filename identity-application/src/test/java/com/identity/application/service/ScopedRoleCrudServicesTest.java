@@ -14,11 +14,11 @@ import com.identity.domain.aggregate.Role;
 import com.identity.domain.enums.RoleKind;
 import com.identity.domain.exception.IdentityDomainError;
 import com.identity.domain.exception.IdentityDomainValidationException;
-import com.identity.domain.policy.impl.RoleAdministrationPolicy;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.AuthorityRepository;
 import com.identity.domain.port.outbound.RoleRepository;
+import com.identity.domain.service.RoleCatalogDomainService;
 import com.identity.domain.valueobject.AccessScope;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,13 +93,14 @@ class ScopedRoleCrudServicesTest {
             }
         };
 
-        RoleAdministrationPolicy policy = new RoleAdministrationPolicy(authorityRepository);
-        createRoleService = new CreateRoleService(roleRepository, policy, ids);
-        updateRoleService = new UpdateRoleService(roleRepository, policy);
+        RoleCatalogDomainService roleCatalogService = new RoleCatalogDomainService();
+        createRoleService = new CreateRoleService(roleRepository, authorityRepository, roleCatalogService, ids);
+        updateRoleService = new UpdateRoleService(roleRepository, authorityRepository, roleCatalogService);
         removeRoleService = new RemoveRoleService(
                 roleRepository,
                 accessAssignmentRepository,
-                accessInvitationRepository
+                accessInvitationRepository,
+                roleCatalogService
         );
     }
 
