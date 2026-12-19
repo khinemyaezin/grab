@@ -70,7 +70,8 @@ public class SellerOidcAuthController {
     @PostMapping("/logout")
     public ResponseEntity<Map<String, String>> logout(HttpServletRequest request, HttpServletResponse response) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        URI destination = oidcAuthCommandService.logout(auth, request, response);
+        URI destination = oidcAuthQueryService.resolveLogoutUri(auth);
+        oidcAuthCommandService.logout(auth, request, response);
         return ResponseEntity.ok()
                 .header("Referrer-Policy", "no-referrer")
                 .cacheControl(CacheControl.noStore())

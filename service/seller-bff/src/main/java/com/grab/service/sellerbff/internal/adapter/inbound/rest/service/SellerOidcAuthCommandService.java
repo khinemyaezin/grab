@@ -7,30 +7,23 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Service;
 
-import java.net.URI;
 import java.util.Objects;
 
 @Service
 public class SellerOidcAuthCommandService {
 
-    private final SellerOidcAuthQueryService oidcAuthQueryService;
     private final SellerOidcTokenRevocationService tokenRevocationService;
 
-    public SellerOidcAuthCommandService(
-            SellerOidcAuthQueryService oidcAuthQueryService,
-            SellerOidcTokenRevocationService tokenRevocationService
-    ) {
-        this.oidcAuthQueryService = Objects.requireNonNull(oidcAuthQueryService, "oidcAuthQueryService is required");
+    public SellerOidcAuthCommandService(SellerOidcTokenRevocationService tokenRevocationService) {
         this.tokenRevocationService = Objects.requireNonNull(
                 tokenRevocationService,
                 "tokenRevocationService is required"
         );
     }
 
-    public URI logout(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
-        URI destination = oidcAuthQueryService.resolveLogoutUri(authentication);
+    public void logout(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
         tokenRevocationService.revokeForSession(authentication, request, response);
-        new SecurityContextLogoutHandler().logout(request, response, authentication);
-        return destination;
+        SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+        logoutHandler.logout(request, response, authentication);
     }
 }

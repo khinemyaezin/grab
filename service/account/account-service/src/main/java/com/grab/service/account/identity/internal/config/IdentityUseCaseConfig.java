@@ -99,7 +99,6 @@ import com.identity.application.service.SwitchAccessContextService;
 import com.identity.application.service.UpdateExternalUserService;
 import com.identity.application.service.UpdateRoleService;
 import com.identity.application.service.UpdateScopeDisplayService;
-import com.grab.service.account.internal.config.AccountScopeOwnershipAdapter;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.AuthorityRepository;
@@ -117,7 +116,6 @@ import com.identity.domain.service.InvitationTokenService;
 import com.identity.domain.service.PasswordHasher;
 import com.identity.domain.service.RoleCatalogDomainService;
 import com.identity.domain.service.TokenLifeCycle;
-import com.merchant.application.port.outbound.StorefrontQueryPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -275,11 +273,6 @@ public class IdentityUseCaseConfig {
     @Bean
     public GetUserProfileUseCase getUserProfileUseCase(UserQueryPort userQueryPort) {
         return new GetUserProfileService(userQueryPort);
-    }
-
-    @Bean
-    public ScopeOwnershipPort scopeOwnershipPort(StorefrontQueryPort storefrontQueryPort) {
-        return new AccountScopeOwnershipAdapter(storefrontQueryPort);
     }
 
     @Bean

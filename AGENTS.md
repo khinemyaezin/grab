@@ -45,6 +45,7 @@ When implementing specific layers or components, inspect the dedicated rule in `
 - Persistence write adapter (`{Domain}RepositoryAdapter`) implements `{Domain}Repository`, injecting `{Domain}JpaRepository` + mapper/assembler, `DomainEventProducer`, and `PersistenceExecutor`.
 - Persistence query adapter (`{Domain}QueryAdapter`) implements `{Domain}QueryPort`, returning application view records (`{Domain}View`), never domain aggregates or JPA entities.
 - Controllers, BFF services, HTTP adapters, mappers, assemblers, and policies MUST NOT touch persistence repositories or JPA adapters.
+- Domain `*Adapter` classes and `*Port` implementations MUST live under `{domain}/internal/adapter/outbound/` (never in shared or per-domain `internal/config/`). Cross-scope ownership resolution uses `ScopeTargetResolver` beans instead of cross-context query port imports.
 - Spring Data JPA repositories in persistence adapters MUST NOT use native queries (`@Query(nativeQuery = true)`). Use derived query methods, JPQL, or Criteria API Specifications instead.
 
 ### 5. Database-per-Service, Multi-Schema Isolation & Cross-Service Boundaries

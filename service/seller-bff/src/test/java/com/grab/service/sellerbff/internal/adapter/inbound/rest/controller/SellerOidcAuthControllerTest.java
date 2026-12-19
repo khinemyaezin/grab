@@ -112,7 +112,7 @@ class SellerOidcAuthControllerTest {
         SecurityContextHolder.setContext(context);
 
         SellerOidcAuthQueryService queryService = new SellerOidcAuthQueryService(queryBus, provider);
-        SellerOidcAuthCommandService commandService = new SellerOidcAuthCommandService(queryService, revocationService);
+        SellerOidcAuthCommandService commandService = new SellerOidcAuthCommandService(revocationService);
         SellerOidcAuthController controller = new SellerOidcAuthController(queryService, commandService);
 
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/identity/auth/logout");
