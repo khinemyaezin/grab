@@ -65,6 +65,10 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>archunit-rules</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

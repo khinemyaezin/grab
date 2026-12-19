@@ -157,6 +157,23 @@ Kafka/Redpanda client dependencies (`org.springframework.kafka..`, `org.apache.k
 
 ## Test Placement & Execution
 
-- Place service architecture tests in each `service/{group}/{group}-service/src/test/java/com/grab/service/{group}/ServiceArchitectureTest.java` (and `service/seller-bff/src/test/java/com/grab/service/sellerbff/`).
-- Place infrastructure hexagon tests in platform modules (e.g. `outbox-infrastructure/src/test/java/com/grab/outbox/infrastructure/OutboxHexagonArchitectureTest.java`).
+- **Shared rule presets (`grab/archunit-rules`, test-scoped):** Do NOT copy-paste ArchUnit rule definitions into individual modules. Add `<artifactId>archunit-rules</artifactId>` (scope `test` inherited from root `pom.xml`) and call the preset matching the module layer:
+  - `DomainArchRules.checkAll("com.{bc}.domain")` — pure `*-domain` modules
+  - `ApplicationArchRules.checkAll("com.{bc}.application")` — `*-application` modules
+  - `PersistenceArchRules.checkAll("com.{bc}.adapter.persistence")` — `*-adapter-persistence` modules
+  - `ContractArchRules.checkAll("com.grab.service.contract.{http|event}.{group}")` — `*-http-contract` / `*-event-contract`
+  - `DomainServiceArchRules` — headless domain services (includes `noAdaptersOrPortImplementationsInConfig`, `sharedInternalConfigMustNotDependOnDomainAdaptersOrOutboundPorts`, `checkCrossContextIsolation`, `inboundHttpAdaptersMustNotInjectRepositoriesHandlersOrUseCases`, `httpMappersMustNotDependOnRepositoriesBusesOrServices`, `queryHandlersMustNotDependOnRepositories`, scoped bus qualifiers, `@Transactional` bans)
+  - `BffArchRules` — Platform BFFs (`seller-bff`: `CommandService`/`QueryService` isolation, `@Transactional` ban, DTO record check, no domain/persistence leaks)
+  - `PlatformKitArchRules` — `checkCorePurity` (`framework`, `security-core`) and `checkAdapterDecoupling` (`logger-slf4j`, `storage-adapter-s3`, `scheduling-infrastructure`, `manifest-adapter-persistence`, `security-adapter`, `workflow-infrastructure`)
+- **Minimal template for any new module:**
+  ```java
+  class {Module}ArchitectureTest {
+      @Test
+      void conformsToArchitectureRules() {
+          DomainArchRules.checkAll("com.{bc}.domain");
+      }
+  }
+  ```
+- **Legacy violations:** If an existing module has pre-existing violations outside the current task scope, freeze them with `FreezingArchRule` and set `freeze.store.default.allowStoreCreation=false` / `allowStoreUpdate=false` in `src/test/resources/archunit.properties` after generating the baseline store so no new violations can slip in.
+- Place service architecture tests in `service/{group}/{group}-service/src/test/java/com/grab/service/{group}/ServiceArchitectureTest.java`, `service/seller-bff/src/test/java/com/grab/service/sellerbff/SellerBffArchitectureTest.java`, and `service/authorization-server/src/test/java/com/grab/service/authorizationserver/AuthorizationServerArchitectureTest.java`.
 - Ensure ArchUnit runs as part of standard `mvn test` without requiring external services or Docker containers.
