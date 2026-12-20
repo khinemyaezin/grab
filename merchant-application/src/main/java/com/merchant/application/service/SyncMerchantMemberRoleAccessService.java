@@ -9,8 +9,6 @@ import com.merchant.application.port.outbound.IdentityAccessManagementPort.Repla
 import com.merchant.application.security.MerchantAdminAccessProfile;
 import lombok.RequiredArgsConstructor;
 
-import java.util.Set;
-
 @RequiredArgsConstructor
 public class SyncMerchantMemberRoleAccessService implements SyncMerchantMemberRoleAccessUseCase {
     private static final Logger log = Loggers.getLogger(SyncMerchantMemberRoleAccessService.class);
@@ -25,7 +23,6 @@ public class SyncMerchantMemberRoleAccessService implements SyncMerchantMemberRo
         String newRole = command.newRole();
         String previousRoleCode = MerchantAdminAccessProfile.toRoleCode(previousRole);
         String newRoleCode = MerchantAdminAccessProfile.toRoleCode(newRole);
-        Set<String> authorities = command.authorities();
         log.info(
                 "Syncing member role access userId={} in merchantId={} from {} to {}",
                 userId,
@@ -38,8 +35,7 @@ public class SyncMerchantMemberRoleAccessService implements SyncMerchantMemberRo
                 previousRoleCode,
                 newRoleCode,
                 MerchantAdminAccessProfile.MERCHANT_SCOPE_KEY,
-                merchantId,
-                authorities
+                merchantId
         );
         identityAccessManagementPort.replaceAccess(request);
     }

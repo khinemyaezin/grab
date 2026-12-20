@@ -40,6 +40,7 @@ public class MerchantMemberQueryAdapter implements MerchantMemberQueryPort {
                 entity.getUuid(),
                 entity.getMerchantId(),
                 entity.getUserId(),
+                null,
                 entity.getRole(),
                 entity.getStatus().name(),
                 entity.getInvitedBy(),

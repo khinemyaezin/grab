@@ -30,5 +30,12 @@ public interface AccessAssignmentRepository {
 
     boolean existsCurrent(Id userId, String roleCode, AccessScope scope);
 
+    default boolean existsActiveByRoleId(Id roleId) {
+        return false;
+    }
+
+    default void detachInactiveByRoleId(Id roleId) {
+    }
+
     AccessAssignment save(AccessAssignment assignment);
 }

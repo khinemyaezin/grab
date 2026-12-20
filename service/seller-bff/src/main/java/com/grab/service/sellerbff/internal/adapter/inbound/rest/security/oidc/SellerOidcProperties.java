@@ -15,7 +15,8 @@ public record SellerOidcProperties(String issuer, String audience, List<String> 
                                    String metadataUri, String authorizationEndpoint,
                                    String tokenEndpoint, String jwkSetEndpoint,
                                    String userInfoEndpoint, String introspectionEndpoint,
-                                   String revocationEndpoint, String logoutEndpoint,
+                                   String revocationEndpoint, String scopeUserRevocationEndpoint,
+                                   String logoutEndpoint,
                                    @DefaultValue("true") boolean secureCookies,
                                    @DefaultValue("GRAB_SELLER_SESSION") String cookieName,
                                    @DefaultValue("grab:seller") String redisNamespace,
@@ -37,6 +38,7 @@ public record SellerOidcProperties(String issuer, String audience, List<String> 
         userInfoEndpoint = optionalValue(userInfoEndpoint);
         introspectionEndpoint = optionalValue(introspectionEndpoint);
         revocationEndpoint = optionalValue(revocationEndpoint);
+        scopeUserRevocationEndpoint = optionalValue(scopeUserRevocationEndpoint);
         logoutEndpoint = optionalValue(logoutEndpoint);
         validateBase("issuer", issuer);
         requireText("audience", audience);
@@ -61,6 +63,7 @@ public record SellerOidcProperties(String issuer, String audience, List<String> 
         validateUrl("post-logout", postLogout);
         validateOptionalEndpoint("introspection-endpoint", introspectionEndpoint);
         validateOptionalEndpoint("revocation-endpoint", revocationEndpoint);
+        validateOptionalEndpoint("scope-user-revocation-endpoint", scopeUserRevocationEndpoint);
         validateOptionalEndpoint("logout-endpoint", logoutEndpoint);
         validateOptionalEndpoint("metadata-uri", metadataUri);
         validateOptionalEndpoint("authorization-endpoint", authorizationEndpoint);

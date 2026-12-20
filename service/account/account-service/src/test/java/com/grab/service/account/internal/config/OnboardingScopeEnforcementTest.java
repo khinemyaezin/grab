@@ -29,6 +29,7 @@ import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.In
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMerchantMembersHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMerchantReviewQueueHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMyMerchantsHttpMapper;
+import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListMyPendingInvitationsHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.RemoveMerchantMemberHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.StartMerchantApplicationHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.SubmitMerchantApplicationHttpMapper;
@@ -36,6 +37,7 @@ import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.Up
 import com.grab.service.contract.http.account.identity.AccessContextHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
+import com.grab.service.contract.http.account.merchant.InviteMemberHttpRequest;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
 import com.grab.service.contract.http.account.merchant.StartMerchantHttpRequest;
@@ -55,6 +57,7 @@ import com.merchant.application.model.read.ListMerchantReviewQueueQuery;
 import com.merchant.application.model.read.ListMyMerchantsQuery;
 import com.merchant.application.model.write.AcceptMerchantMemberInvitationCommand;
 import com.merchant.application.model.write.ChangeMerchantLifecycleCommand;
+import com.merchant.application.model.write.InviteMerchantMemberCommand;
 import com.merchant.application.model.write.MerchantAccountResult;
 import com.merchant.application.model.write.MerchantMemberResult;
 import com.merchant.application.model.write.StartMerchantApplicationCommand;
@@ -140,6 +143,9 @@ class OnboardingScopeEnforcementTest {
 
     @MockitoBean
     private ListMyMerchantsHttpMapper listMyMerchantsMapper;
+
+    @MockitoBean
+    private ListMyPendingInvitationsHttpMapper listMyInvitationsMapper;
 
     @MockitoBean
     private GetC2CApplicationHttpMapper getC2CAppMapper;
@@ -499,7 +505,7 @@ class OnboardingScopeEnforcementTest {
                 Instant.parse("2026-12-13T00:00:00Z"),
                 1L
         );
-        when(acceptInvitationMapper.toCommand("mer-1", "mem-1", "plat-1")).thenReturn(acceptCmd);
+        when(acceptInvitationMapper.toCommand("mer-1", "mem-1", "plat-1", "seller@grab.test")).thenReturn(acceptCmd);
         when(commandBus.dispatch(acceptCmd)).thenReturn(memberResult);
         when(acceptInvitationMapper.toResponse(memberResult)).thenReturn(memberResponse);
 
@@ -509,7 +515,7 @@ class OnboardingScopeEnforcementTest {
                         .header("Authorization", "Bearer tok-onboard"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value("plat-1"));
-        verify(acceptInvitationMapper).toCommand("mer-1", "mem-1", "plat-1");
+        verify(acceptInvitationMapper).toCommand("mer-1", "mem-1", "plat-1", "seller@grab.test");
 
         String invitePayload = """
                 {
@@ -525,6 +531,39 @@ class OnboardingScopeEnforcementTest {
                         .content(invitePayload))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("sec.scope.context_missing"));
+
+        InviteMemberHttpRequest normalizedInvite = new InviteMemberHttpRequest(
+                "mer-1",
+                "plat-1",
+                "plat-2",
+                null,
+                "CASHIER",
+                null,
+                "merchant.account",
+                "mer-1"
+        );
+        InviteMerchantMemberCommand inviteCmd = mock(InviteMerchantMemberCommand.class);
+        when(inviteMemberMapper.toCommand(normalizedInvite, Set.of())).thenReturn(inviteCmd);
+        when(commandBus.dispatch(inviteCmd)).thenReturn(memberResult);
+        when(inviteMemberMapper.toResponse(memberResult)).thenReturn(memberResponse);
+
+        stubScopedToken("tok-mer1-invite", "plat-1", "merchant.account", "mer-1");
+        String spoofedInvitePayload = """
+                {
+                  "merchantId": "mer-other",
+                  "actorId": "victim-9",
+                  "targetUserId": "plat-2",
+                  "role": "CASHIER",
+                  "scopeKey": "merchant.account",
+                  "scopeId": "mer-other"
+                }
+                """;
+        mockMvc.perform(post("/internal/v1/merchants/mer-1/members")
+                        .header("Authorization", "Bearer tok-mer1-invite")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(spoofedInvitePayload))
+                .andExpect(status().isCreated());
+        verify(inviteMemberMapper).toCommand(normalizedInvite, Set.of());
     }
 
     @Test

@@ -1,122 +1,82 @@
 package com.identity.application.service;
 
-import com.identity.application.port.inbound.GrantAccessUseCase;
-
 import com.grab.framework.id.IdGenerator;
-import com.identity.application.model.write.AccessAssignmentResult;
-import com.identity.application.model.write.GrantAccessCommand;
 import com.identity.application.exception.IdentityServiceError;
 import com.identity.application.exception.IdentityServiceException;
+import com.identity.application.model.write.AccessAssignmentResult;
+import com.identity.application.model.write.GrantAccessCommand;
+import com.identity.application.port.inbound.GrantAccessUseCase;
 import com.identity.application.port.outbound.ScopeOwnershipPort;
 import com.identity.domain.aggregate.AccessAssignment;
 import com.identity.domain.aggregate.Role;
+import com.identity.domain.aggregate.SecurityCatalog;
+import com.identity.domain.aggregate.User;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.RoleRepository;
-import com.identity.domain.port.outbound.UserRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
-import com.identity.domain.policy.RoleDelegationPolicy;
-import com.identity.domain.policy.impl.RoleAdministrationPolicy;
-import com.identity.domain.valueobject.AccessScope;
 import com.identity.domain.port.outbound.SessionStore;
+import com.identity.domain.port.outbound.UserRepository;
+import com.identity.domain.service.RoleCatalogDomainService;
+import com.identity.domain.valueobject.AccessScope;
+import com.identity.domain.valueobject.ScopeHierarchy;
+import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
+import java.util.Optional;
 
+@RequiredArgsConstructor
 public class GrantAccessService implements GrantAccessUseCase {
-    private final SecurityCatalogRepository catalogs;
     private final UserRepository users;
     private final RoleRepository roles;
     private final AccessAssignmentRepository assignments;
-    private final RoleDelegationPolicy delegationPolicy;
     private final IdGenerator ids;
     private final ScopeOwnershipPort scopeOwnershipPort;
+    private final SecurityCatalogRepository catalogs;
     private final SessionStore sessions;
-
-    public GrantAccessService(UserRepository users, RoleRepository roles, AccessAssignmentRepository assignments,
-            RoleDelegationPolicy delegationPolicy, IdGenerator ids, ScopeOwnershipPort scopeOwnershipPort,
-            SecurityCatalogRepository catalogs, SessionStore sessions) {
-        this.users = users;
-        this.roles = roles;
-        this.assignments = assignments;
-        this.delegationPolicy = delegationPolicy;
-        this.ids = ids;
-        this.scopeOwnershipPort = scopeOwnershipPort;
-        this.catalogs = catalogs;
-        this.sessions = sessions;
-    }
-
-    public GrantAccessService(UserRepository users, RoleRepository roles, AccessAssignmentRepository assignments,
-            RoleDelegationPolicy delegationPolicy, IdGenerator ids, ScopeOwnershipPort scopeOwnershipPort,
-            SecurityCatalogRepository catalogs) {
-        this(users, roles, assignments, delegationPolicy, ids, scopeOwnershipPort, catalogs, null);
-    }
+    private final RoleCatalogDomainService roleCatalogService;
 
     @Override
     public AccessAssignmentResult execute(GrantAccessCommand command) {
-        var userLookup = users.findByIdForUpdate(command.userId());
+        Optional<User> userLookup = users.findByIdForUpdate(command.userId());
         if (userLookup.isEmpty()) {
             userLookup = users.findById(command.userId());
         }
-        var user = userLookup.orElseThrow(() -> new IdentityServiceException(
+        userLookup.orElseThrow(() -> new IdentityServiceException(
                 new IdentityServiceError.UserNotFound(command.userId().getValue()),
                 "User not found"
         ));
-        Role role = roles.findByCode(command.roleCode()).orElseThrow(() ->
-                new IdentityServiceException(
-                        new IdentityServiceError.RoleNotFound(command.roleCode()),
-                        "Role not found"
-                )
-        );
-        role.requireAssignable();
-        AccessScope scope = AccessScope.from(command.scopeKey(), command.scopeId());
+        AccessScope targetScope = AccessScope.from(command.scopeKey(), command.scopeId());
+        String requestedRoleCode = command.roleCode();
+        Optional<Role> scopedRole = roles.findByCodeAndScope(requestedRoleCode, targetScope);
+        Optional<Role> globalRole = scopedRole.isPresent() ? Optional.empty() : roles.findByCode(requestedRoleCode);
+        Role role = roleCatalogService.resolveAssignableRole(targetScope, scopedRole, globalRole);
+        if (role == null) {
+            IdentityServiceError error = new IdentityServiceError.RoleNotFound(requestedRoleCode);
+            throw new IdentityServiceException(error, "Role not found");
+        }
         AccessScope actorScope = AccessScope.from(command.actorScopeKey(), command.actorScopeId());
-        var catalog = catalogs.loadForUpdate();
-        var hierarchy = catalog.hierarchy();
-        actorScope.requireEncompasses(scope, hierarchy);
-        delegationPolicy.requireCanDelegate(command.actorRoleCodes(), command.roleCode());
-        if (!actorScope.isGlobal() && !command.actorScopeKey().equals(command.scopeKey())) {
-            boolean owned = scopeOwnershipPort.isResourceOwnedByScope(
-                    command.actorScopeKey(),
-                    command.actorScopeId(),
-                    command.scopeKey(),
-                    command.scopeId()
+        SecurityCatalog catalog = catalogs.loadForUpdate();
+        ScopeHierarchy hierarchy = catalog.hierarchy();
+        actorScope.requireEncompasses(targetScope, hierarchy);
+        ScopeOwnershipGuard.requireOwnedIfCrossScope(scopeOwnershipPort, actorScope, targetScope);
+        expirePreviousAssignmentIfDue(command, targetScope);
+        if (assignments.existsCurrent(command.userId(), role.getCode(), targetScope)) {
+            IdentityServiceError error = new IdentityServiceError.AccessAssignmentExists(
+                    command.userId().getValue(),
+                    role.getCode(),
+                    targetScope.scopeId()
             );
-            if (!owned) {
-                throw new IdentityServiceException(
-                        new IdentityServiceError.ScopeOwnershipViolation(
-                                command.actorScopeId(),
-                                command.scopeId()
-                        ),
-                        "Target resource does not belong to actor scope"
-                );
-            }
+            throw new IdentityServiceException(error, "Access assignment already exists");
         }
-        expirePreviousAssignmentIfDue(command, scope);
-        if (assignments.existsCurrent(command.userId(), command.roleCode(), scope)) {
-            throw new IdentityServiceException(
-                    new IdentityServiceError.AccessAssignmentExists(
-                            command.userId().getValue(), command.roleCode(), scope.scopeId()
-                    ),
-                    "Access assignment already exists"
-            );
-        }
-        AccessAssignment saved = assignments.save(AccessAssignment.create(
+        AccessAssignment assignment = AccessAssignment.create(
                 ids.generateId(),
                 command.userId(),
-                command.roleCode(),
-                scope,
+                role.getCode(),
+                targetScope,
                 command.assignedBy(),
                 command.expiresAt()
-        ));
-        String roleCode = command.roleCode();
-        if (RoleAdministrationPolicy.requiresSessionRevocation(roleCode)) {
-            user.invalidateAuthenticationSessions();
-            users.save(user);
-            if (sessions != null) {
-                var userId = user.getId();
-                String userIdValue = userId.getValue();
-                sessions.revokeAll(userIdValue);
-            }
-        }
+        );
+        AccessAssignment saved = assignments.save(assignment);
         return AccessAssignmentResult.from(saved);
     }
 

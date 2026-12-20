@@ -26,14 +26,18 @@ final class SellerIdentitySecurityConfigurer implements SellerModuleSecurityConf
         access.requestMatchers(GET, "/api/v1/identity/auth/logout-url")
                 .authenticated();
         access.requestMatchers(GET, "/api/v1/identity/session",
-                        "/api/v1/identity/session/contexts",
-                        "/api/v1/identity/session/contexts/switch")
+                        "/api/v1/identity/session/access-assignments",
+                        "/api/v1/identity/session/access-assignments/selection",
+                        "/api/v1/identity/session/access-invitations")
                 .authenticated();
         access.requestMatchers(HEAD, "/api/v1/identity/session",
-                        "/api/v1/identity/session/contexts")
+                        "/api/v1/identity/session/access-assignments",
+                        "/api/v1/identity/session/access-invitations")
                 .authenticated();
-        access.requestMatchers(POST, "/api/v1/identity/session/contexts/{assignmentId}/select",
-                        "/api/v1/identity/session/contexts/switch")
+        access.requestMatchers(POST, "/api/v1/identity/session/access-assignments/selection",
+                        "/api/v1/identity/session/access-assignments/{assignmentId}/selection",
+                        "/api/v1/identity/session/access-invitations/acceptance",
+                        "/api/v1/identity/session/access-invitations/{invitationId}/acceptance")
                 .authenticated();
         access.requestMatchers(GET, "/api/v1/identity/admin/merchants")
                 .hasAuthority(MerchantAuthorityManifest.GLOBAL_READ);

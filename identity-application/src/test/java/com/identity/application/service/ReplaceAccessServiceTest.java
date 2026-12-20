@@ -89,15 +89,18 @@ class ReplaceAccessServiceTest {
         SecurityCatalog catalog =
                 SecurityCatalog.rehydrate(new CommonId("catalog"), 1, List.of(scope), List.of(), List.of());
         lenient().when(catalogs.loadForUpdate()).thenReturn(catalog);
-        lenient().when(roleRepository.findByCode(any())).thenReturn(Optional.of(mock(Role.class)));
+        Role mockedRole = mock(Role.class);
+        lenient().when(mockedRole.getCode()).thenReturn(REPLACEMENT_ROLE);
+        lenient().when(roleRepository.findByCode(any())).thenReturn(Optional.of(mockedRole));
         service = new ReplaceAccessService(
                 userRepository,
                 roleRepository,
-                authorityRepository,
                 assignmentRepository,
                 sessionStore,
                 idGenerator,
-                catalogs
+                catalogs,
+                new com.identity.domain.service.RoleCatalogDomainService(),
+                new com.identity.domain.service.AccessReplacementDomainService()
         );
 
         userId = () -> "usr-100";
@@ -454,92 +457,37 @@ class ReplaceAccessServiceTest {
 
     @Test
     void shouldSkipRoleCreation_whenRoleAlreadyExists() {
-        ReplaceAccessService serviceWithRoles = new ReplaceAccessService(
-                userRepository,
-                roleRepository,
-                authorityRepository,
-                assignmentRepository,
-                sessionStore,
-                idGenerator,
-                catalogs
-        );
-
         ReplaceAccessCommand command = new ReplaceAccessCommand(
                 userId, null, REPLACEMENT_ROLE, SCOPE_KEY, SCOPE_ID, Set.of("USER_READ")
         );
 
         Role existingRole = mock(Role.class);
+        when(existingRole.getCode()).thenReturn(REPLACEMENT_ROLE);
         when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
         when(roleRepository.findByCode(REPLACEMENT_ROLE)).thenReturn(Optional.of(existingRole));
-        when(authorityRepository.findActiveByCodes(Set.of("USER_READ"))).thenReturn(Set.of(authority("USER_READ")));
         when(assignmentRepository.findCurrentByUserAndScope(eq(userId), any(AccessScope.class))).thenReturn(List.of());
         when(idGenerator.generateId()).thenReturn(newAssignmentId);
         when(assignmentRepository.save(any(AccessAssignment.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        AccessAssignmentResult result = serviceWithRoles.execute(command);
+        AccessAssignmentResult result = service.execute(command);
 
         assertThat(result.roleCode()).isEqualTo(REPLACEMENT_ROLE);
         verify(roleRepository, never()).save(any());
-        verify(authorityRepository).findActiveByCodes(Set.of("USER_READ"));
+        verify(authorityRepository, never()).findActiveByCodes(any());
     }
 
     @Test
-    void shouldCreateRoleWithActiveAuthorities_whenRoleDoesNotExist() {
-        ReplaceAccessService serviceWithRoles = new ReplaceAccessService(
-                userRepository,
-                roleRepository,
-                authorityRepository,
-                assignmentRepository,
-                sessionStore,
-                idGenerator,
-                catalogs
-        );
-
-        Set<String> requestedAuths = Set.of("USER_READ");
+    void shouldRejectReplacement_whenRoleDoesNotExist() {
         ReplaceAccessCommand command = new ReplaceAccessCommand(
-                userId, null, REPLACEMENT_ROLE, SCOPE_KEY, SCOPE_ID, requestedAuths
+                userId, null, REPLACEMENT_ROLE, SCOPE_KEY, SCOPE_ID, Set.of("USER_READ")
         );
 
         when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
         when(roleRepository.findByCode(REPLACEMENT_ROLE)).thenReturn(Optional.empty());
-        when(authorityRepository.findActiveByCodes(Set.of("USER_READ")))
-                .thenReturn(Set.of(authority("USER_READ")));
         when(assignmentRepository.findCurrentByUserAndScope(eq(userId), any(AccessScope.class))).thenReturn(List.of());
-        when(idGenerator.generateId()).thenReturn(() -> "role-new-123", newAssignmentId);
-        when(assignmentRepository.save(any(AccessAssignment.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        AccessAssignmentResult result = serviceWithRoles.execute(command);
-
-        assertThat(result.roleCode()).isEqualTo(REPLACEMENT_ROLE);
-        ArgumentCaptor<Role> roleCaptor = ArgumentCaptor.forClass(Role.class);
-        verify(roleRepository).save(roleCaptor.capture());
-        Role savedRole = roleCaptor.getValue();
-        assertThat(savedRole.getCode()).isEqualTo(REPLACEMENT_ROLE);
-        assertThat(savedRole.getAuthorities().stream().map(Authority::getCode))
-                .containsExactly("USER_READ");
-    }
-
-    @Test
-    void shouldRejectUnknownAuthority_withoutPersistingPartialAccess() {
-        ReplaceAccessService serviceWithRoles = new ReplaceAccessService(
-                userRepository,
-                roleRepository,
-                authorityRepository,
-                assignmentRepository,
-                sessionStore,
-                idGenerator,
-                catalogs
-        );
-
-        ReplaceAccessCommand command = new ReplaceAccessCommand(
-                userId, null, REPLACEMENT_ROLE, SCOPE_KEY, SCOPE_ID, Set.of("UNKNOWN_AUTH")
-        );
-
-        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
-        when(authorityRepository.findActiveByCodes(Set.of("UNKNOWN_AUTH"))).thenReturn(Set.of());
-
-        assertThatThrownBy(() -> serviceWithRoles.execute(command))
-                .isInstanceOf(com.identity.domain.exception.IdentityDomainValidationException.class);
+        assertThatThrownBy(() -> service.execute(command))
+                .isInstanceOf(com.identity.application.exception.IdentityServiceException.class);
 
         verify(roleRepository, never()).save(any());
         verify(assignmentRepository, never()).save(any());

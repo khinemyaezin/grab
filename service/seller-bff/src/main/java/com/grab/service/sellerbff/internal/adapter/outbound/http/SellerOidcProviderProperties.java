@@ -14,6 +14,7 @@ public record SellerOidcProviderProperties(
         URI postLogout,
         String logoutEndpoint,
         String revocationEndpoint,
+        String scopeUserRevocationEndpoint,
         @DefaultValue("2s") Duration connectTimeout,
         @DefaultValue("6s") Duration readTimeout
 ) {
@@ -22,6 +23,7 @@ public record SellerOidcProviderProperties(
         readTimeout = readTimeout == null ? Duration.ofSeconds(6) : readTimeout;
         logoutEndpoint = blankToNull(logoutEndpoint);
         revocationEndpoint = blankToNull(revocationEndpoint);
+        scopeUserRevocationEndpoint = blankToNull(scopeUserRevocationEndpoint);
     }
 
     private static String blankToNull(String value) {

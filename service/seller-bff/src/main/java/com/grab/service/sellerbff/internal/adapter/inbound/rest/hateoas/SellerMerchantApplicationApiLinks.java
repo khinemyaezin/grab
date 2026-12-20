@@ -11,9 +11,29 @@ public final class SellerMerchantApplicationApiLinks {
     private SellerMerchantApplicationApiLinks() {
     }
 
-    public static Link getApplication(String applicationId) {
-        return linkTo(methodOn(SellerMerchantApplicationController.class).getApplication(applicationId))
-                .withRel("get-merchant-application");
+    public static Link getMerchantOnboarding() {
+        return linkTo(methodOn(SellerOnboardingRootController.class).root())
+                .withRel("get-merchant-onboarding");
+    }
+
+    public static Link getApplication() {
+        return linkTo(methodOn(SellerMerchantApplicationController.class).getApplication())
+                .withRel("get-application");
+    }
+
+    public static Link submitApplication() {
+        return linkTo(methodOn(SellerMerchantApplicationController.class).submitApplication(null, null))
+                .withRel("submit-application");
+    }
+
+    public static Link getB2CApplication() {
+        return linkTo(methodOn(SellerMerchantApplicationController.class).getB2CApplication(null))
+                .withRel("get-b2c-application");
+    }
+
+    public static Link createB2CApplication() {
+        return linkTo(methodOn(SellerMerchantApplicationController.class).createB2CApplication(null, null))
+                .withRel("create-b2c-application");
     }
 
     public static Link getC2CApplication() {
@@ -21,28 +41,8 @@ public final class SellerMerchantApplicationApiLinks {
                 .withRel("get-c2c-application");
     }
 
-    public static Link submitApplication(String applicationId) {
-        return linkTo(methodOn(SellerMerchantApplicationController.class).submitApplication(applicationId, null))
-                .withRel("submit-merchant-application");
-    }
-
-    public static Link getBusinessApplication() {
-        return linkTo(methodOn(SellerMerchantApplicationController.class).getBusinessApplication(null))
-                .withRel("get-business-merchant-application");
-    }
-
-    public static Link startApplication() {
-        return linkTo(methodOn(SellerMerchantApplicationController.class).startApplication(null, null))
-                .withRel("create-merchant-application");
-    }
-
-    public static Link startC2CApplication() {
-        return linkTo(methodOn(SellerMerchantApplicationController.class).startC2CApplication(null, null))
+    public static Link createC2CApplication() {
+        return linkTo(methodOn(SellerMerchantApplicationController.class).createC2CApplication(null, null))
                 .withRel("create-c2c-application");
-    }
-
-    public static Link startBusinessApplication() {
-        return linkTo(methodOn(SellerMerchantApplicationController.class).startBusinessApplication(null, null))
-                .withRel("create-business-merchant-application");
     }
 }

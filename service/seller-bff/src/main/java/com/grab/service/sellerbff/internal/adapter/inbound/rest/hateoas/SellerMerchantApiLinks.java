@@ -12,19 +12,14 @@ public final class SellerMerchantApiLinks {
     private SellerMerchantApiLinks() {
     }
 
-    public static Link updateProfile(String merchantId) {
-        return linkTo(methodOn(SellerMerchantController.class).updateProfile(merchantId, null, null))
-                .withRel("update-merchant-profile");
+    public static Link updateMerchant(String merchantId) {
+        return linkTo(methodOn(SellerMerchantController.class).updateMerchant(merchantId, null, null))
+                .withRel("update-merchant");
     }
 
     public static Link getMerchant(String merchantId) {
         return linkTo(methodOn(SellerMerchantController.class).getMerchant(merchantId, null))
                 .withRel("get-merchant");
-    }
-
-    public static Link listMyMerchants() {
-        return linkTo(methodOn(SellerMerchantController.class).listMyMerchants(null))
-                .withRel("list-merchants");
     }
 
     public static Link reviewQueue(String status) {

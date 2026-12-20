@@ -1,5 +1,6 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas;
 
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerMerchantAccessInvitationController;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerMerchantMemberController;
 import org.springframework.hateoas.Link;
 
@@ -16,9 +17,9 @@ public final class SellerMerchantMemberApiLinks {
                 .withRel("list-merchant-members");
     }
 
-    public static Link acceptInvitation(String merchantId, String memberId) {
-        return linkTo(methodOn(SellerMerchantMemberController.class).acceptInvitation(merchantId, memberId, null))
-                .withRel("accept-merchant-member-invitation");
+    public static Link getMember(String merchantId, String memberId) {
+        return linkTo(methodOn(SellerMerchantMemberController.class).getMember(merchantId, memberId))
+                .withRel("get-merchant-member");
     }
 
     public static Link updateRole(String merchantId, String memberId) {
@@ -31,8 +32,9 @@ public final class SellerMerchantMemberApiLinks {
                 .withRel("remove-merchant-member");
     }
 
-    public static Link inviteMember(String merchantId) {
-        return linkTo(methodOn(SellerMerchantMemberController.class).inviteMember(merchantId, null, null))
-                .withRel("invite-merchant-member");
+    public static Link createMerchantAccessInvitation(String merchantId) {
+        return linkTo(methodOn(SellerMerchantAccessInvitationController.class)
+                .createMerchantAccessInvitation(merchantId, null, null))
+                .withRel("create-merchant-access-invitation");
     }
 }

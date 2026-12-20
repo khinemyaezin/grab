@@ -174,6 +174,10 @@
             <artifactId>archunit-junit5</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>archunit-rules</artifactId>
+        </dependency>
     </dependencies>
     <build>
         <finalName>workflow-service</finalName>

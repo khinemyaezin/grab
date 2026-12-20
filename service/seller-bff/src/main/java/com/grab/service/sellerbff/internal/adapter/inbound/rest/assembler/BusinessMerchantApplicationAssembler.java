@@ -19,21 +19,17 @@ public class BusinessMerchantApplicationAssembler
 
         EntityModel<GetBusinessMerchantApplicationResponse> model = EntityModel.of(
                 entity,
-                SellerMerchantApplicationApiLinks.getBusinessApplication().withSelfRel()
+                SellerMerchantApplicationApiLinks.getB2CApplication().withSelfRel()
         );
-
-        if (entity.merchantId() != null) {
-            model.add(SellerMerchantApplicationApiLinks.getApplication(entity.merchantId()));
-        }
 
         if (isEditableStatus(entity.status()) && entity.merchantId() != null) {
             if (entity.completedBasicInfo()) {
-                model.add(SellerMerchantApiLinks.updateProfile(entity.merchantId()));
+                model.add(SellerMerchantApiLinks.updateMerchant(entity.merchantId()));
             }
             if (entity.completedBasicInfo()
                     && entity.completedContactInfo()
                     && entity.completedBusinessRegistration()) {
-                model.add(SellerMerchantApplicationApiLinks.submitApplication(entity.merchantId()));
+                model.add(SellerMerchantApplicationApiLinks.submitApplication());
             }
         }
 

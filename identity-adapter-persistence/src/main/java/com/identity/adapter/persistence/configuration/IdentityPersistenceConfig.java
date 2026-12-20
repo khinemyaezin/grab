@@ -31,6 +31,7 @@ import com.identity.adapter.persistence.repository.jpa.*;
 import com.identity.adapter.persistence.security.BcryptPasswordHasher;
 import com.identity.adapter.persistence.specification.jpa.SecurityManifestWaitingSpecification;
 import com.identity.application.port.outbound.AccessAssignmentQueryPort;
+import com.identity.application.port.outbound.AccessInvitationQueryPort;
 import com.identity.application.port.outbound.IdentityLookupQueryPort;
 import com.identity.application.port.outbound.RoleDeclarationQueryPort;
 import com.identity.application.port.outbound.RoleQueryPort;
@@ -42,7 +43,6 @@ import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.AuthorityRepository;
 import com.identity.domain.port.outbound.RoleDeclarationRepository;
-import com.identity.domain.port.outbound.RoleDelegationRuleRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.port.outbound.SecurityManifestInboxRepository;
@@ -129,9 +129,10 @@ public class IdentityPersistenceConfig {
     @Bean
     public RoleQueryPort roleQueryPort(
             RoleJpaRepository jpaRepository,
+            AuthorityJpaRepository authorityJpaRepository,
             @Qualifier("identityPersistenceExecutor") PersistenceExecutor executor
     ) {
-        return new RoleQueryAdapter(jpaRepository, executor);
+        return new RoleQueryAdapter(jpaRepository, authorityJpaRepository, executor);
     }
 
     @Bean
@@ -209,14 +210,6 @@ public class IdentityPersistenceConfig {
     }
 
     @Bean
-    public RoleDelegationRuleRepository roleDelegationRuleRepository(
-            RoleDelegationRuleJpaRepository rules,
-            @Qualifier("identityPersistenceExecutor") PersistenceExecutor executor
-    ) {
-        return new RoleDelegationRuleRepositoryAdapter(rules, executor);
-    }
-
-    @Bean
     public AccessAssignmentJpaAssembler accessAssignmentJpaAssembler(
             UserJpaRepository users,
             RoleJpaRepository roles,
@@ -251,6 +244,14 @@ public class IdentityPersistenceConfig {
             @Qualifier("identityPersistenceExecutor") PersistenceExecutor executor
     ) {
         return new AccessInvitationRepositoryAdapter(invitations, assembler, domainEventProducer, executor);
+    }
+
+    @Bean
+    public AccessInvitationQueryPort accessInvitationQueryPort(
+            AccessInvitationJpaRepository invitations,
+            @Qualifier("identityPersistenceExecutor") PersistenceExecutor executor
+    ) {
+        return new AccessInvitationQueryAdapter(invitations, executor);
     }
 
     @Bean

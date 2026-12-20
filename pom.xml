@@ -11,6 +11,7 @@
     <description>Ecommerce</description>
 
     <modules>
+        <module>archunit-rules</module>
         <module>framework</module>
         <module>logger-slf4j</module>
         <module>storage-adapter-s3</module>
@@ -171,6 +172,12 @@
                 <groupId>org.assertj</groupId>
                 <artifactId>assertj-core</artifactId>
                 <version>${assertj-core.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.coolstuff.ecommerce.grab</groupId>
+                <artifactId>archunit-rules</artifactId>
+                <version>${project.version}</version>
                 <scope>test</scope>
             </dependency>
             <dependency>

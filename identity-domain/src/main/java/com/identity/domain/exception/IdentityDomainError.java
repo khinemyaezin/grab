@@ -13,6 +13,9 @@ public sealed interface IdentityDomainError extends MessageSource permits
         IdentityDomainError.InvalidRoleName,
         IdentityDomainError.InvalidUserStatusTransition,
         IdentityDomainError.SystemRoleModificationForbidden,
+        IdentityDomainError.SystemRoleScopeForbidden,
+        IdentityDomainError.RoleScopeMismatch,
+        IdentityDomainError.RoleInUse,
         IdentityDomainError.RoleAuthoritiesRequired,
         IdentityDomainError.AuthoritiesUnavailable,
         IdentityDomainError.RoleNotAssignable,
@@ -54,6 +57,48 @@ public sealed interface IdentityDomainError extends MessageSource permits
 
         @Override
         public String code() { return "idt.domain.role.system_modification_forbidden"; }
+
+        @Override
+        public Map<String, Object> args() { return Map.of("roleCode", roleCode); }
+    }
+
+    record SystemRoleScopeForbidden(String roleCode) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() { return ErrorCategory.BUSINESS_RULE; }
+
+        @Override
+        public String code() { return "idt.domain.role.system_scope_forbidden"; }
+
+        @Override
+        public Map<String, Object> args() { return Map.of("roleCode", roleCode); }
+    }
+
+    record RoleScopeMismatch(String roleCode, String scopeKey, String scopeId) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() { return ErrorCategory.FORBIDDEN; }
+
+        @Override
+        public String code() { return "idt.domain.role.scope_mismatch"; }
+
+        @Override
+        public Map<String, Object> args() {
+            String safeRoleCode = roleCode == null ? "" : roleCode;
+            String safeScopeKey = scopeKey == null ? "" : scopeKey;
+            String safeScopeId = scopeId == null ? "" : scopeId;
+            return Map.of(
+                    "roleCode", safeRoleCode,
+                    "scopeKey", safeScopeKey,
+                    "scopeId", safeScopeId
+            );
+        }
+    }
+
+    record RoleInUse(String roleCode) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() { return ErrorCategory.CONFLICT; }
+
+        @Override
+        public String code() { return "idt.domain.role.in_use"; }
 
         @Override
         public Map<String, Object> args() { return Map.of("roleCode", roleCode); }

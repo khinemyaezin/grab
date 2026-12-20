@@ -12,4 +12,6 @@ public interface SellerOidcProviderOutboundPort {
     URI logoutDestination(String idTokenHint, String discoveredLogoutEndpoint);
 
     void revokeTokens(String discoveredRevocationEndpoint, String refreshToken, String accessToken);
+
+    void revokeScopeUserAuthorizations(String platformUserId, String scopeKey, String scopeId);
 }

@@ -19,12 +19,14 @@ public class MerchantMemberModelAssembler implements RepresentationModelAssemble
             return null;
         }
         EntityModel<MerchantMemberResponse> model = EntityModel.of(member);
-        if (member.merchantId() != null) {
-            model.add(SellerMerchantMemberApiLinks.listMembers(member.merchantId()));
-            if ("INVITED".equalsIgnoreCase(member.status()) && member.memberId() != null) {
-                model.add(SellerMerchantMemberApiLinks.acceptInvitation(member.merchantId(), member.memberId()));
+        if (member.merchantId() != null && member.memberId() != null) {
+            model.add(SellerMerchantMemberApiLinks.getMember(member.merchantId(), member.memberId()).withSelfRel());
+            boolean isInvited = "INVITED".equalsIgnoreCase(member.status());
+            if (isInvited) {
+                model.add(SellerMerchantMemberApiLinks.removeMember(member.merchantId(), member.memberId()));
             }
-            if ("ACTIVE".equalsIgnoreCase(member.status()) && member.memberId() != null) {
+            boolean isActive = "ACTIVE".equalsIgnoreCase(member.status());
+            if (isActive) {
                 model.add(SellerMerchantMemberApiLinks.updateRole(member.merchantId(), member.memberId()));
                 model.add(SellerMerchantMemberApiLinks.removeMember(member.merchantId(), member.memberId()));
             }
@@ -36,9 +38,9 @@ public class MerchantMemberModelAssembler implements RepresentationModelAssemble
         List<EntityModel<MerchantMemberResponse>> items = responses.stream()
                 .map(this::toModel)
                 .toList();
-        Link collection = SellerMerchantMemberApiLinks.listMembers(merchantId).expand();
-        CollectionModel<EntityModel<MerchantMemberResponse>> model = CollectionModel.of(items, collection.withSelfRel(), collection);
-        model.add(SellerMerchantMemberApiLinks.inviteMember(merchantId));
+        Link self = SellerMerchantMemberApiLinks.listMembers(merchantId).expand().withSelfRel();
+        CollectionModel<EntityModel<MerchantMemberResponse>> model = CollectionModel.of(items, self);
+        model.add(SellerMerchantMemberApiLinks.createMerchantAccessInvitation(merchantId));
         return model;
     }
 }

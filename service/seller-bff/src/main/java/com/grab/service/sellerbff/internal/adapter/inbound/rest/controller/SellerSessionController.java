@@ -32,7 +32,7 @@ public class SellerSessionController {
     private final PendingContextSwitchStore pendingContextSwitchStore;
 
     @GetMapping
-    public ResponseEntity<EntityModel<CurrentUserProfileResponse>> getProfile(
+    public ResponseEntity<EntityModel<CurrentUserProfileResponse>> getSession(
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
         return profileQueryService.getProfile(principal)
                 .map(profileModelAssembler::toModel)
@@ -40,27 +40,27 @@ public class SellerSessionController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    @GetMapping("/contexts")
-    public ResponseEntity<CollectionModel<EntityModel<AccessContextResponse>>> listContexts(
+    @GetMapping("/access-assignments")
+    public ResponseEntity<CollectionModel<EntityModel<AccessContextResponse>>> listAccessAssignments(
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
         List<AccessContextResponse> responses = accessContextQueryService.listContexts(principal);
         CollectionModel<EntityModel<AccessContextResponse>> collection = contextModelAssembler.toCollectionModel(responses);
         return ResponseEntity.ok(collection);
     }
 
-    @PostMapping("/contexts/switch")
+    @PostMapping("/access-assignments/selection")
     public ResponseEntity<Void> switchContext(HttpServletRequest request) {
         pendingContextSwitchStore.clear(request);
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(SellerOidcRoutes.SELECT_CONTEXT_URI).build();
     }
 
-    @GetMapping("/contexts/switch")
+    @GetMapping("/access-assignments/selection")
     public ResponseEntity<Void> switchContextGet(HttpServletRequest request) {
         pendingContextSwitchStore.clear(request);
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(SellerOidcRoutes.SELECT_CONTEXT_URI).build();
     }
 
-    @PostMapping("/contexts/{assignmentId}/select")
+    @PostMapping("/access-assignments/{assignmentId}/selection")
     public ResponseEntity<Void> selectContext(@PathVariable String assignmentId, HttpServletRequest request) {
         pendingContextSwitchStore.store(request, assignmentId);
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(SellerOidcRoutes.SELECT_CONTEXT_URI).build();

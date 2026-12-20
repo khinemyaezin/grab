@@ -153,7 +153,7 @@ classDiagram
 | `id` | `Id` | MerchantMember | Stable identity for membership and invitations. |
 | `merchantId` | `Id` | MerchantMember | Identifies the merchant whose membership is represented. |
 | `userId` | `Id` | MerchantMember | Identifies the user in the merchant membership. |
-| `role` | `MerchantRole` | MerchantMember | Controls the member's merchant capabilities. |
+| `role` | `MerchantRole` | MerchantMember | References the member's role code (authorities are owned solely by Identity). |
 | `status` | `MemberStatus` | MerchantMember | Tracks invited, active, or removed membership. |
 | `accessProvisioningStatus` | `AccessProvisioningStatus` | MerchantMember | Tracks pending, active, or failed Identity access provisioning. |
 | `id` | `Id` | Storefront | Stable identity for a storefront. |
@@ -212,9 +212,9 @@ stateDiagram-v2
 | Current membership state | Trigger | Next state | Guard |
 |---|---|---|---|
 | New admin membership | Merchant approval provisioning | `ACTIVE` | The Merchant application listener provisions the initial `MERCHANT_ADMIN` member. |
-| New invitation | `invite()` | `INVITED` | Admin role cannot be assigned through a regular invitation; inviter is required. |
-| `INVITED` | `accept(actor, now)` | `ACTIVE` | Actor must be the invited user and invitation must not be expired. |
-| `INVITED` or `ACTIVE` | `remove(now)` | `REMOVED` | Removal is idempotent. |
+| Pending invitation | Identity `AccessInvitation` (`merchant.account` scope) | `PENDING` (Identity) | Merchant validates operational status, team-management support, assignable role, and non-duplicate active membership before delegating invitation creation to Identity. |
+| Invitation accepted | `AccessInvitationChangedEvent(ACCEPTED)` -> `activateFromInvitation()` / `reactivateFromInvitation()` | `ACTIVE` | Identity atomically accepts the invitation and creates the `AccessAssignment`; Merchant activates or reactivates the `MerchantMember`. |
+| `ACTIVE` | `remove(now)` | `REMOVED` | Removal is idempotent and revokes Identity access; removing a pending invitation delegates cancellation to Identity. |
 
 Access provisioning is tracked separately as `PENDING`, `ACTIVE`, or `FAILED`. A MerchantMember records provisioning outcomes while Identity assignments remain owned by Identity.
 

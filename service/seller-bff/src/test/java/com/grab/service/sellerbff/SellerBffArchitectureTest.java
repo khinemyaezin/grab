@@ -1,24 +1,19 @@
 package com.grab.service.sellerbff;
 
+import com.grab.archunit.ArchUnitSupport;
+import com.grab.archunit.BffArchRules;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition;
 import org.junit.jupiter.api.Test;
 
 class SellerBffArchitectureTest {
 
-    private static JavaClasses importProductionClasses() {
-        return new ClassFileImporter()
-                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-                .importPackages("com.grab.service.sellerbff");
-    }
+    private static final String PACKAGE = "com.grab.service.sellerbff";
 
     @Test
     void sellerBffProductionCodeMustNotDependDirectlyOnKafkaOrRedpandaAdapter() {
-        JavaClasses classes = importProductionClasses();
-
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
         ArchRule noDirectKafkaOrRedpandaDeps = ArchRuleDefinition.noClasses()
                 .should().dependOnClassesThat()
                 .resideInAnyPackage(
@@ -27,14 +22,12 @@ class SellerBffArchitectureTest {
                         "com.grab.redpanda..",
                         "com.grab.outbox.redpanda.."
                 );
-
         noDirectKafkaOrRedpandaDeps.check(classes);
     }
 
     @Test
     void portsMustNotDependOnInternalImplementationOrWebFrameworks() {
-        JavaClasses classes = importProductionClasses();
-
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
         ArchRule rule = ArchRuleDefinition.noClasses()
                 .that().resideInAPackage("com.grab.service.sellerbff.port..")
                 .should().dependOnClassesThat()
@@ -45,14 +38,12 @@ class SellerBffArchitectureTest {
                         "jakarta.servlet..",
                         "org.springframework.hateoas.."
                 );
-
         rule.check(classes);
     }
 
     @Test
     void applicationCommandsAndQueriesMustNotDependOnAdaptersOrWebFrameworks() {
-        JavaClasses classes = importProductionClasses();
-
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
         ArchRule rule = ArchRuleDefinition.noClasses()
                 .that().resideInAnyPackage(
                         "com.grab.service.sellerbff.internal.command..",
@@ -66,38 +57,32 @@ class SellerBffArchitectureTest {
                         "jakarta.servlet..",
                         "org.springframework.hateoas.."
                 );
-
         rule.check(classes);
     }
 
     @Test
     void internalConfigMustNotDependOnAdapters() {
-        JavaClasses classes = importProductionClasses();
-
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
         ArchRule rule = ArchRuleDefinition.noClasses()
                 .that().resideInAPackage("com.grab.service.sellerbff.internal.config..")
                 .should().dependOnClassesThat()
                 .resideInAPackage("com.grab.service.sellerbff.internal.adapter..");
-
         rule.check(classes);
     }
 
     @Test
     void outboundAdaptersMustNotDependOnInboundAdapters() {
-        JavaClasses classes = importProductionClasses();
-
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
         ArchRule rule = ArchRuleDefinition.noClasses()
                 .that().resideInAPackage("com.grab.service.sellerbff.internal.adapter.outbound..")
                 .should().dependOnClassesThat()
                 .resideInAPackage("com.grab.service.sellerbff.internal.adapter.inbound..");
-
         rule.check(classes);
     }
 
     @Test
     void inboundAdaptersMustNotDependOnOutboundAdaptersOrUseWebClientDirectly() {
-        JavaClasses classes = importProductionClasses();
-
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
         ArchRule rule = ArchRuleDefinition.noClasses()
                 .that().resideInAPackage("com.grab.service.sellerbff.internal.adapter.inbound..")
                 .should().dependOnClassesThat()
@@ -105,14 +90,12 @@ class SellerBffArchitectureTest {
                         "com.grab.service.sellerbff.internal.adapter.outbound..",
                         "org.springframework.web.reactive.function.client.."
                 );
-
         rule.check(classes);
     }
 
     @Test
     void controllersMustDelegateThroughInboundServicesInsteadOfOutboundPortsBusesOrOidcClients() {
-        JavaClasses classes = importProductionClasses();
-
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
         ArchRule rule = ArchRuleDefinition.noClasses()
                 .that().resideInAPackage("com.grab.service.sellerbff.internal.adapter.inbound.rest.controller..")
                 .should().dependOnClassesThat()
@@ -123,7 +106,16 @@ class SellerBffArchitectureTest {
                         "com.grab.framework.cqrs..",
                         "org.springframework.security.oauth2.client.."
                 );
-
         rule.check(classes);
+    }
+
+    @Test
+    void bffEnforcesCqrsIsolationNoTransactionalNoDomainLeaksAndRecordDtos() {
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
+        BffArchRules.commandServiceMustNotDependOnQueryBusOrQueryService().check(classes);
+        BffArchRules.queryServiceMustNotDependOnCommandBusOrCommandService().check(classes);
+        BffArchRules.noTransactionalOnBffBoundaryTypes().check(classes);
+        BffArchRules.noDomainOrPersistenceAdapterDependencies().check(classes);
+        BffArchRules.dtosMustBeRecords().check(classes);
     }
 }

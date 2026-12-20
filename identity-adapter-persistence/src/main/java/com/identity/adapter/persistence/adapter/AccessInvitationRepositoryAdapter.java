@@ -4,13 +4,17 @@ import com.grab.framework.domain.Event;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.id.Id;
 import com.grab.framework.support.PersistenceExecutor;
-import com.identity.domain.aggregate.AccessInvitation;
-import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.adapter.persistence.entity.AccessInvitationEntity;
 import com.identity.adapter.persistence.mapper.jpa.AccessInvitationJpaAssembler;
 import com.identity.adapter.persistence.repository.jpa.AccessInvitationJpaRepository;
+import com.identity.domain.aggregate.AccessInvitation;
+import com.identity.domain.enums.InvitationStatus;
+import com.identity.domain.port.outbound.AccessInvitationRepository;
+import com.identity.domain.valueobject.AccessScope;
+import com.identity.domain.valueobject.Email;
 import lombok.RequiredArgsConstructor;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,6 +35,33 @@ public class AccessInvitationRepositoryAdapter implements AccessInvitationReposi
     public Optional<AccessInvitation> findByTokenHash(String tokenHash) {
         return executor.query("AccessInvitation", () -> invitations.findByTokenHash(tokenHash)
                 .map(assembler::toDomain));
+    }
+
+    @Override
+    public boolean existsPending(Email inviteeEmail, AccessScope scope, Instant now) {
+        return executor.query("AccessInvitation", () ->
+                invitations.existsByInviteeEmailAndScopeKeyAndScopeIdAndStatusAndExpiresAtAfter(
+                        inviteeEmail.value(),
+                        scope.key().value(),
+                        scope.scopeId(),
+                        InvitationStatus.PENDING,
+                        now
+                ));
+    }
+
+    @Override
+    public boolean existsPendingByRoleId(Id roleId) {
+        String roleUuid = roleId.getValue();
+        return executor.query("AccessInvitation", () -> invitations.existsPendingByRoleUuid(roleUuid));
+    }
+
+    @Override
+    public void detachNonPendingByRoleId(Id roleId) {
+        String roleUuid = roleId.getValue();
+        executor.command("AccessInvitation", () -> {
+            invitations.detachNonPendingByRoleUuid(roleUuid);
+            return null;
+        });
     }
 
     @Override

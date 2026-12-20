@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @RequiredArgsConstructor
 public class MerchantAccountQueryAdapter implements MerchantAccountQueryPort {
@@ -20,6 +21,17 @@ public class MerchantAccountQueryAdapter implements MerchantAccountQueryPort {
     @Override
     public Optional<MerchantAccountView> findById(String merchantId) {
         return executor.query("MerchantAccount", () -> jpaRepository.findByUuid(merchantId).map(this::toView));
+    }
+
+    @Override
+    public List<MerchantAccountView> findByIds(Set<String> merchantIds) {
+        if (merchantIds == null || merchantIds.isEmpty()) {
+            return List.of();
+        }
+        return executor.query("MerchantAccount", () ->
+                jpaRepository.findByUuidIn(merchantIds).stream()
+                        .map(this::toView)
+                        .toList());
     }
 
     @Override

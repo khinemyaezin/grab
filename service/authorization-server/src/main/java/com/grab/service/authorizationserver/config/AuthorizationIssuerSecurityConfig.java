@@ -12,6 +12,7 @@ import com.grab.service.authorizationserver.core.grant.AuthorizationIdentity;
 import com.grab.service.authorizationserver.core.grant.AuthorizationRefreshTokenProvider;
 import com.grab.service.authorizationserver.core.introspection.AuthorizationTokenIntrospectionProvider;
 import com.grab.service.authorizationserver.core.logout.ActiveClientLogoutProvider;
+import com.grab.service.authorizationserver.core.logout.RotatedIdTokenAuthorizationService;
 import com.grab.service.authorizationserver.core.revocation.AuthorizationTokenRevocationProvider;
 import com.grab.service.authorizationserver.core.user.ContextAwareOAuth2AuthorizationService;
 import com.grab.service.authorizationserver.core.user.ContextSelectionService;
@@ -33,6 +34,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -80,6 +82,15 @@ import java.util.Set;
 
 @Configuration(proxyBeanMethods = false)
 public class AuthorizationIssuerSecurityConfig {
+
+    @Bean
+    @Order(0)
+    public SecurityFilterChain internalRevocationChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/internal/v1/oauth2/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .authorizeHttpRequests(requests -> requests.anyRequest().permitAll());
+        return http.build();
+    }
 
     @Bean
     @Order(1)
@@ -267,7 +278,8 @@ public class AuthorizationIssuerSecurityConfig {
 
     @Bean
     public OAuth2AuthorizationService authorizationService(JdbcTemplate jdbc,
-                                                           SelectedContextProvider selectedContextProvider) {
+                                                           SelectedContextProvider selectedContextProvider,
+                                                           GrantFamilyStorePort grantFamilies) {
         RegisteredClientRepository clients = new JdbcRegisteredClientRepository(jdbc);
         JdbcOAuth2AuthorizationService authorizations = new JdbcOAuth2AuthorizationService(jdbc, clients);
         ObjectMapper json = new ObjectMapper();
@@ -288,7 +300,9 @@ public class AuthorizationIssuerSecurityConfig {
         parameters.setObjectMapper(json);
         authorizations.setAuthorizationParametersMapper(parameters);
 
-        return new ContextAwareOAuth2AuthorizationService(authorizations, selectedContextProvider);
+        OAuth2AuthorizationService contextAware =
+                new ContextAwareOAuth2AuthorizationService(authorizations, selectedContextProvider);
+        return new RotatedIdTokenAuthorizationService(contextAware, grantFamilies);
     }
 
     private interface AuthorizationLongMixin {}

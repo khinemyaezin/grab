@@ -2,6 +2,7 @@ package com.identity.adapter.persistence.repository.jpa;
 
 import com.identity.adapter.persistence.entity.RoleDelegationRuleEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,4 +20,16 @@ public interface RoleDelegationRuleJpaRepository extends JpaRepository<RoleDeleg
             @Param("delegatorRoleCodes") Set<String> delegatorRoleCodes,
             @Param("delegatedRoleCode") String delegatedRoleCode
     );
+
+    @Modifying
+    @Query("""
+            delete from RoleDelegationRuleEntity rule
+            where rule.delegatorRole in (
+                select role from RoleEntity role where role.uuid = :roleUuid
+            )
+               or rule.delegatedRole in (
+                select role from RoleEntity role where role.uuid = :roleUuid
+            )
+            """)
+    void deleteByRoleUuid(@Param("roleUuid") String roleUuid);
 }

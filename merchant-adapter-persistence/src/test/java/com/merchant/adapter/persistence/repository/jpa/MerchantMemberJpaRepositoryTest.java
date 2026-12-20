@@ -22,6 +22,9 @@ class MerchantMemberJpaRepositoryTest extends RepositoryTestConfig {
     private MerchantMemberJpaRepository repository;
 
     @Autowired
+    private MerchantAccountJpaRepository merchantRepository;
+
+    @Autowired
     private EntityManager entityManager;
 
     private final Instant now = Instant.parse("2026-09-23T10:00:00Z");
@@ -58,6 +61,21 @@ class MerchantMemberJpaRepositoryTest extends RepositoryTestConfig {
                 repository.saveAndFlush(member("mem-2", "mer-1", "usr-1", "OPERATOR", MemberStatus.INVITED)));
     }
 
+    @Test
+    void existsByMerchantIdAndUserIdAndStatusIn_ignoresRemovedMembership() {
+        repository.saveAndFlush(member("mem-2", "mer-1", "usr-2", "STAFF", MemberStatus.REMOVED));
+
+        boolean activeOrInvited = repository.existsByMerchantIdAndUserIdAndStatusIn(
+                "mer-1", "usr-2", Set.of(MemberStatus.ACTIVE, MemberStatus.INVITED)
+        );
+        boolean firstMemberPresent = repository.existsByMerchantIdAndUserIdAndStatusIn(
+                "mer-1", "usr-1", Set.of(MemberStatus.ACTIVE, MemberStatus.INVITED)
+        );
+
+        assertThat(activeOrInvited).isFalse();
+        assertThat(firstMemberPresent).isTrue();
+    }
+
     private MerchantMemberEntity member(
             String uuid,
             String merchantId,
@@ -70,7 +88,6 @@ class MerchantMemberJpaRepositoryTest extends RepositoryTestConfig {
         entity.setMerchantId(merchantId);
         entity.setUserId(userId);
         entity.setRole(role);
-        entity.setAuthorities(Set.of("AUTH_1"));
         entity.setStatus(status);
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);

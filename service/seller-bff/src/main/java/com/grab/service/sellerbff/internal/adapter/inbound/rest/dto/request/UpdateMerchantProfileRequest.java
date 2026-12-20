@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 public record UpdateMerchantProfileRequest(
         @NotBlank @Size(max = 255)
         String legalName,
-        @NotBlank @Size(max = 255)
+        @Size(max = 255)
         String displayName,
         @Size(min = 2, max = 2)
         String registrationCountryCode,

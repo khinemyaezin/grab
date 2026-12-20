@@ -2,6 +2,8 @@ package com.grab.service.account.identity.internal.adapter.inbound.http;
 
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
 import com.grab.security.core.scope.RequireScope;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ChangeAccessStatusHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.GrantAccessHttpMapper;
@@ -30,6 +32,7 @@ import com.merchant.application.security.MerchantScopeManifest;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -92,14 +95,18 @@ public class AccessAssignmentHttpAdapter {
     })
     public ResponseEntity<AccessAssignmentHttpResponse> changeAssignmentStatus(
             @PathVariable String assignmentId,
-            @RequestBody ChangeAssignmentStatusHttpRequest request) {
+            @RequestBody ChangeAssignmentStatusHttpRequest request,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        AccessContext context = actor.accessContext();
+        String actorScopeKey = context == null ? null : context.scopeKey();
+        String actorScopeId = context == null ? null : context.scopeId();
         ChangeAssignmentStatusHttpRequest normalized = new ChangeAssignmentStatusHttpRequest(
                 assignmentId,
                 request.requestedStatus(),
-                request.actorScopeKey(),
-                request.actorScopeId(),
-                request.actorUserId(),
-                request.actorRoleCodes()
+                actorScopeKey,
+                actorScopeId,
+                actor.platformUserId(),
+                actor.roles()
         );
         ChangeAccessStatusCommand command = changeAccessStatusMapper.toCommand(normalized);
         AccessAssignmentResult result = commandBus.dispatch(command);
@@ -113,8 +120,10 @@ public class AccessAssignmentHttpAdapter {
     })
     public ResponseEntity<List<AccessAssignmentHttpResponse>> listAssignmentsForUser(
             @PathVariable String userId,
-            @RequestParam(required = false) String actorScopeKey,
-            @RequestParam(required = false) String actorScopeId) {
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        AccessContext context = actor.accessContext();
+        String actorScopeKey = context == null ? null : context.scopeKey();
+        String actorScopeId = context == null ? null : context.scopeId();
         ListAccessAssignmentsQuery query = listAssignmentsMapper.toQuery(userId, actorScopeKey, actorScopeId);
         List<AccessAssignmentResult> results = queryBus.dispatch(query);
         if (results == null || results.isEmpty()) {

@@ -73,11 +73,12 @@ public class MerchantAccount extends AggregateRoot<Id> {
             String displayName,
             Instant now
     ) {
+        MerchantName merchantName = new MerchantName(null, displayName);
         MerchantAccount merchant = new MerchantAccount(
                 id, applicantUserId,
                 type,
                 primaryMarketCountryCode,
-                new MerchantName(null, displayName),
+                merchantName,
                 null,
                 null,
                 null,
@@ -91,7 +92,7 @@ public class MerchantAccount extends AggregateRoot<Id> {
         );
         merchant.addEvent(new MerchantApplicationStartedEvent(
                 id.getValue(),
-                displayName,
+                merchantName.displayName(),
                 applicantUserId.getValue(),
                 MerchantStatus.DRAFT.name(),
                 applicantUserId.getValue(),
@@ -239,6 +240,20 @@ public class MerchantAccount extends AggregateRoot<Id> {
         return status == MerchantStatus.ACTIVE;
     }
 
+    public boolean canManageTeam() {
+        return isOperational() && type.supportsStaffManagement();
+    }
+
+    public void requireOperational() {
+        if (!isOperational()) {
+            MerchantDomainError error = new MerchantDomainError.MerchantNotOperational(
+                    getId().getValue(),
+                    status.name()
+            );
+            throw new MerchantDomainException(error, "Merchant account is not operational");
+        }
+    }
+
     public void requireSupportsTeamManagement() {
         if (!type.supportsStaffManagement()) {
             throw new MerchantDomainException(
@@ -246,6 +261,11 @@ public class MerchantAccount extends AggregateRoot<Id> {
                     "Casual C2C seller accounts do not support team management"
             );
         }
+    }
+
+    public void requireReadyForTeamManagement() {
+        requireOperational();
+        requireSupportsTeamManagement();
     }
 
     private void requireCompleteProfile() {

@@ -26,7 +26,11 @@ public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCas
         MerchantAccount merchant = find(command.merchantId());
         merchant.requireApplicant(command.applicantUserId());
 
-        MerchantName name = new MerchantName(command.legalName(), command.displayName());
+        String existingDisplayName = merchant.getName().displayName();
+        String resolvedDisplayName = isBlank(command.displayName())
+                ? existingDisplayName
+                : command.displayName();
+        MerchantName name = new MerchantName(command.legalName(), resolvedDisplayName);
         ContactInformation contact = new ContactInformation(command.contactEmail(), command.contactPhone());
 
         BusinessRegistration registration = registration(command, merchant.getType().requiresBusinessRegistration());
@@ -59,6 +63,15 @@ public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCas
     }
 
     private RegisteredAddress resolveRegisteredAddress(UpdateMerchantProfileCommand command, boolean required) {
+        boolean allBlank = isBlank(command.addressLine1())
+                && isBlank(command.addressLine2())
+                && isBlank(command.addressCity())
+                && isBlank(command.addressRegion())
+                && isBlank(command.addressPostalCode())
+                && isBlank(command.addressCountryCode());
+        if (allBlank && !required) {
+            return null;
+        }
         return new RegisteredAddress(
                 command.addressLine1(),
                 command.addressLine2(),

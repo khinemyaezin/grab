@@ -12,10 +12,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
-import org.hibernate.annotations.Check;
 
 import java.time.Instant;
 
@@ -41,9 +42,12 @@ public class AccessAssignmentEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
-    @JoinColumn(name = "role_id", nullable = false)
+    @ManyToOne(optional = true, fetch = FetchType.EAGER)
+    @JoinColumn(name = "role_id", nullable = true)
     private RoleEntity role;
+
+    @Column(name = "role_code", nullable = false)
+    private String roleCode;
 
     @Column(name = "scope_key", nullable = false)
     private String scopeKey;
@@ -66,4 +70,12 @@ public class AccessAssignmentEntity {
 
     @Column(name = "expires_at")
     private Instant expiresAt;
+
+    @PrePersist
+    @PreUpdate
+    void syncRoleCode() {
+        if (roleCode == null && role != null) {
+            roleCode = role.getCode();
+        }
+    }
 }

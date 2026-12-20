@@ -29,6 +29,7 @@ Load when adding a module, changing package layout, or wiring service dependenci
   - `seller-bff` depends on `framework`, `logger-slf4j`, downstream `*-http-contract` modules, and (as runtime broker transport assembly only, never imported in BFF source code) `redpanda-adapter` for consuming best-effort UI push streams via `framework.messaging` (`provided`-scoped `*-application` dependencies, if used for shared value/enum types, MUST be excluded from runtime packaging and NEVER used to bypass HTTP contracts).
   - **BFFs NEVER import domain `internal/` packages or domain JPA persistence adapters.**
   - **Domain services NEVER depend on BFFs (`seller-bff`) or expose public/HATEOAS APIs (`EntityModel`, `PagedModel`, `/api/...`).**
+  - **Bounded contexts NEVER share domain/application modules**: `{bc1}-domain` MUST NOT depend on `{bc2}-domain` or `{bc2}-application`; `{bc1}-application` MUST NOT depend on `{bc2}-domain` or `{bc2}-application`. Only technical primitives in `framework` are shared across contexts.
 
 ## Service & Module Boundaries
 
@@ -46,7 +47,7 @@ Load when adding a module, changing package layout, or wiring service dependenci
 
 ## Layer Contents
 
-- **Domain (`{name}-domain/`)**: Pure domain logic. No Spring, JPA, Jackson, or MapStruct annotations. Contains aggregates, entities, value objects, domain events, domain policies, and outbound write repository ports (`port/outbound/{Domain}Repository`).
+- **Domain (`{name}-domain/`)**: Pure domain logic. No Spring, JPA/Hibernate, Jackson, MapStruct, SLF4J, Lombok logging, Kafka, or AWS SDK dependencies. Contains `aggregate/` (roots & child entities), `valueobject/` (immutable records & domain enums), `event/` (domain event records implementing `Event`), `policy/` (stateless domain policies), `service/` (stateless domain services), `specification/` (pure domain predicates), `exception/` (sealed `*DomainError` interfaces), and `port/outbound/` (aggregate-root write repository ports `{Aggregate}Repository`). See `domain/*.md`.
 - **Application (`{name}-application/`)**: Inbound use case ports (`port/inbound/*UseCase`), use case services (`service/*Service`), outbound intra query ports (`port/outbound/*QueryPort`), outbound inter-service ports (`port/outbound/{TargetDomain}*Port`), application commands/queries, and read views (`model/read/*View`).
 - **Persistence Adapter (`{name}-adapter-persistence/`)**: Strictly INTRA-module persistence. Outbound persistence adapters (`adapter/*RepositoryAdapter`, `adapter/*QueryAdapter`, `adapter/*PersistenceExecutor`), JPA entities, Spring Data JPA repositories (`repository/jpa/*JpaRepository`), specifications (`specification/jpa/`), mappers/assemblers (`mapper/`), outbox entities/events (`outbox/`), and Spring bean configuration (`config/*PersistenceConfig`). Never contains cross-service or cross-module HTTP/adapter calls.
 - **Infrastructure (`storage-adapter-s3/`, `outbox-infrastructure/`, `outbox-redpanda-adapter/`, `scheduling-infrastructure/`, `manifest-adapter-persistence/`, `workflow-infrastructure/`, `redpanda-adapter/`)**: Technical platform adapters implementing `framework` ports.

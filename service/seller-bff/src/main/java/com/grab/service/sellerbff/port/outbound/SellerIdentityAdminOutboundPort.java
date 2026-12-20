@@ -1,64 +1,19 @@
 package com.grab.service.sellerbff.port.outbound;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Outbound port for User Admin, Role Governance, and Access Assignments in Seller Platform BFF.
+ * Outbound port for authenticated seller self-profile and access context switching.
  */
 public interface SellerIdentityAdminOutboundPort {
 
     Optional<UserProfileDetailOutboundResult> findCurrentUser();
 
-    RoleOutboundResult createRole(CreateRoleRecord request);
-
-    void grantAuthorityToRole(String roleCode, String authorityCode);
-
-    void revokeAuthorityFromRole(String roleCode, String authorityCode);
-
-    List<RoleOutboundResult> listRoles(String name, int page, int size);
-
-    List<RoleSearchOutboundResult> searchRoles(String name);
-
-    AccessAssignmentOutboundResult grantAccess(
-            GrantAccessRecord request,
-            String actorUserId,
-            String actorScopeKey,
-            String actorScopeId,
-            Set<String> actorRoles
-    );
-
-    AccessAssignmentOutboundResult changeAssignmentStatus(
-            String assignmentId,
-            String status,
-            String actorUserId,
-            String actorScopeKey,
-            String actorScopeId,
-            Set<String> actorRoles
-    );
-
-    List<AccessAssignmentOutboundResult> listAssignmentsForUser(String userId, String actorScopeKey, String actorScopeId);
-
     List<AccessContextOutboundResult> listCurrentUserContexts();
 
     SellerAuthOutboundResult switchAccessContext(String userId, String targetAssignmentId, String currentRefreshToken);
-
-    record CreateRoleRecord(
-            String code,
-            String name,
-            String description,
-            Set<String> authorityCodes
-    ) {}
-
-    record GrantAccessRecord(
-            String userId,
-            String roleCode,
-            String scopeKey,
-            String scopeId,
-            Instant expiresAt
-    ) {}
 
     record UserProfileDetailOutboundResult(
             String id,
@@ -75,35 +30,6 @@ public interface SellerIdentityAdminOutboundPort {
                 String status
         ) {}
     }
-
-    record RoleOutboundResult(
-            String code,
-            String name,
-            String description,
-            String kind,
-            boolean active,
-            boolean assignable,
-            Set<String> authorities
-    ) {}
-
-    record RoleSearchOutboundResult(
-            Long id,
-            String name,
-            String code
-    ) {}
-
-    record AccessAssignmentOutboundResult(
-            String id,
-            String userId,
-            String roleCode,
-            String scopeKey,
-            String scopeId,
-            String status,
-            String assignedBy,
-            String createdAt,
-            String updatedAt,
-            String expiresAt
-    ) {}
 
     record AccessContextOutboundResult(
             String assignmentId,

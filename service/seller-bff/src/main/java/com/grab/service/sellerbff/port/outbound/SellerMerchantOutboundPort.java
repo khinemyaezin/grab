@@ -3,6 +3,7 @@ package com.grab.service.sellerbff.port.outbound;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Seller Outbound Port for Merchant onboarding, storefronts, and team members.
@@ -37,11 +38,27 @@ public interface SellerMerchantOutboundPort {
 
     MerchantMemberOutboundResult acceptInvitation(String merchantId, String memberId, String actorId);
 
+    MerchantMemberOutboundResult acceptInvitationByToken(String invitationId, String acceptanceToken);
+
     MerchantMemberOutboundResult updateMemberRole(UpdateMemberRoleRecord record);
 
-    void removeMember(String merchantId, String memberId, String actorId);
+    MerchantMemberOutboundResult removeMember(String merchantId, String memberId, String actorId);
 
     List<MerchantMemberOutboundResult> listMembers(String merchantId);
+
+    List<MerchantInvitationOutboundResult> listMyPendingInvitations();
+
+    RoleOutboundResult createRole(String merchantId, CreateRoleRecord request);
+
+    RoleOutboundResult updateRole(String merchantId, String roleCode, UpdateRoleRecord request);
+
+    void removeRole(String merchantId, String roleCode, String scopeKey, String scopeId);
+
+    RolePageOutboundResult listRoles(
+            String merchantId, String name, int page, int size, String scopeKey, String scopeId
+    );
+
+    List<AuthorityOptionOutboundResult> listAssignableMerchantAuthorities(String merchantId);
 
     MerchantOutboundResult approveMerchant(String merchantId, String actorId);
 
@@ -102,8 +119,53 @@ public interface SellerMerchantOutboundPort {
             String merchantId,
             String actorId,
             String targetUserId,
+            String targetEmail,
             String role,
-            Instant expiresAt
+            Instant expiresAt,
+            String scopeKey,
+            String scopeId
+    ) {}
+
+    record CreateRoleRecord(
+            String code,
+            String name,
+            String description,
+            Set<String> authorityCodes,
+            String scopeKey,
+            String scopeId
+    ) {}
+
+    record UpdateRoleRecord(
+            String name,
+            String description,
+            boolean active,
+            Set<String> authorityCodes,
+            String scopeKey,
+            String scopeId
+    ) {}
+
+    record RoleOutboundResult(
+            String code,
+            String name,
+            String description,
+            String kind,
+            boolean active,
+            boolean assignable,
+            Set<String> authorities
+    ) {}
+
+    record RolePageOutboundResult(
+            List<RoleOutboundResult> content,
+            int page,
+            int size,
+            long totalElements
+    ) {}
+
+    record AuthorityOptionOutboundResult(
+            String code,
+            String moduleKey,
+            String name,
+            String description
     ) {}
 
     record UpdateMemberRoleRecord(
@@ -139,6 +201,7 @@ public interface SellerMerchantOutboundPort {
             String memberId,
             String merchantId,
             String userId,
+            String email,
             String role,
             String status,
             String invitedBy,
@@ -147,6 +210,35 @@ public interface SellerMerchantOutboundPort {
             Instant createdAt,
             Instant updatedAt,
             long version
+    ) {
+        public MerchantMemberOutboundResult(
+                String memberId,
+                String merchantId,
+                String userId,
+                String role,
+                String status,
+                String invitedBy,
+                Instant invitationExpiresAt,
+                Instant joinedAt,
+                Instant createdAt,
+                Instant updatedAt,
+                long version
+        ) {
+            this(memberId, merchantId, userId, null, role, status, invitedBy, invitationExpiresAt, joinedAt, createdAt, updatedAt, version);
+        }
+    }
+
+    record MerchantInvitationOutboundResult(
+            String memberId,
+            String merchantId,
+            String merchantDisplayName,
+            String merchantType,
+            String userId,
+            String role,
+            String status,
+            String invitedBy,
+            Instant invitationExpiresAt,
+            Instant createdAt
     ) {}
 
     record C2CApplicationOutboundResult(

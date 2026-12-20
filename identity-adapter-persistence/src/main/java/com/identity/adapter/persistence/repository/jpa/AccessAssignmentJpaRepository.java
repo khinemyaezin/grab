@@ -3,6 +3,7 @@ package com.identity.adapter.persistence.repository.jpa;
 import com.identity.adapter.persistence.entity.AccessAssignmentEntity;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -115,5 +116,23 @@ public interface AccessAssignmentJpaRepository extends JpaRepository<AccessAssig
 
     @EntityGraph(attributePaths = {"user", "role"})
     List<AccessAssignmentEntity> findByUser_UuidOrderByCreatedAt(String userId);
+
+    @Query("""
+            select (count(assignment) > 0) from AccessAssignmentEntity assignment
+            where assignment.role.uuid = :roleUuid
+              and assignment.status = com.identity.domain.enums.AccessAssignmentStatus.ACTIVE
+            """)
+    boolean existsActiveByRoleUuid(@Param("roleUuid") String roleUuid);
+
+    @Modifying
+    @Query("""
+            update AccessAssignmentEntity assignment
+            set assignment.role = null
+            where assignment.role in (
+                select role from RoleEntity role where role.uuid = :roleUuid
+            )
+              and assignment.status <> com.identity.domain.enums.AccessAssignmentStatus.ACTIVE
+            """)
+    void detachInactiveByRoleUuid(@Param("roleUuid") String roleUuid);
 }
 

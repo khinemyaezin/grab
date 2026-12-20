@@ -2,8 +2,10 @@ package com.identity.application.service;
 
 import com.grab.framework.id.impl.CommonId;
 import com.identity.application.model.read.AccessAssignmentView;
+import com.identity.application.model.read.AssignableAuthorityView;
 import com.identity.application.model.read.GetUserAccessContextsQuery;
 import com.identity.application.model.read.RoleListView;
+import com.identity.application.model.read.RoleSearchCriteria;
 import com.identity.application.model.read.RoleView;
 import com.identity.application.model.read.ScopeCatalogView;
 import com.identity.application.model.read.UserAccessContextsResult;
@@ -69,8 +71,13 @@ class GetUserAccessContextsServiceTest {
             }
 
             @Override
-            public Page<RoleListView> findAll(Pageable pageable) {
+            public Page<RoleListView> search(RoleSearchCriteria criteria, Pageable pageable) {
                 return Page.empty();
+            }
+
+            @Override
+            public List<RoleListView> findAllByScopeIsNullOrScope(String scopeKey, String scopeId) {
+                return List.of();
             }
 
             @Override
@@ -81,6 +88,16 @@ class GetUserAccessContextsServiceTest {
                         "MERCHANT_ADMIN", Set.of("ORDER_READ", "ORDER_WRITE"),
                         "STORE_MANAGER", Set.of("CATALOG_READ")
                 );
+            }
+
+            @Override
+            public List<AssignableAuthorityView> findActiveAuthoritiesByCodes(Set<String> authorityCodes) {
+                return List.of();
+            }
+
+            @Override
+            public List<AssignableAuthorityView> findAllActiveAuthorities() {
+                return List.of();
             }
         };
 

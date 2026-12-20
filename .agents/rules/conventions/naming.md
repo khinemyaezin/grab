@@ -27,11 +27,18 @@ Load when naming a new type, package, or test method.
 | Command record | `{Action}{Entity}Command` | `{name}-application/.../model/write/` |
 | Query record | `Get{Entity}Query` / `List{Entities}Query` | `{name}-application/.../model/read/` |
 | Command/Query Handler | `{Action}{Entity}CommandHandler` / `{Action}{Entity}QueryHandler` | `service/{group}/{group}-service/.../{domain}/internal/command\|query/handler/` |
+| Aggregate Root | `{Entity}` (extends `AggregateRoot<Id>`) | `{name}-domain/.../aggregate/` |
+| Child Entity | `{ChildEntity}` (extends `Entity<Id>`) | `{name}-domain/.../aggregate/` or `.../entity/` |
+| Value Object | `{Concept}` (immutable `record` or enum) | `{name}-domain/.../valueobject/` |
+| Domain Event | `{Entity}{PastTenseVerb}Event` (`record` implementing `Event`) | `{name}-domain/.../event/` |
+| Domain Service | `{Capability}Service` (stateless pure logic) | `{name}-domain/.../service/` |
+| Domain Specification | `{Rule}Spec` (implements `framework.specification.Specification<T>`) | `{name}-domain/.../specification/` |
+| Domain Error | `{Bc}DomainError` (`sealed interface` with `record` subtypes) | `{name}-domain/.../exception/` |
 | Domain Policy | `{Capability}Policy` | `{name}-domain/.../policy/` |
-| Application Policy | `{Capability}Policy` | `service/{group}/{group}-service/.../{domain}/internal/policy/` |
+| Application Policy | `{Capability}Policy` | `service/{group}/{group}-service/.../{domain}/internal/policy/` (or `{name}-application/.../policy/` if framework-free) |
 | Inbound use case port | `{Action}{Entity}UseCase` | `{name}-application/.../port/inbound/` |
 | Use case service | `{Action}{Entity}Service` | `{name}-application/.../service/` |
-| Outbound Intra write port (Domain Repository) | `{Domain}Repository` | `{name}-domain/.../port/outbound/` |
+| Outbound Intra write port (Domain Repository) | `{Aggregate}Repository` (one per aggregate root) | `{name}-domain/.../port/outbound/` |
 | Outbound Intra read port (Application Query) | `{Domain}QueryPort` | `{name}-application/.../port/outbound/` |
 | Outbound Inter port (Application ACL Port) | `{TargetDomain}{Capability}Port` | `{name}-application/.../port/outbound/` |
 | Persistence write adapter (Intra only) | `{Domain}RepositoryAdapter` | `{name}-adapter-persistence/.../adapter/` |

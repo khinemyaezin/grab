@@ -75,10 +75,11 @@ public class AccessAssignmentQueryAdapter implements AccessAssignmentQueryPort {
                 && !entity.getExpiresAt().isAfter(at)) {
             effective = AccessAssignmentStatus.EXPIRED;
         }
+        String roleCode = entity.getRole() != null ? entity.getRole().getCode() : entity.getRoleCode();
         return new AccessAssignmentView(
                 entity.getUuid(),
                 entity.getUser().getUuid(),
-                entity.getRole().getCode(),
+                roleCode,
                 entity.getScopeKey(),
                 entity.getScopeId(),
                 stored,

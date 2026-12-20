@@ -10,8 +10,8 @@ Load when creating or changing command/query handlers, or deciding who may use p
 - Register with the service-scoped CQRS bus (`@Qualifier("{group}CommandBus")` / `@Qualifier("{group}QueryBus")`).
 - Implement both `handle(...)` and `getCommandType()` / `getQueryType()`.
 - Act as CQRS adapters: demarcate the module transaction boundary, adapt Command/Query records, and delegate execution to the appropriate inbound `*UseCase.execute(...)` port (or orchestrate application ports in engine services like `workflow-service`).
-- Command handlers / use cases inject domain write port `{Domain}Repository`.
-- Query handlers / use cases for list/search/paged reads inject application query port `{Domain}QueryPort`. See `outbound/persistence.md`.
+- Command use cases (or handlers in engine services) inject domain write port `{Aggregate}Repository` (one per aggregate root).
+- Query use cases/handlers inject application query port `{Domain}QueryPort` (never `{Aggregate}Repository`). See `outbound/persistence.md`.
 - Cascade work by dispatching another command/query via the service's scoped `CommandBus` / `QueryBus` (typically from an event listener), or by calling policies and ports within the use case orchestration.
 
 ### BFF CQRS Handlers (`service/{bff}/.../internal/command|query/handler/`)
@@ -21,7 +21,7 @@ Load when creating or changing command/query handlers, or deciding who may use p
 
 ## MUST NOT
 
-- Embed business rules inline in the handler. Business rules belong in domain aggregates, domain policies, or use case services.
+- Embed business rules inline in the handler or use case service. Business rules belong in value objects, aggregates, domain services, and policies (R13–R14).
 - Call another handler directly.
 - Register handlers with a CQRS bus belonging to a different service group.
 - Inject Spring Data `*JpaRepository` or concrete `*Adapter` classes directly. Handlers/use cases inject port interfaces only.

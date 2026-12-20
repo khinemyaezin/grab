@@ -11,12 +11,13 @@ import com.identity.domain.aggregate.Role;
 import com.identity.domain.aggregate.SecurityCatalog;
 import com.identity.domain.aggregate.User;
 import com.identity.domain.exception.IdentityDomainValidationException;
-import com.identity.domain.policy.RoleDelegationPolicy;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.port.outbound.UserRepository;
 import com.identity.domain.security.CatalogScope;
+import com.identity.domain.service.RoleCatalogDomainService;
+import com.identity.domain.valueobject.AccessScope;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +38,6 @@ class GrantAccessServiceTest {
     @Mock UserRepository users;
     @Mock RoleRepository roles;
     @Mock AccessAssignmentRepository assignments;
-    @Mock RoleDelegationPolicy delegation;
     @Mock IdGenerator ids;
     @Mock ScopeOwnershipPort ownership;
     @Mock SecurityCatalogRepository catalogs;
@@ -49,9 +49,13 @@ class GrantAccessServiceTest {
         var userId = new CommonId("user");
         command = new GrantAccessCommand(userId, "MANAGER", "inventory.location", "location-1", null,
                 new CommonId("actor"), "merchant.account", "merchant-1", Set.of("OWNER"));
-        service = new GrantAccessService(users, roles, assignments, delegation, ids, ownership, catalogs);
+        service = new GrantAccessService(
+                users, roles, assignments, ids, ownership, catalogs, null, new RoleCatalogDomainService()
+        );
         when(users.findById(userId)).thenReturn(Optional.of(mock(User.class)));
-        when(roles.findByCode("MANAGER")).thenReturn(Optional.of(mock(Role.class)));
+        Role managerRole = mock(Role.class);
+        lenient().when(managerRole.getCode()).thenReturn("MANAGER");
+        when(roles.findByCode("MANAGER")).thenReturn(Optional.of(managerRole));
         when(catalogs.loadForUpdate()).thenReturn(catalog(Lifecycle.ACTIVE));
     }
 
@@ -69,7 +73,6 @@ class GrantAccessServiceTest {
         when(assignments.save(any(AccessAssignment.class))).thenAnswer(invocation -> invocation.getArgument(0));
         var result = service.execute(command);
         assertThat(result.scopeId()).isEqualTo("location-1");
-        verify(delegation).requireCanDelegate(Set.of("OWNER"), "MANAGER");
     }
 
     @Test

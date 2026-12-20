@@ -14,5 +14,7 @@ public abstract class RoleEntityMapper {
     @Mapping(ignore = true, target = "id")
     @Mapping(ignore = true, target = "authorities")
     @Mapping(source = "id", target = "uuid")
+    @Mapping(expression = "java(source.getScope() == null ? null : source.getScope().key().value())", target = "scopeKey")
+    @Mapping(expression = "java(source.getScope() == null ? null : source.getScope().scopeId())", target = "scopeId")
     public abstract void toEntity(Role source, @MappingTarget RoleEntity destination);
 }

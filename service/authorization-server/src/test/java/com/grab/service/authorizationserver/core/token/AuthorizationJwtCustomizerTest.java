@@ -13,6 +13,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -23,6 +24,7 @@ import org.springframework.security.oauth2.server.authorization.token.JwtEncodin
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -195,5 +197,35 @@ class AuthorizationJwtCustomizerTest {
         assertThat(builtClaims.<String>getClaim("given_name")).isEqualTo("John");
         assertThat(builtClaims.<String>getClaim("family_name")).isEqualTo("Doe");
         assertThat(builtClaims.<String>getClaim("name")).isEqualTo("John Doe");
+    }
+
+    @Test
+    void preservesSidClaimOnRefreshedIdToken() {
+        Instant now = Instant.now();
+        OidcIdToken previousIdToken = new OidcIdToken(
+                "previous-id-token", now.minusSeconds(300), now.plusSeconds(300),
+                Map.of("sub", "iam-user-3", "sid", "session-xyz-123"));
+        OAuth2Authorization authorization = OAuth2Authorization.withRegisteredClient(registeredClient)
+                .principalName("iam-user-3")
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .token(previousIdToken)
+                .build();
+
+        JwsHeader.Builder jwsHeader = JwsHeader.with(() -> "RS256");
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder();
+
+        JwtEncodingContext context = JwtEncodingContext.with(jwsHeader, claims)
+                .registeredClient(registeredClient)
+                .principal(UsernamePasswordAuthenticationToken.authenticated("iam-user-3", null, List.of()))
+                .authorization(authorization)
+                .authorizedScopes(Set.of("openid"))
+                .tokenType(new OAuth2TokenType(OidcParameterNames.ID_TOKEN))
+                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
+                .build();
+
+        customizer.customize(context);
+
+        JwtClaimsSet builtClaims = context.getClaims().build();
+        assertThat(builtClaims.<String>getClaim("sid")).isEqualTo("session-xyz-123");
     }
 }

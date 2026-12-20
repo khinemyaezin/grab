@@ -1,14 +1,19 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
+import com.grab.service.contract.http.account.identity.RolePageHttpResponse;
 import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
+import com.grab.service.contract.http.account.merchant.InviteMemberHttpRequest;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.MerchantHttpClientMapper;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.BusinessMerchantApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.C2CApplicationOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.InviteMemberRecord;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantInvitationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RolePageOutboundResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -131,6 +136,102 @@ class MerchantHttpClientAdapterTest {
         assertThat(uri.getPath()).isEqualTo("/internal/v1/merchants/me");
     }
 
+    @Test
+    void listMyPendingInvitationsAndInviteMemberByEmailUseDedicatedContracts() {
+        AtomicReference<ClientRequest> captured = new AtomicReference<>();
+        MerchantHttpClientAdapter adapter = createAdapter(captured, """
+                [
+                  {
+                    "memberId": "mem-9",
+                    "merchantId": "mer-9",
+                    "merchantDisplayName": "Store 9",
+                    "merchantType": "THIRD_PARTY",
+                    "userId": "plat-1",
+                    "role": "STAFF",
+                    "status": "INVITED",
+                    "invitedBy": "owner-9",
+                    "invitationExpiresAt": "2026-12-20T00:00:00Z",
+                    "createdAt": "2026-12-15T00:00:00Z"
+                  }
+                ]
+                """);
+
+        List<MerchantInvitationOutboundResult> invitations = adapter.listMyPendingInvitations();
+        assertThat(invitations).hasSize(1);
+        assertThat(captured.get().method()).isEqualTo(HttpMethod.GET);
+        assertThat(captured.get().url().getPath()).isEqualTo("/internal/v1/merchants/invitations/me");
+
+        AtomicReference<ClientRequest> inviteCaptured = new AtomicReference<>();
+        MerchantHttpClientAdapter inviteAdapter = createAdapter(inviteCaptured, """
+                {
+                  "memberId": "mem-1",
+                  "merchantId": "mer-1",
+                  "userId": "plat-1",
+                  "email": "staff@grab.test",
+                  "role": "STAFF",
+                  "status": "INVITED",
+                  "invitedBy": "owner-1",
+                  "invitationExpiresAt": null,
+                  "joinedAt": null,
+                  "createdAt": "2026-12-13T00:00:00Z",
+                  "updatedAt": "2026-12-13T00:00:00Z",
+                  "version": 0
+                }
+                """);
+        MerchantMemberOutboundResult invited = inviteAdapter.inviteMember(
+                new InviteMemberRecord("mer-1", "owner-1", null, "staff@grab.test", "STAFF", null, "merchant.account", "mer-1")
+        );
+        assertThat(invited.memberId()).isEqualTo("mem-1");
+        assertThat(inviteCaptured.get().method()).isEqualTo(HttpMethod.POST);
+        assertThat(inviteCaptured.get().url().getPath()).isEqualTo("/internal/v1/merchants/mer-1/members");
+
+        AtomicReference<ClientRequest> acceptCaptured = new AtomicReference<>();
+        MerchantHttpClientAdapter acceptAdapter = createAdapter(acceptCaptured, """
+                {
+                  "memberId": "mem-2",
+                  "merchantId": "mer-1",
+                  "userId": "plat-2",
+                  "email": "staff@grab.test",
+                  "role": "STAFF",
+                  "status": "ACTIVE",
+                  "invitedBy": "owner-1",
+                  "invitationExpiresAt": null,
+                  "joinedAt": "2026-12-16T00:00:00Z",
+                  "createdAt": "2026-12-16T00:00:00Z",
+                  "updatedAt": "2026-12-16T00:00:00Z",
+                  "version": 1
+                }
+                """);
+        MerchantMemberOutboundResult accepted = acceptAdapter.acceptInvitationByToken(null, "tok-abc");
+        assertThat(accepted.status()).isEqualTo("ACTIVE");
+        assertThat(acceptCaptured.get().method()).isEqualTo(HttpMethod.POST);
+        assertThat(acceptCaptured.get().url().getPath()).isEqualTo("/internal/v1/merchants/invitations/accept");
+    }
+
+    @Test
+    void listAndRemoveMerchantRolesForwardScopeQueryParams() {
+        AtomicReference<ClientRequest> captured = new AtomicReference<>();
+        MerchantHttpClientAdapter adapter = createAdapter(captured, """
+                {
+                  "content": [],
+                  "page": 0,
+                  "size": 20,
+                  "totalElements": 0
+                }
+                """);
+
+        RolePageOutboundResult listed = adapter.listRoles("mer-1", "cash", 0, 20, "merchant.account", "mer-1");
+        assertThat(listed.content()).isEmpty();
+        assertThat(captured.get().method()).isEqualTo(HttpMethod.GET);
+        assertThat(captured.get().url().getPath()).isEqualTo("/internal/v1/merchants/mer-1/roles");
+        assertThat(captured.get().url().getQuery()).contains("scopeKey=merchant.account").contains("scopeId=mer-1");
+
+        adapter.removeRole("mer-1", "CASHIER", "merchant.account", "mer-1");
+        assertThat(captured.get().method()).isEqualTo(HttpMethod.DELETE);
+        assertThat(captured.get().url().getPath()).isEqualTo("/internal/v1/merchants/mer-1/roles/CASHIER");
+        assertThat(captured.get().url().getQuery()).contains("scopeKey=merchant.account").contains("scopeId=mer-1");
+    }
+
     private static MerchantHttpClientAdapter createAdapter(AtomicReference<ClientRequest> captured, String jsonBody) {
         ExchangeFunction exchangeFunction = request -> {
             captured.set(request);
@@ -147,6 +248,13 @@ class MerchantHttpClientAdapterTest {
         WebClientExecutor executor = new WebClientExecutor();
         MerchantHttpClientMapper mapper = mock(MerchantHttpClientMapper.class);
         Instant now = Instant.parse("2026-12-13T00:00:00Z");
+        MerchantInvitationOutboundResult invitationResult = new MerchantInvitationOutboundResult(
+                "mem-9", "mer-9", "Store 9", "THIRD_PARTY", "plat-1", "STAFF", "INVITED", "owner-9", now, now
+        );
+        when(mapper.toInvitationResultList(any())).thenReturn(List.of(invitationResult));
+        when(mapper.toInviteMemberRequest(any())).thenReturn(
+                new InviteMemberHttpRequest("mer-1", "owner-1", null, "staff@grab.test", "STAFF", null, "merchant.account", "mer-1")
+        );
         MerchantOutboundResult merchantResult = new MerchantOutboundResult(
                 "mer-1", "C2C", "DRAFT", "Legal Co", "Display Co", now, now
         );
@@ -169,6 +277,8 @@ class MerchantHttpClientAdapterTest {
         when(mapper.toMemberResult(any(MemberHttpResponse.class))).thenReturn(memberResult);
         when(mapper.toC2CResult(any(C2CApplicationHttpResponse.class))).thenReturn(c2cResult);
         when(mapper.toBusinessResult(any(BusinessMerchantApplicationHttpResponse.class))).thenReturn(businessResult);
+        when(mapper.toRolePageResult(any(RolePageHttpResponse.class)))
+                .thenReturn(new RolePageOutboundResult(List.of(), 0, 20, 0L));
         return new MerchantHttpClientAdapter(webClient, executor, mapper);
     }
 }

@@ -42,7 +42,7 @@ class SellerSessionControllerTest {
 
     @Test
     void selectContextStoresPendingAssignmentAndRedirects() {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/identity/session/contexts/assign-42/select");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/identity/session/access-assignments/assign-42/selection");
 
         ResponseEntity<Void> response = controller.selectContext("assign-42", request);
 
@@ -55,7 +55,7 @@ class SellerSessionControllerTest {
 
     @Test
     void switchContextPostClearsPendingAssignmentAndRedirects() {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/identity/session/contexts/switch");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/identity/session/access-assignments/selection");
 
         ResponseEntity<Void> response = controller.switchContext(request);
 
@@ -68,7 +68,7 @@ class SellerSessionControllerTest {
 
     @Test
     void switchContextGetClearsPendingAssignmentAndRedirects() {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/identity/session/contexts/switch");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/identity/session/access-assignments/selection");
 
         ResponseEntity<Void> response = controller.switchContextGet(request);
 

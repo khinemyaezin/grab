@@ -11,6 +11,9 @@ import java.util.Optional;
 
 public interface MerchantAccountRepository {
     Optional<MerchantAccount> findById(Id id);
+    default Optional<MerchantAccount> findByIdForUpdate(Id id) {
+        return findById(id);
+    }
     List<MerchantAccount> findByApplicantUserId(Id applicantUserId);
     List<MerchantAccount> findByStatus(MerchantStatus status);
     boolean existsOpenApplication(Id applicantUserId, MerchantType type);

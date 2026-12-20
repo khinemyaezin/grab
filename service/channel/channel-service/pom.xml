@@ -64,6 +64,10 @@
         </dependency>
         <dependency>
             <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>archunit-rules</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
             <artifactId>logger-slf4j</artifactId>
             <version>${project.version}</version>
         </dependency>

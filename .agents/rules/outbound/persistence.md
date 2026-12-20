@@ -48,7 +48,8 @@ Separate write and query concerns into distinct ports and adapters:
 - Implements domain outbound port `{Domain}Repository` (aggregates in / aggregates out).
 - Resides in `com.{name}.adapter.persistence.adapter`.
 - Injects `{Domain}JpaRepository` + mapper/assembler, `DomainEventProducer`, and `PersistenceExecutor`.
-- Used by command use cases and command handlers. Query handlers use it only when loading a full aggregate for a single-get that maps from domain.
+- Used strictly by command use cases (and command handlers in engine services). Query handlers and query use cases MUST NOT inject `{Domain}Repository` or load full aggregates; all reads go through `{Domain}QueryPort` returning view projections.
+- Pulls domain events from the aggregate via `pullEvents()` and dispatches them to `DomainEventProducer` inside the same local transaction.
 
 ---
 
@@ -92,7 +93,7 @@ Separate write and query concerns into distinct ports and adapters:
 
 ## 8. Handler and Use Case Usage
 
-- Command handlers / use cases -> domain write port `{Domain}Repository` only.
-- Query handlers / use cases (list/search/paged) -> application query port `{Domain}QueryPort` only.
+- Command handlers / use cases -> domain write port `{Aggregate}Repository` only (one per aggregate root, never child entities).
+- Query handlers / use cases (all reads: single-get, list, search, paged) -> application query port `{Domain}QueryPort` only.
 - Handlers and use cases MUST NOT inject `{Domain}JpaRepository`, `EntityManager`, or concrete `*Adapter` classes directly.
 - Controllers, HTTP adapters, BFF services, mappers, assemblers, and policies MUST NOT use any repository, port, or persistence adapter.

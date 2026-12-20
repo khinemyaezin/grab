@@ -17,37 +17,46 @@ import static org.springframework.http.HttpMethod.PUT;
 final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConfigurer {
     @Override
     public void configure(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry access) {
-        access.requestMatchers(GET, "/api/v1/merchants",
-                        "/api/v1/merchants/root",
-                        "/api/v1/merchants/applications/c2c",
-                        "/api/v1/merchants/applications/business",
-                        "/api/v1/merchants/applications/{applicationId}")
+        access.requestMatchers(GET, "/api/v1/onboarding",
+                        "/api/v1/onboarding/applications",
+                        "/api/v1/onboarding/applications/b2c",
+                        "/api/v1/onboarding/applications/c2c",
+                        "/api/v1/merchants",
+                        "/api/v1/merchants/{merchantId}")
                 .authenticated();
-        access.requestMatchers(HEAD, "/api/v1/merchants",
-                        "/api/v1/merchants/root",
-                        "/api/v1/merchants/applications/c2c",
-                        "/api/v1/merchants/applications/business",
-                        "/api/v1/merchants/applications/{applicationId}")
+        access.requestMatchers(HEAD, "/api/v1/onboarding",
+                        "/api/v1/onboarding/applications",
+                        "/api/v1/onboarding/applications/b2c",
+                        "/api/v1/onboarding/applications/c2c",
+                        "/api/v1/merchants",
+                        "/api/v1/merchants/{merchantId}")
                 .authenticated();
-        access.requestMatchers(POST, "/api/v1/merchants/applications",
-                        "/api/v1/merchants/applications/c2c",
-                        "/api/v1/merchants/applications/business",
-                        "/api/v1/merchants/applications/{applicationId}/submit")
+        access.requestMatchers(POST, "/api/v1/onboarding/applications",
+                        "/api/v1/onboarding/applications/b2c",
+                        "/api/v1/onboarding/applications/c2c")
                 .authenticated();
-        access.requestMatchers(GET, "/api/v1/merchants/{merchantId}")
+        access.requestMatchers(PATCH, "/api/v1/merchants/{merchantId}")
                 .authenticated();
-        access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}")
-                .authenticated();
-        access.requestMatchers(PATCH, "/api/v1/merchants/{merchantId}/profile")
-                .authenticated();
-        access.requestMatchers(GET, "/api/v1/merchants/{merchantId}/members")
+        access.requestMatchers(GET, "/api/v1/merchants/{merchantId}/roles",
+                        "/api/v1/merchants/{merchantId}/roles/authorities")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_READ);
+        access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}/roles",
+                        "/api/v1/merchants/{merchantId}/roles/authorities")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_READ);
+        access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/roles/**")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_WRITE);
+        access.requestMatchers(PUT, "/api/v1/merchants/{merchantId}/roles/**")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_WRITE);
+        access.requestMatchers(DELETE, "/api/v1/merchants/{merchantId}/roles/**")
+                .hasAuthority(IdentityAuthorityManifest.ROLE_WRITE);
+        access.requestMatchers(GET, "/api/v1/merchants/{merchantId}/members",
+                        "/api/v1/merchants/{merchantId}/members/{memberId}")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_READ);
-        access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}/members")
+        access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}/members",
+                        "/api/v1/merchants/{merchantId}/members/{memberId}")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_READ);
-        access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/members/invite")
-                .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_WRITE);
-        access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/members/{memberId}/accept")
-                .authenticated();
+        access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/access-invitations")
+                .hasAuthority(IdentityAuthorityManifest.ACCESS_INVITATION_WRITE);
         access.requestMatchers(PATCH, "/api/v1/merchants/{merchantId}/members/{memberId}/role")
                 .hasAuthority(IdentityAuthorityManifest.ACCESS_ASSIGNMENT_WRITE);
         access.requestMatchers(DELETE, "/api/v1/merchants/{merchantId}/members/{memberId}")

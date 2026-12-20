@@ -11,7 +11,12 @@ import java.util.Set;
 @Getter
 @Setter
 @Entity
-@Table(name = "roles")
+@Table(
+        name = "roles",
+        indexes = {
+                @Index(name = "idx_roles_scope", columnList = "scope_key, scope_id")
+        }
+)
 public class RoleEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -20,8 +25,14 @@ public class RoleEntity {
     @Column(nullable = false, unique = true)
     private String uuid;
 
-    @Column(nullable = false, unique = true, updatable = false)
+    @Column(nullable = false, updatable = false)
     private String code;
+
+    @Column(name = "scope_key")
+    private String scopeKey;
+
+    @Column(name = "scope_id")
+    private String scopeId;
 
     @Column(nullable = false)
     private String name;

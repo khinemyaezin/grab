@@ -19,13 +19,10 @@ public class SellerAuthRootController {
         RepresentationModel<?> model = new RepresentationModel<>();
         model.add(SellerDiscoveryApiLinks.authRoot().withSelfRel());
 
+        model.add(SellerSessionApiLinks.getSession());
         model.add(authLinks.browserLogin());
-        model.add(authLinks.logout());
-        model.add(authLinks.csrf());
         model.add(authLinks.register());
-
-        model.add(SellerSessionApiLinks.getProfile());
-        model.add(SellerSessionApiLinks.listContexts());
+        model.add(authLinks.csrf());
 
         return ResponseEntity.ok(model);
     }

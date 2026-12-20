@@ -6,6 +6,7 @@ public record MerchantMemberView(
         String memberId,
         String merchantId,
         String userId,
+        String email,
         String role,
         String status,
         String invitedBy,
@@ -28,8 +29,26 @@ public record MerchantMemberView(
             Instant joinedAt,
             Instant createdAt,
             Instant updatedAt,
+            long version,
+            String accessProvisioningStatus,
+            String accessProvisioningError
+    ) {
+        this(memberId, merchantId, userId, null, role, status, invitedBy, invitationExpiresAt, joinedAt, createdAt, updatedAt, version, accessProvisioningStatus, accessProvisioningError);
+    }
+
+    public MerchantMemberView(
+            String memberId,
+            String merchantId,
+            String userId,
+            String role,
+            String status,
+            String invitedBy,
+            Instant invitationExpiresAt,
+            Instant joinedAt,
+            Instant createdAt,
+            Instant updatedAt,
             long version
     ) {
-        this(memberId, merchantId, userId, role, status, invitedBy, invitationExpiresAt, joinedAt, createdAt, updatedAt, version, null, null);
+        this(memberId, merchantId, userId, null, role, status, invitedBy, invitationExpiresAt, joinedAt, createdAt, updatedAt, version, null, null);
     }
 }

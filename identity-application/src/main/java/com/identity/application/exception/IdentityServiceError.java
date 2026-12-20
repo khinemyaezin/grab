@@ -20,7 +20,9 @@ public sealed interface IdentityServiceError extends MessageSource permits
         IdentityServiceError.AccessContextSelectionRequired,
         IdentityServiceError.AccessContextSelectionInvalid,
         IdentityServiceError.AccessInvitationNotFound,
-        IdentityServiceError.InvalidCredentials {
+        IdentityServiceError.AccessInvitationExists,
+        IdentityServiceError.InvalidCredentials,
+        IdentityServiceError.AuthorityDelegationForbidden {
 
 
     record EmailExists(String email) implements IdentityServiceError {
@@ -271,6 +273,27 @@ public sealed interface IdentityServiceError extends MessageSource permits
         }
     }
 
+    record AccessInvitationExists(String inviteeEmail, String scopeKey, String scopeId) implements IdentityServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.CONFLICT;
+        }
+
+        @Override
+        public String code() {
+            return "idt.service.access_invitation.exists";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of(
+                    "inviteeEmail", inviteeEmail,
+                    "scopeKey", scopeKey,
+                    "scopeId", scopeId
+            );
+        }
+    }
+
     record InvalidCredentials() implements IdentityServiceError {
         @Override
         public ErrorCategory kind() {
@@ -285,6 +308,23 @@ public sealed interface IdentityServiceError extends MessageSource permits
         @Override
         public Map<String, Object> args() {
             return Map.of();
+        }
+    }
+
+    record AuthorityDelegationForbidden(String authority) implements IdentityServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.FORBIDDEN;
+        }
+
+        @Override
+        public String code() {
+            return "idt.service.role.authority_delegation_forbidden";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("authority", authority);
         }
     }
 

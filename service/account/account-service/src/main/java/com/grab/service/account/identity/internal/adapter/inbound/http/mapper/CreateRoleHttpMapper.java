@@ -11,7 +11,15 @@ import org.mapstruct.Mapper;
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class CreateRoleHttpMapper {
 
-    public abstract CreateRoleCommand toCommand(CreateRoleHttpRequest request);
+    public CreateRoleCommand toCommand(CreateRoleHttpRequest request) {
+        return new CreateRoleCommand(
+                request.roleCode(),
+                request.name(),
+                request.description(),
+                null,
+                request.authorityCodes()
+        );
+    }
 
     public abstract RoleItemHttpResponse toResponse(RoleResult result);
 }

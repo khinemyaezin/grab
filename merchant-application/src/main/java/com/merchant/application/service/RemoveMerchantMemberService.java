@@ -6,87 +6,96 @@ import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.write.MerchantMemberResult;
 import com.merchant.application.model.write.RemoveMerchantMemberCommand;
 import com.merchant.application.port.inbound.RemoveMerchantMemberUseCase;
+import com.merchant.application.port.outbound.IdentityAccessInvitationPort;
+import com.merchant.application.port.outbound.IdentityAccessInvitationPort.CancelInvitationRequest;
+import com.merchant.application.port.outbound.IdentityAccessInvitationPort.InvitationEntry;
+import com.merchant.application.security.MerchantAdminAccessProfile;
+import com.merchant.application.security.MerchantScopeManifest;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
-import com.merchant.domain.exception.MerchantDomainError;
-import com.merchant.domain.exception.MerchantDomainException;
-import com.merchant.domain.policy.MerchantOwnershipPolicy;
+import com.merchant.domain.enums.MemberStatus;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
+import com.merchant.domain.service.MerchantTeamGovernanceService;
+import com.merchant.domain.valueobject.MerchantRole;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
+import java.util.Optional;
+import java.util.Set;
 
 @RequiredArgsConstructor
 public class RemoveMerchantMemberService implements RemoveMerchantMemberUseCase {
     private final MerchantAccountRepository merchants;
     private final MerchantMemberRepository members;
-    private final MerchantOwnershipPolicy ownershipPolicy;
+    private final MerchantTeamGovernanceService teamGovernance;
+    private final IdentityAccessInvitationPort invitationPort;
 
     @Override
     public MerchantMemberResult execute(RemoveMerchantMemberCommand command) {
-        MerchantAccount merchant = merchants.findById(command.merchantId())
-                .orElseThrow(() -> notFound(command.merchantId()));
+        Id merchantId = command.merchantId();
+        MerchantAccount merchant = merchants.findByIdForUpdate(merchantId)
+                .orElseThrow(() -> notFound(merchantId));
+        merchant.requireReadyForTeamManagement();
 
-        MerchantMember member = members.findById(command.memberId())
-                .orElseThrow(() -> memberNotFound(command.memberId()));
-
-        if (!member.getMerchantId().equals(command.merchantId())) {
-            throw new MerchantDomainException(
-                    new MerchantDomainError.ApplicantAccessForbidden(command.merchantId().getValue()),
-                    "Member does not belong to specified merchant"
-            );
+        Optional<MerchantMember> memberOptional = members.findById(command.memberId());
+        if (memberOptional.isEmpty()) {
+            return cancelPendingInvitation(merchant, command);
         }
 
-        requireCanRemove(merchant, command.actorId(), member);
+        MerchantMember member = memberOptional.get();
+        member.requireBelongsTo(merchantId);
 
-        if (member.isAdmin()) {
-            long activeAdminCount = members.countActiveAdmins(command.merchantId());
-            ownershipPolicy.requireNotSoleAdmin(member, activeAdminCount);
-        }
+        Optional<MerchantMember> actorMember = members.findByMerchantIdAndUserId(merchantId, command.actorId());
+        teamGovernance.authorizeMemberRemoval(merchant, command.actorId(), actorMember, member);
 
-        member.remove(Instant.now());
+        long activeAdminCount = members.countActiveAdmins(merchantId);
+        member.remove(activeAdminCount, Instant.now());
         MerchantMember saved = members.save(member);
         return MerchantMemberResult.from(saved);
     }
 
-    private void requireCanRemove(MerchantAccount merchant, Id actorId, MerchantMember targetMember) {
-        // Self-removal is allowed (leaving the merchant)
-        if (targetMember.getUserId().equals(actorId)) {
-            return;
-        }
-
-        if (merchant.isApplicant(actorId)) {
-            return;
-        }
-
-        MerchantMember actorMember = members.findByMerchantIdAndUserId(merchant.getId(), actorId)
-                .filter(m -> m.getStatus().isActive())
-                .orElseThrow(() -> unauthorized(actorId, "REMOVE_MEMBER"));
-
-        if (!actorMember.getRole().canManage(targetMember.getRole())) {
-            throw unauthorized(actorId, "REMOVE_MEMBER_" + targetMember.getRole().name());
-        }
+    private MerchantMemberResult cancelPendingInvitation(
+            MerchantAccount merchant,
+            RemoveMerchantMemberCommand command
+    ) {
+        Id merchantId = merchant.getId();
+        Optional<MerchantMember> actorMember = members.findByMerchantIdAndUserId(merchantId, command.actorId());
+        MerchantRole actorRole = teamGovernance.authorizeInvitationCancellation(merchant, command.actorId(), actorMember);
+        Set<String> actorRoles = command.actorRoleCodes() != null && !command.actorRoleCodes().isEmpty()
+                ? command.actorRoleCodes()
+                : Set.of(MerchantAdminAccessProfile.toRoleCode(actorRole.name()));
+        CancelInvitationRequest cancelRequest = new CancelInvitationRequest(
+                command.memberId().getValue(),
+                MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+                merchantId.getValue(),
+                actorRoles
+        );
+        InvitationEntry cancelled = invitationPort.cancelInvitation(cancelRequest);
+        Instant now = Instant.now();
+        Instant createdAt = cancelled.createdAt() != null ? cancelled.createdAt() : now;
+        return new MerchantMemberResult(
+                cancelled.invitationId(),
+                merchantId.getValue(),
+                null,
+                cancelled.inviteeEmail(),
+                cancelled.roleCode(),
+                MemberStatus.REMOVED.name(),
+                cancelled.invitedBy(),
+                cancelled.expiresAt(),
+                null,
+                createdAt,
+                now,
+                0L,
+                null,
+                null
+        );
     }
 
-    private MerchantServiceException notFound(Id merchantId) {
+    private static MerchantServiceException notFound(Id merchantId) {
         return new MerchantServiceException(
                 new MerchantServiceError.MerchantNotFound(merchantId.getValue()),
                 "Merchant account not found"
-        );
-    }
-
-    private MerchantServiceException memberNotFound(Id memberId) {
-        return new MerchantServiceException(
-                new MerchantServiceError.MemberNotFound(memberId.getValue()),
-                "Merchant member not found"
-        );
-    }
-
-    private MerchantServiceException unauthorized(Id actorId, String operation) {
-        return new MerchantServiceException(
-                new MerchantServiceError.UnauthorizedMemberOperation(actorId.getValue(), operation),
-                "Actor is not authorized for operation: " + operation
         );
     }
 }

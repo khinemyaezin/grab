@@ -23,8 +23,11 @@ public class InviteSellerMerchantMemberCommandHandler
                 command.merchantId(),
                 command.actorId(),
                 command.targetUserId(),
+                command.targetEmail(),
                 command.role(),
-                command.expiresAt()
+                command.expiresAt(),
+                command.scopeKey(),
+                command.scopeId()
         );
         return outboundPort.inviteMember(record);
     }

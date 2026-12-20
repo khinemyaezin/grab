@@ -70,6 +70,26 @@ public class ContextSelectionService {
         return toSelectedContext(matched, platformUserId);
     }
 
+    public boolean isSelectedContextLive(String iamUserId, SelectedContext selected) {
+        if (selected == null || selected.onboarding()) {
+            return true;
+        }
+        String assignmentId = selected.assignmentId();
+        if (assignmentId == null || assignmentId.isBlank()) {
+            return true;
+        }
+        if (iamUserId == null || iamUserId.isBlank()) {
+            return false;
+        }
+        List<IamAccessContext> available = getOrSyncContexts(iamUserId);
+        for (IamAccessContext context : available) {
+            if (assignmentId.equals(context.assignmentId()) && Objects.equals(selected.role(), context.role())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Optional<SelectedContext> resolveAutomaticOrRequested(String iamUserId, String requestedAssignmentId) {
         Optional<IamUser> userOptional = users.findById(iamUserId);
         IamUser user = userOptional.orElse(null);

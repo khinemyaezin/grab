@@ -29,7 +29,8 @@ Each standalone service configures a dedicated `DataSource` (`{group}DataSource`
   - Write: `@{Module}Transactional` (e.g. `@IdentityTransactional`, `@CatalogTransactional`, `@CartTransactional`)
   - Read: `@{Module}ReadTransactional` (read-only optimization)
 - Demarcate transactions on **CQRS Handlers** (`CommandHandler` / `QueryHandler`) and inbound/outbound persistence or inbox adapters only.
-- The handler or adapter demarcates the transactional unit of work; business decisions inside that unit belong to aggregates and policies.
+- Each transaction SHOULD mutate **at most one aggregate root** (`domain/aggregates.md`). Propagate side effects to other aggregates via domain/integration events and the Transactional Outbox pattern.
+- The handler or adapter demarcates the transactional unit of work; business decisions inside that unit belong to value objects, aggregates, domain services, and policies.
 - Annotate outbound HTTP adapter methods invoked within a transactional flow with `@{Module}Transactional(propagation = Propagation.NOT_SUPPORTED)` (or execute HTTP I/O outside DB transactions) so remote calls do not hold database connections open.
 
 ## MUST NOT

@@ -12,6 +12,8 @@ public record AccessInvitationChangedEvent(
         String roleCode,
         String scopeKey,
         String scopeId,
+        Id invitedBy,
+        Id acceptedBy,
         InvitationStatus previousStatus,
         InvitationStatus currentStatus,
         Instant occurredAt

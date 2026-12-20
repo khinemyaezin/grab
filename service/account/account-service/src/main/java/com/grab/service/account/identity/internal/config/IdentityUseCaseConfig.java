@@ -9,7 +9,10 @@ import com.identity.application.port.inbound.ChangeAccessStatusUseCase;
 import com.identity.application.port.inbound.ChangeUserStatusUseCase;
 import com.identity.application.port.inbound.CreateAccessInvitationUseCase;
 import com.identity.application.port.inbound.CreateRoleUseCase;
+import com.identity.application.port.inbound.FindUserByEmailUseCase;
+import com.identity.application.port.inbound.FindUsersByIdsUseCase;
 import com.identity.application.port.inbound.EnsureSecurityCatalogStateUseCase;
+import com.identity.application.port.inbound.ListAuthoritiesByCodesUseCase;
 import com.identity.application.port.inbound.GetRoleDeclarationStatusUseCase;
 import com.identity.application.port.inbound.GetSecurityCatalogStatusUseCase;
 import com.identity.application.port.inbound.GetUserAccessContextsUseCase;
@@ -19,6 +22,9 @@ import com.identity.application.port.inbound.GrantAccessUseCase;
 import com.identity.application.port.inbound.IdentityLookupUseCase;
 import com.identity.application.port.inbound.ListAccessAssignmentsUseCase;
 import com.identity.application.port.inbound.ListAccessContextsUseCase;
+import com.identity.application.port.inbound.ListPendingAccessInvitationsByEmailUseCase;
+import com.identity.application.port.inbound.ListPendingAccessInvitationsByScopeUseCase;
+import com.identity.application.port.inbound.ListRolesByScopeUseCase;
 import com.identity.application.port.inbound.ListRolesUseCase;
 import com.identity.application.port.inbound.ListUsersUseCase;
 import com.identity.application.port.inbound.LinkExternalIdentityUseCase;
@@ -26,19 +32,21 @@ import com.identity.application.port.inbound.ListWaitingRoleDeclarationsUseCase;
 import com.identity.application.port.inbound.ListWaitingSecurityManifestCandidatesUseCase;
 import com.identity.application.port.inbound.LoginUseCase;
 import com.identity.application.port.inbound.LogoutUseCase;
-import com.identity.application.port.inbound.ManageAuthorityUseCase;
 import com.identity.application.port.inbound.ProvisionExternalUserUseCase;
 import com.identity.application.port.inbound.RefreshTokenUseCase;
 import com.identity.application.port.inbound.RegisterRoleDeclarationUseCase;
 import com.identity.application.port.inbound.RegisterUseCase;
+import com.identity.application.port.inbound.RemoveRoleUseCase;
 import com.identity.application.port.inbound.ReplaceAccessUseCase;
 import com.identity.application.port.inbound.RevalidateSecurityManifestUseCase;
 import com.identity.application.port.inbound.RevokeSessionsByScopeUseCase;
 import com.identity.application.port.inbound.SearchRolesUseCase;
 import com.identity.application.port.inbound.SwitchAccessContextUseCase;
 import com.identity.application.port.inbound.UpdateExternalUserUseCase;
+import com.identity.application.port.inbound.UpdateRoleUseCase;
 import com.identity.application.port.inbound.UpdateScopeDisplayUseCase;
 import com.identity.application.port.outbound.AccessAssignmentQueryPort;
+import com.identity.application.port.outbound.AccessInvitationQueryPort;
 import com.identity.application.port.outbound.EventDeliveryIdPort;
 import com.identity.application.port.outbound.IdentityLookupQueryPort;
 import com.identity.application.port.outbound.RoleDeclarationQueryPort;
@@ -54,7 +62,10 @@ import com.identity.application.service.ChangeAccessStatusService;
 import com.identity.application.service.ChangeUserStatusService;
 import com.identity.application.service.CreateAccessInvitationService;
 import com.identity.application.service.CreateRoleService;
+import com.identity.application.service.FindUserByEmailService;
+import com.identity.application.service.FindUsersByIdsService;
 import com.identity.application.service.EnsureSecurityCatalogStateService;
+import com.identity.application.service.ListAuthoritiesByCodesService;
 import com.identity.application.service.GetExternalUserService;
 import com.identity.application.service.GetRoleDeclarationStatusService;
 import com.identity.application.service.GetSecurityCatalogStatusService;
@@ -64,6 +75,9 @@ import com.identity.application.service.GrantAccessService;
 import com.identity.application.service.IdentityLookupService;
 import com.identity.application.service.ListAccessAssignmentsService;
 import com.identity.application.service.ListAccessContextsService;
+import com.identity.application.service.ListPendingAccessInvitationsByEmailService;
+import com.identity.application.service.ListPendingAccessInvitationsByScopeService;
+import com.identity.application.service.ListRolesByScopeService;
 import com.identity.application.service.ListRolesService;
 import com.identity.application.service.ListUsersService;
 import com.identity.application.service.LinkExternalIdentityService;
@@ -71,36 +85,36 @@ import com.identity.application.service.ListWaitingRoleDeclarationsService;
 import com.identity.application.service.ListWaitingSecurityManifestCandidatesService;
 import com.identity.application.service.LoginService;
 import com.identity.application.service.LogoutService;
-import com.identity.application.service.ManageAuthorityService;
 import com.identity.application.service.ProvisionExternalUserService;
 import com.identity.application.service.RefreshTokenService;
 import com.identity.application.service.RegisterRoleDeclarationService;
 import com.identity.application.service.RegisterSecurityManifestService;
 import com.identity.application.service.RegisterService;
+import com.identity.application.service.RemoveRoleService;
 import com.identity.application.service.ReplaceAccessService;
 import com.identity.application.service.RevalidateSecurityManifestService;
 import com.identity.application.service.RevokeSessionsByScopeService;
 import com.identity.application.service.SearchRolesService;
 import com.identity.application.service.SwitchAccessContextService;
 import com.identity.application.service.UpdateExternalUserService;
+import com.identity.application.service.UpdateRoleService;
 import com.identity.application.service.UpdateScopeDisplayService;
-import com.identity.domain.policy.RoleDelegationPolicy;
-import com.identity.domain.policy.impl.RoleAdministrationPolicy;
-import com.identity.domain.policy.impl.RuleBasedRoleDelegationPolicy;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.AuthorityRepository;
+import com.identity.domain.port.outbound.ExternalIdentityRepository;
 import com.identity.domain.port.outbound.RoleDeclarationRepository;
-import com.identity.domain.port.outbound.RoleDelegationRuleRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
 import com.identity.domain.port.outbound.SecurityManifestInboxRepository;
 import com.identity.domain.port.outbound.SecurityManifestRevisionRepository;
 import com.identity.domain.port.outbound.SessionStore;
 import com.identity.domain.port.outbound.UserRepository;
-import com.identity.domain.port.outbound.ExternalIdentityRepository;
+import com.identity.domain.service.AccessInvitationDomainService;
+import com.identity.domain.service.AccessReplacementDomainService;
 import com.identity.domain.service.InvitationTokenService;
 import com.identity.domain.service.PasswordHasher;
+import com.identity.domain.service.RoleCatalogDomainService;
 import com.identity.domain.service.TokenLifeCycle;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -117,13 +131,18 @@ public class IdentityUseCaseConfig {
     }
 
     @Bean
-    public RoleDelegationPolicy roleDelegationPolicy(RoleDelegationRuleRepository rules) {
-        return new RuleBasedRoleDelegationPolicy(rules);
+    public RoleCatalogDomainService roleCatalogDomainService() {
+        return new RoleCatalogDomainService();
     }
 
     @Bean
-    public RoleAdministrationPolicy roleAdministrationPolicy(AuthorityRepository authorities) {
-        return new RoleAdministrationPolicy(authorities);
+    public AccessInvitationDomainService accessInvitationDomainService() {
+        return new AccessInvitationDomainService();
+    }
+
+    @Bean
+    public AccessReplacementDomainService accessReplacementDomainService() {
+        return new AccessReplacementDomainService();
     }
 
     @Bean
@@ -142,30 +161,43 @@ public class IdentityUseCaseConfig {
             IdGenerator ids,
             UserRepository users,
             SessionStore sessions,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            RoleCatalogDomainService roleCatalogService,
+            AccessInvitationDomainService invitationDomainService
     ) {
         return new AcceptAccessInvitationService(
-                catalogs, invitations, assignments, roles, invitationTokens, ids, users, sessions);
+                catalogs,
+                invitations,
+                assignments,
+                roles,
+                invitationTokens,
+                ids,
+                users,
+                sessions,
+                roleCatalogService,
+                invitationDomainService
+        );
     }
 
     @Bean
     public CancelAccessInvitationUseCase cancelAccessInvitationUseCase(
             AccessInvitationRepository invitations,
-            RoleDelegationPolicy delegationPolicy,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            AccessInvitationDomainService invitationDomainService,
+            ScopeOwnershipPort scopeOwnershipPort
     ) {
-        return new CancelAccessInvitationService(catalogs, invitations, delegationPolicy);
+        return new CancelAccessInvitationService(catalogs, invitations, invitationDomainService, scopeOwnershipPort);
     }
 
     @Bean
     public ChangeAccessStatusUseCase changeAccessStatusUseCase(
             AccessAssignmentRepository assignments,
             SessionStore sessions,
-            RoleDelegationPolicy delegationPolicy,
             UserRepository users,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            ScopeOwnershipPort scopeOwnershipPort
     ) {
-        return new ChangeAccessStatusService(catalogs, assignments, sessions, delegationPolicy, users);
+        return new ChangeAccessStatusService(catalogs, assignments, sessions, users, scopeOwnershipPort);
     }
 
     @Bean
@@ -194,21 +226,48 @@ public class IdentityUseCaseConfig {
             RoleRepository roles,
             UserRepository users,
             AccessInvitationRepository invitations,
-            RoleDelegationPolicy delegationPolicy,
             InvitationTokenService invitationTokens,
             IdGenerator ids,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            RoleCatalogDomainService roleCatalogService,
+            AccessInvitationDomainService invitationDomainService,
+            ScopeOwnershipPort scopeOwnershipPort
     ) {
-        return new CreateAccessInvitationService(catalogs, roles, users, invitations, delegationPolicy, invitationTokens, ids);
+        return new CreateAccessInvitationService(
+                catalogs,
+                roles,
+                users,
+                invitations,
+                invitationTokens,
+                ids,
+                roleCatalogService,
+                invitationDomainService,
+                scopeOwnershipPort
+        );
+    }
+
+    @Bean
+    public ListPendingAccessInvitationsByEmailUseCase listPendingAccessInvitationsByEmailUseCase(
+            AccessInvitationQueryPort queryPort
+    ) {
+        return new ListPendingAccessInvitationsByEmailService(queryPort);
+    }
+
+    @Bean
+    public ListPendingAccessInvitationsByScopeUseCase listPendingAccessInvitationsByScopeUseCase(
+            AccessInvitationQueryPort queryPort
+    ) {
+        return new ListPendingAccessInvitationsByScopeService(queryPort);
     }
 
     @Bean
     public CreateRoleUseCase createRoleUseCase(
             RoleRepository roleRepository,
-            RoleAdministrationPolicy roleAdministrationPolicy,
+            AuthorityRepository authorityRepository,
+            RoleCatalogDomainService roleCatalogService,
             IdGenerator idGenerator
     ) {
-        return new CreateRoleService(roleRepository, roleAdministrationPolicy, idGenerator);
+        return new CreateRoleService(roleRepository, authorityRepository, roleCatalogService, idGenerator);
     }
 
     @Bean
@@ -217,23 +276,19 @@ public class IdentityUseCaseConfig {
     }
 
     @Bean
-    public ScopeOwnershipPort scopeOwnershipPort() {
-        return (actorScopeKey, actorScopeId, targetScopeKey, targetScopeId) -> actorScopeKey.equals(targetScopeKey);
-    }
-
-    @Bean
     public GrantAccessUseCase grantAccessUseCase(
             UserRepository users,
             RoleRepository roles,
             AccessAssignmentRepository assignments,
-            RoleDelegationPolicy delegationPolicy,
             IdGenerator ids,
             ScopeOwnershipPort scopeOwnershipPort,
             SecurityCatalogRepository catalogs,
-            SessionStore sessions
+            SessionStore sessions,
+            RoleCatalogDomainService roleCatalogService
     ) {
         return new GrantAccessService(
-                users, roles, assignments, delegationPolicy, ids, scopeOwnershipPort, catalogs, sessions);
+                users, roles, assignments, ids, scopeOwnershipPort, catalogs, sessions, roleCatalogService
+        );
     }
 
     @Bean
@@ -281,11 +336,27 @@ public class IdentityUseCaseConfig {
     }
 
     @Bean
-    public ManageAuthorityUseCase manageAuthorityUseCase(
+    public UpdateRoleUseCase updateRoleUseCase(
             RoleRepository roleRepository,
-            RoleAdministrationPolicy roleAdministrationPolicy
+            AuthorityRepository authorityRepository,
+            RoleCatalogDomainService roleCatalogService
     ) {
-        return new ManageAuthorityService(roleRepository, roleAdministrationPolicy);
+        return new UpdateRoleService(roleRepository, authorityRepository, roleCatalogService);
+    }
+
+    @Bean
+    public RemoveRoleUseCase removeRoleUseCase(
+            RoleRepository roleRepository,
+            AccessAssignmentRepository accessAssignmentRepository,
+            AccessInvitationRepository accessInvitationRepository,
+            RoleCatalogDomainService roleCatalogService
+    ) {
+        return new RemoveRoleService(
+                roleRepository,
+                accessAssignmentRepository,
+                accessInvitationRepository,
+                roleCatalogService
+        );
     }
 
     @Bean
@@ -338,13 +409,16 @@ public class IdentityUseCaseConfig {
     public ReplaceAccessUseCase replaceAccessUseCase(
             UserRepository users,
             RoleRepository roles,
-            AuthorityRepository authorities,
             AccessAssignmentRepository assignments,
             SessionStore sessions,
             IdGenerator ids,
-            SecurityCatalogRepository catalogs
+            SecurityCatalogRepository catalogs,
+            RoleCatalogDomainService roleCatalogService,
+            AccessReplacementDomainService accessReplacementService
     ) {
-        return new ReplaceAccessService(users, roles, authorities, assignments, sessions, ids, catalogs);
+        return new ReplaceAccessService(
+                users, roles, assignments, sessions, ids, catalogs, roleCatalogService, accessReplacementService
+        );
     }
 
     @Bean
@@ -432,6 +506,26 @@ public class IdentityUseCaseConfig {
             IdGenerator idGenerator
     ) {
         return new GetExternalUserService(users, externalIdentities, idGenerator);
+    }
+
+    @Bean
+    public FindUserByEmailUseCase findUserByEmailUseCase(UserQueryPort userQueryPort) {
+        return new FindUserByEmailService(userQueryPort);
+    }
+
+    @Bean
+    public FindUsersByIdsUseCase findUsersByIdsUseCase(UserQueryPort userQueryPort) {
+        return new FindUsersByIdsService(userQueryPort);
+    }
+
+    @Bean
+    public ListRolesByScopeUseCase listRolesByScopeUseCase(RoleQueryPort roleQueryPort) {
+        return new ListRolesByScopeService(roleQueryPort);
+    }
+
+    @Bean
+    public ListAuthoritiesByCodesUseCase listAuthoritiesByCodesUseCase(RoleQueryPort roleQueryPort) {
+        return new ListAuthoritiesByCodesService(roleQueryPort);
     }
 }
 
