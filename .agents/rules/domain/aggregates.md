@@ -1,16 +1,95 @@
-# R13. Domain Aggregates
+# R13. Domain Aggregates & Entities
 
-Load when changing domain models, invariants, or domain events.
+Load when creating, modifying, or reviewing domain aggregates, aggregate roots, child entities, invariants, or domain lifecycle methods.
+
+## Framework Base Types & Purity
+
+- Aggregate roots extend `com.grab.framework.domain.AggregateRoot<Id>`.
+- Child entities inside an aggregate boundary extend `com.grab.framework.domain.Entity<Id>`.
+- Both use framework `Id` (`com.grab.framework.id.Id`) for identity (`equals`/`hashCode` is identity-based via `Entity`).
+- Keep `{bc}-domain` framework-agnostic: NO Spring, JPA/Hibernate, Jackson, MapStruct, SLF4J, Lombok logging (`@Slf4j` / `lombok.extern..`), Kafka/Redpanda, or AWS SDK imports/annotations.
+- Lombok `@Getter` is permitted for read-only accessors (matching `framework.domain.AggregateRoot` and `Entity`). Do NOT use `@Setter`, `@Data`, or `@Builder` on aggregates or entities when it bypasses invariant checks.
+
+## Package Layout in `{bc}-domain`
+
+Standardize new domain modules (and align existing ones when refactoring) under `com.{bc}.domain`:
+
+- `aggregate/` — Aggregate root classes (and aggregate-local child entities, or `entity/` if a module already separates them).
+- `valueobject/` — Immutable value objects and domain enums.
+- `event/` — Internal domain event `record`s implementing `com.grab.framework.domain.Event`.
+- `policy/` — Pure, stateless domain business rule policies.
+- `service/` — Pure, stateless domain services spanning multiple aggregates or value objects.
+- `specification/` — Pure domain predicates implementing `com.grab.framework.specification.Specification<T>`.
+- `exception/` — Sealed `*DomainError` interfaces and `*DomainValidationException` subtypes.
+- `port/outbound/` — Aggregate-root write repository interfaces (`{Aggregate}Repository`).
+
+## Boundary & Consistency Rules
+
+- **One Aggregate Per Transaction**: Each command transaction MUST mutate at most one aggregate root. Propagate side effects to other aggregates (same or different bounded context) asynchronously via domain/integration events.
+- **Identity-Only Cross-Aggregate References**: Reference other aggregates (even inside the same bounded context) strictly by `Id` (for example `Id merchantId`, `Id categoryId`), never by direct Java object reference.
+- **Root Is the Only Entry Point**: External callers MUST load, mutate, and persist only the aggregate root. Child entities MUST NOT be exposed for independent mutation or persisted through their own repository.
+- **Encapsulation**:
+  - Route every state mutation through intention-revealing domain methods reflecting ubiquitous language (e.g. `publish()`, `suspend()`, `activateVariant(...)`, not `setStatus(...)`).
+  - Never expose public setters that mutate invariant-bearing fields.
+  - Return unmodifiable views/copies of internal collections (`Collections.unmodifiableList(...)` / `List.copyOf(...)`).
+- **Creation vs. Reconstitution**:
+  - Use static factory methods (e.g. `create(...)`) for new domain instances: validate all creation invariants and record creation domain events via `addEvent(...)`.
+  - Use explicit reconstitution factories or constructors (e.g. `reconstitute(...)` / `restore(...)`) when persistence mappers rebuild existing state from storage: do NOT emit creation events during reconstitution.
+- **Domain Events**: Accumulate state-change facts inside aggregate methods via `addEvent(Event)`. Persistence write adapters drain them via `pullEvents()` (never `getDomainEvents()`). See `domain/events.md`.
+- **Errors**: Throw domain exceptions carrying sealed `{Bc}DomainError` records (`com.grab.framework.exception.MessageSource`) for violated business invariants.
+
+## Responsibility Split (Single Source of Truth)
+
+| Rule Type | Owner |
+|---|---|
+| Self-validating concept without identity | Value Object (`domain/value-objects.md`) |
+| Consistency invariant of a single aggregate | Aggregate Root / Child Entity (`domain/aggregates.md`) |
+| Reusable / cross-aggregate stateless decision rule | Domain Policy (`domain/policies.md`) or Domain Service (`domain/domain-services.md`) |
+| Business rule requiring actor/security/session context | Application Policy (`domain/policies.md`) |
+| Workflow/use-case sequencing & port calls (no business rules) | Use Case Service (`{bc}-application/.../service/`) |
+| Transaction demarcation & CQRS adaptation (no business rules) | CQRS Handler (`inbound/handlers.md`) |
 
 ## MUST
 
-- Stay framework-agnostic. No Spring, JPA, or MapStruct annotations.
-- Route all state mutations through aggregate methods that enforce invariants.
-- Accumulate domain events via `addEvent()`, pull via `pullEvents()`.
-- Keep aggregates non-anemic. Invariants live on the aggregate.
-- Put reusable / cross-cutting decision rules in domain policies, or domain services when stateful coordination is required.
-- Handlers orchestrate aggregates + policies inside a transaction.
+- Extend `AggregateRoot<Id>` for roots and `Entity<Id>` for child entities.
+- Reference other aggregates solely by `Id`.
+- Enforce all state invariants inside aggregate methods, value objects, or domain policies before mutating state.
+- Accumulate domain events via `addEvent()` and pull them via `pullEvents()`.
+- Use ubiquitous language names for aggregate methods and domain transitions.
 
 ## MUST NOT
 
-- Put business rules in handlers.
+- Add Spring, JPA/Hibernate, Jackson, MapStruct, SLF4J, Lombok logging, Kafka, or AWS SDK dependencies to `{bc}-domain`.
+- Reference another aggregate root directly as a field or hold mutable references to external aggregates.
+- Expose public setters (`@Setter` / `set*`) or mutable internal collections on aggregates or child entities.
+- Hold repositories, query ports, HTTP clients, or any I/O dependency inside aggregates or entities.
+- Mutate multiple aggregate roots inside a single command transaction as a routine pattern (use events / sagas instead).
+- Put business rules in CQRS handlers, use case services, controllers, HTTP adapters, or mappers.
+- Emit creation domain events when reconstituting aggregates from persistence.
+
+## Good vs. Bad Example
+
+```java
+// BAD: public setter, cross-aggregate object reference, no invariant or event
+@Setter
+public class Product extends AggregateRoot<Id> {
+    private Category category;
+    private ProductStatus status;
+}
+
+// GOOD: ID-only reference, invariant-enforcing transition, unmodifiable exposure, event recorded
+public class Product extends AggregateRoot<Id> {
+    private final Id merchantId;
+    private Id categoryId;
+    private ProductStatus status;
+
+    public void publish(boolean hasActiveVariant) {
+        if (!hasActiveVariant) {
+            throw new CatalogDomainValidationException(new ProductActivationRequiresActiveVariants());
+        }
+        ProductStatus previousStatus = this.status;
+        this.status = ProductStatus.ACTIVE;
+        addEvent(new ProductStatusChangedEvent(getId(), previousStatus, this.status));
+    }
+}
+```

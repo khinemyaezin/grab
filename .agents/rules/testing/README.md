@@ -20,7 +20,7 @@ Testing in this repository mirrors the **Hexagonal / Clean Architecture + CQRS +
 - **Framework**: JUnit 5 + AssertJ.
 - **Rules**:
   - **ZERO Spring Context**: Never annotate domain tests with `@SpringBootTest`, `@ExtendWith(SpringExtension.class)`, or any Spring framework class.
-  - Test aggregate invariants, business policies, value object immutability, validation, and domain event publication (`getDomainEvents()`).
+  - Test aggregate invariants, value object validation & immutability, domain services, domain specifications, business policies, encapsulation (no unguarded mutation), and domain event publication (`pullEvents()` / `getEvents()`, never emitted during reconstitution).
   - Execution speed MUST be sub-millisecond per test.
 
 ### 2. Application Layer (`{bc}-application`)

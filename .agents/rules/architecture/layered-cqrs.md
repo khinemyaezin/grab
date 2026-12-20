@@ -14,9 +14,9 @@ Load when adding or changing an HTTP endpoint, BFF orchestration, internal servi
 | Internal HTTP Mapper | `service/{group}/{group}-service/.../adapter/inbound/http/mapper/*HttpMapper` | Single-operation MapStruct abstract class handling one command/query operation via `toCommand(...)` / `toQuery(...)` and `toResponse(...)`. |
 | CQRS Handler | `service/{group}/{group}-service/.../command/handler/` and `query/handler/` | CQRS adapter: `@Component` implementing `CommandHandler<C,R>` / `QueryHandler<Q,R>` with module transactional annotation (`@{Module}Transactional` / `@{Module}ReadTransactional`); delegates to inbound `*UseCase.execute(...)`. |
 | Service CQRS Bus | `service/{group}/{group}-service/.../internal/config/{Group}BusConfig.java` | Group-scoped `CommandBus` and `QueryBus` bean definitions filtering handlers within the service package. |
-| Use Case | `{bc}-application/port/inbound/*UseCase` + `{bc}-application/service/*Service` | Framework-agnostic use case orchestration. Wired via `{Domain}UseCaseConfig`. |
-| Policy | `{name}-domain/.../policy/` or `{group}-service/.../internal/policy/` | Encodes domain or application business rules. See `domain/policies.md`. |
-| Domain | `{name}-domain/` | Pure domain aggregates and entities. Framework-agnostic. Outbound write ports: `port/outbound/{Domain}Repository`. |
+| Use Case | `{bc}-application/port/inbound/*UseCase` + `{bc}-application/service/*Service` | Framework-agnostic use case orchestration (loads aggregates, invokes policies/domain services, persists via ports; no business rules). Wired via `{Domain}UseCaseConfig`. |
+| Policy | `{name}-domain/.../policy/`, `{name}-application/.../policy/`, or `{group}-service/.../{module}/internal/policy/` | Encodes stateless domain or application business rules. See `domain/policies.md`. |
+| Domain | `{name}-domain/` | Pure domain aggregates, child entities, value objects, stateless domain services, specifications, domain events, sealed domain errors, and aggregate-root write ports (`port/outbound/{Aggregate}Repository`). Framework-agnostic. |
 | Application | `{name}-application/` | Commands, queries, inbound/outbound ports, read models, use case services. |
 | Persistence Adapter | `{bc}-adapter-persistence/` | Outbound persistence adapters, Spring Data JPA repositories, Criteria Specifications, outbox entities. Targets isolated module schema. |
 
@@ -62,7 +62,7 @@ sequenceDiagram
 2. **BFF CQRS Dispatch**: BFF service maps the REST DTO and dispatches on `sellerCommandBus` / `sellerQueryBus` to a BFF handler, which calls `*OutboundPort` -> `*HttpClientAdapter`.
 3. **Internal HTTP Call**: `*HttpClientAdapter` calls the target domain service's `/internal/v1/...` endpoint using `*-http-contract` records over `WebClient`.
 4. **Domain Service Inbound Adapter**: `*HttpAdapter` invokes its single-operation `*HttpMapper` (`toCommand` / `toQuery`) and dispatches via the service's scoped `{group}CommandBus` / `{group}QueryBus`.
-5. **CQRS Handler & Use Case**: Handler demarcates the module's transactional boundary (`@IdentityTransactional`, `@CatalogTransactional`, etc.) and executes inbound `*UseCase`.
+5. **CQRS Handler & Use Case**: Handler demarcates the module's transactional boundary (`@IdentityTransactional`, `@CatalogTransactional`, etc.) and executes inbound `*UseCase`. The use case orchestrates domain aggregates, value objects, domain services, and policies (ideally mutating at most one aggregate root per transaction).
 6. **Persistence**: UseCase loads/saves aggregate via `{Domain}Repository` or reads view via `{Domain}QueryPort` against the module's isolated schema.
 7. **Response Assembly**: Domain service returns `*HttpResponse`; BFF maps it to a persona-tailored Response DTO and assembles HATEOAS `EntityModel` / `PagedModel`.
 
