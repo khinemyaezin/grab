@@ -398,11 +398,10 @@ public class IdentityUseCaseConfig {
     @Bean
     public RegisterUseCase registerUseCase(
             UserRepository users,
-            AccessAssignmentRepository accessAssignments,
             PasswordHasher passwordHasher,
             IdGenerator idGenerator
     ) {
-        return new RegisterService(users, accessAssignments, passwordHasher, idGenerator);
+        return new RegisterService(users, passwordHasher, idGenerator);
     }
 
     @Bean

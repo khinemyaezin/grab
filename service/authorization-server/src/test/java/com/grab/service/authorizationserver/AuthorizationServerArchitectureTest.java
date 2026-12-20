@@ -40,4 +40,55 @@ class AuthorizationServerArchitectureTest {
                 .allowEmptyShould(true);
         rule.check(classes);
     }
+
+    @Test
+    void authServerDomain_mustBeFrameworkFree() {
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
+        ArchRule rule = ArchRuleDefinition.noClasses()
+                .that().resideInAPackage("..authorizationserver.domain..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(
+                        "org.springframework..",
+                        "jakarta.servlet..",
+                        "org.hibernate..",
+                        "jakarta.persistence..",
+                        "com.fasterxml.jackson..",
+                        "..authorizationserver.application..",
+                        "..authorizationserver.adapter.."
+                )
+                .allowEmptyShould(true);
+        rule.check(classes);
+    }
+
+    @Test
+    void authServerApplication_mustNotDependOnWebServletJdbcOrAdapters() {
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
+        ArchRule rule = ArchRuleDefinition.noClasses()
+                .that().resideInAPackage("..authorizationserver.application..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(
+                        "org.springframework.web..",
+                        "org.springframework.jdbc..",
+                        "org.springframework.security.web..",
+                        "jakarta.servlet..",
+                        "..authorizationserver.adapter.."
+                )
+                .allowEmptyShould(true);
+        rule.check(classes);
+    }
+
+    @Test
+    void authServerInboundWebAdapters_mustNotDependOnRepositoriesOrOutboundAdapters() {
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
+        ArchRule noIamRepo = ArchRuleDefinition.noClasses()
+                .that().resideInAPackage("..authorizationserver.adapter.inbound.web..")
+                .should().dependOnClassesThat()
+                .haveSimpleNameEndingWith("IamUserRepository")
+                .orShould().dependOnClassesThat()
+                .haveSimpleNameEndingWith("IamAccessContextRepository")
+                .orShould().dependOnClassesThat()
+                .resideInAPackage("..authorizationserver.adapter.outbound..")
+                .allowEmptyShould(true);
+        noIamRepo.check(classes);
+    }
 }

@@ -1,7 +1,12 @@
 package com.grab.archunit;
 
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition;
 
 public final class ApplicationArchRules {
@@ -83,6 +88,29 @@ public final class ApplicationArchRules {
                 .and().areNotEnums()
                 .and().haveSimpleNameEndingWith("View")
                 .should().beRecords()
+                .allowEmptyShould(true);
+    }
+
+    public static ArchRule servicesMustNotDependOnOtherUseCases() {
+        ArchCondition<JavaClass> noOtherUseCaseDeps = new ArchCondition<>(
+                "not depend on other *UseCase interfaces besides the one it implements"
+        ) {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaField field : javaClass.getAllFields()) {
+                    String typeName = field.getRawType().getSimpleName();
+                    if (typeName.endsWith("UseCase")) {
+                        String message = javaClass.getFullName() + "." + field.getName()
+                                + " must not inject another use case " + typeName;
+                        events.add(SimpleConditionEvent.violated(javaClass, message));
+                    }
+                }
+            }
+        };
+        return ArchRuleDefinition.classes()
+                .that().resideInAPackage("..application.service..")
+                .and().areTopLevelClasses()
+                .should(noOtherUseCaseDeps)
                 .allowEmptyShould(true);
     }
 

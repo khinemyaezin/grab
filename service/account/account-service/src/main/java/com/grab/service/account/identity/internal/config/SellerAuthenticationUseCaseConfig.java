@@ -2,7 +2,6 @@ package com.grab.service.account.identity.internal.config;
 
 import com.grab.framework.id.IdGenerator;
 import com.identity.application.port.inbound.ResolveActiveSubjectUseCase;
-import com.identity.application.port.inbound.IdentityLookupUseCase;
 import com.identity.application.port.inbound.ResolveSellerAuthenticationUseCase;
 import com.identity.application.port.inbound.ResolveSellerAccessUseCase;
 import com.identity.application.port.inbound.VerifySellerCredentialsUseCase;
@@ -38,11 +37,14 @@ public class SellerAuthenticationUseCaseConfig {
     }
 
     @Bean
-    ResolveSellerAccessUseCase resolveSellerAccess(IdentityLookupUseCase identities,
-                                                   ResolveSellerAuthenticationUseCase sellerAuthentication,
-                                                   IdGenerator ids,
-                                                   @Value("${grab.seller-authentication.trusted-native-issuer:}")
-                                                   String trustedNativeIssuer) {
-        return new ResolveSellerAccessService(identities, sellerAuthentication, ids, trustedNativeIssuer);
+    ResolveSellerAccessUseCase resolveSellerAccess(
+            IdentityLookupQueryPort identities,
+            SellerIdentityStateReader stateReader,
+            SellerScopeLifecyclePort scopes,
+            IdGenerator ids,
+            @Value("${grab.seller-authentication.trusted-native-issuer:}")
+            String trustedNativeIssuer
+    ) {
+        return new ResolveSellerAccessService(identities, stateReader, scopes, ids, trustedNativeIssuer);
     }
 }

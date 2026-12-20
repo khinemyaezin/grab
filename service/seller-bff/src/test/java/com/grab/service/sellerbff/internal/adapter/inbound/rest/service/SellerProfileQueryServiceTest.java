@@ -4,7 +4,7 @@ import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.security.core.AccessContext;
 import com.grab.security.core.AuthenticatedActor;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.CurrentUserProfileResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.SellerSessionIdentityMapperImpl;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.GetCurrentUserProfileMapperImpl;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.CurrentUserProfileResult;
 import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.GetCurrentUserProfileQuery;
@@ -26,7 +26,7 @@ class SellerProfileQueryServiceTest {
     @Test
     void returnsEmptyWhenPrincipalIsNull() {
         QueryBus queryBus = mock(QueryBus.class);
-        SellerProfileQueryService service = new SellerProfileQueryService(queryBus, new SellerSessionIdentityMapperImpl());
+        SellerProfileQueryService service = new SellerProfileQueryService(queryBus, new GetCurrentUserProfileMapperImpl());
 
         Optional<CurrentUserProfileResponse> result = service.getProfile(null);
 
@@ -58,7 +58,7 @@ class SellerProfileQueryServiceTest {
                 1L
         );
         SellerSecurityPrincipal principal = new SellerSecurityPrincipal(actor);
-        SellerProfileQueryService service = new SellerProfileQueryService(queryBus, new SellerSessionIdentityMapperImpl());
+        SellerProfileQueryService service = new SellerProfileQueryService(queryBus, new GetCurrentUserProfileMapperImpl());
 
         Optional<CurrentUserProfileResponse> result = service.getProfile(principal);
 
@@ -108,7 +108,7 @@ class SellerProfileQueryServiceTest {
                 1L
         );
         SellerSecurityPrincipal principal = new SellerSecurityPrincipal(actor);
-        SellerProfileQueryService service = new SellerProfileQueryService(queryBus, new SellerSessionIdentityMapperImpl());
+        SellerProfileQueryService service = new SellerProfileQueryService(queryBus, new GetCurrentUserProfileMapperImpl());
 
         Optional<CurrentUserProfileResponse> result = service.getProfile(principal);
 
@@ -158,7 +158,7 @@ class SellerProfileQueryServiceTest {
                 1L
         );
         SellerSecurityPrincipal principal = new SellerSecurityPrincipal(actor);
-        SellerProfileQueryService service = new SellerProfileQueryService(queryBus, new SellerSessionIdentityMapperImpl());
+        SellerProfileQueryService service = new SellerProfileQueryService(queryBus, new GetCurrentUserProfileMapperImpl());
 
         Optional<CurrentUserProfileResponse> result = service.getProfile(principal);
 

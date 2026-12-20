@@ -4,7 +4,7 @@ import com.identity.application.exception.ExternalIdentityLinkConflictException;
 import com.identity.application.model.write.ExternalIdentityLinkResult;
 import com.identity.application.model.write.LinkExternalIdentityCommand;
 import com.identity.application.port.inbound.LinkExternalIdentityUseCase;
-import com.identity.domain.aggregate.ExternalIdentity;
+import com.identity.domain.valueobject.ExternalIdentity;
 import com.identity.domain.port.outbound.ExternalIdentityRepository;
 import com.identity.domain.port.outbound.UserRepository;
 import com.identity.domain.aggregate.User;

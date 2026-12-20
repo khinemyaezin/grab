@@ -38,14 +38,13 @@ public class SwitchAccessContextService implements SwitchAccessContextUseCase {
                         "Access assignment not found"
                 )
         );
-        if (!assignment.getUserId().getValue().equals(command.userId().getValue())
-                || !assignment.isEffectiveAt(Instant.now())) {
-            throw new IdentityServiceException(
-                    new IdentityServiceError.AccessScopeForbidden(
-                            assignment.getScope().key().value(), assignment.getScope().scopeId()
-                    ),
-                    "Access context is not available to the user"
+        Instant now = Instant.now();
+        if (!assignment.isUsableBy(command.userId(), now)) {
+            IdentityServiceError error = new IdentityServiceError.AccessScopeForbidden(
+                    assignment.getScope().key().value(),
+                    assignment.getScope().scopeId()
             );
+            throw new IdentityServiceException(error, "Access context is not available to the user");
         }
         AccessContext context = new AccessContext(
                 assignment.getId().getValue(),

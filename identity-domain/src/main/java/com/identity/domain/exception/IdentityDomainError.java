@@ -4,10 +4,14 @@ import com.grab.framework.exception.ErrorCategory;
 import com.grab.framework.exception.MessageSource;
 
 import java.util.Map;
+import java.util.Set;
 
 public sealed interface IdentityDomainError extends MessageSource permits
         IdentityDomainError.InvalidEmail,
+        IdentityDomainError.InvalidPassword,
         IdentityDomainError.InvalidPasswordHash,
+        IdentityDomainError.InvalidAuthenticationVersion,
+        IdentityDomainError.InvalidExternalIdentity,
         IdentityDomainError.InvalidAuthorityCode,
         IdentityDomainError.InvalidRoleCode,
         IdentityDomainError.InvalidRoleName,
@@ -115,7 +119,7 @@ public sealed interface IdentityDomainError extends MessageSource permits
         public Map<String, Object> args() { return Map.of(); }
     }
 
-    record AuthoritiesUnavailable(java.util.Set<String> authorityCodes) implements IdentityDomainError {
+    record AuthoritiesUnavailable(Set<String> authorityCodes) implements IdentityDomainError {
         @Override
         public ErrorCategory kind() { return ErrorCategory.BAD_REQUEST; }
 
@@ -140,8 +144,8 @@ public sealed interface IdentityDomainError extends MessageSource permits
 
     record AccountNotActive(String userId) implements IdentityDomainError {
         @Override
-        public com.grab.framework.exception.ErrorCategory kind() {
-            return com.grab.framework.exception.ErrorCategory.FORBIDDEN;
+        public ErrorCategory kind() {
+            return ErrorCategory.FORBIDDEN;
         }
 
         @Override
@@ -150,8 +154,59 @@ public sealed interface IdentityDomainError extends MessageSource permits
         }
 
         @Override
-        public java.util.Map<String, Object> args() {
-            return java.util.Map.of("userId", userId);
+        public Map<String, Object> args() {
+            return Map.of("userId", userId);
+        }
+    }
+
+    record InvalidPassword(String reason) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "idt.domain.password.invalid";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("reason", reason);
+        }
+    }
+
+    record InvalidAuthenticationVersion(long version) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "idt.domain.user.authentication_version_invalid";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("version", version);
+        }
+    }
+
+    record InvalidExternalIdentity(String field) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "idt.domain.external_identity.invalid";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("field", field);
         }
     }
 

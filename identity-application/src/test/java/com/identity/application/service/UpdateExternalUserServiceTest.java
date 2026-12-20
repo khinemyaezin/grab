@@ -3,14 +3,16 @@ package com.identity.application.service;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.CommonId;
+import com.identity.application.exception.IdentityServiceError;
+import com.identity.application.exception.IdentityServiceException;
 import com.identity.application.model.write.ExternalUserProvisionResult;
 import com.identity.application.model.write.UpdateExternalUserStatusCommand;
-import com.identity.domain.aggregate.ExternalIdentity;
 import com.identity.domain.aggregate.User;
 import com.identity.domain.enums.UserStatus;
 import com.identity.domain.port.outbound.ExternalIdentityRepository;
 import com.identity.domain.port.outbound.UserRepository;
 import com.identity.domain.valueobject.Email;
+import com.identity.domain.valueobject.ExternalIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -76,7 +78,9 @@ class UpdateExternalUserServiceTest {
     @Test
     void execute_unknownUser_throwsException() {
         assertThatThrownBy(() -> service.execute(new UpdateExternalUserStatusCommand("unknown", false)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityServiceException.class)
+                .extracting(ex -> ((IdentityServiceException) ex).getMessageSource())
+                .isInstanceOf(IdentityServiceError.UserNotFound.class);
     }
 
     private static class FakeUserRepository implements UserRepository {

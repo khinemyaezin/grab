@@ -2,6 +2,7 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.controller;
 
 import com.grab.framework.cqrs.query.Query;
 import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.SellerLogoutResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc.SellerOidcRoutes;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc.SellerOidcTokenRevocationService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerOidcAuthCommandService;
@@ -15,6 +16,7 @@ import com.grab.service.sellerbff.internal.query.model.SellerOidcQueries.Resolve
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.hateoas.EntityModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -50,7 +52,7 @@ class SellerOidcAuthControllerTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void logoutRevokesTokensClearsSessionAndFallsBackToDiscoveryEndSessionEndpoint() {
+    void logoutRevokesTokensClearsSessionAndReturnsLogoutResponseRecord() {
         SellerOidcProviderProperties providerProperties = new SellerOidcProviderProperties(
                 "http://localhost:9000",
                 "seller",
@@ -82,7 +84,22 @@ class SellerOidcAuthControllerTest {
             }
         };
 
+        Instant now = Instant.parse("2026-12-13T00:00:00Z");
+        OidcIdToken idToken = new OidcIdToken("id-token-val", now, now.plusSeconds(300), Map.of("sub", "user-1"));
+        OidcUser oidcUser = new DefaultOidcUser(List.of(), idToken);
+        OAuth2AuthenticationToken authentication = new OAuth2AuthenticationToken(
+                oidcUser, List.of(), SellerOidcRoutes.REGISTRATION_ID
+        );
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+
+        URI expectedLogoutUri = URI.create(
+                "http://localhost:9000/connect/logout?id_token_hint=id-token-val&post_logout_redirect_uri=http://localhost:5173/"
+        );
         SellerOidcTokenRevocationService revocationService = mock(SellerOidcTokenRevocationService.class);
+        when(revocationService.resolveLogoutDestination(authentication)).thenReturn(expectedLogoutUri);
+
         ClientRegistrationRepository registrations = mock(ClientRegistrationRepository.class);
         ObjectProvider<ClientRegistrationRepository> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(registrations);
@@ -101,16 +118,6 @@ class SellerOidcAuthControllerTest {
                 .build();
         when(registrations.findByRegistrationId(SellerOidcRoutes.REGISTRATION_ID)).thenReturn(registration);
 
-        Instant now = Instant.parse("2026-12-13T00:00:00Z");
-        OidcIdToken idToken = new OidcIdToken("id-token-val", now, now.plusSeconds(300), Map.of("sub", "user-1"));
-        OidcUser oidcUser = new DefaultOidcUser(List.of(), idToken);
-        OAuth2AuthenticationToken authentication = new OAuth2AuthenticationToken(
-                oidcUser, List.of(), SellerOidcRoutes.REGISTRATION_ID
-        );
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
-
         SellerOidcAuthQueryService queryService = new SellerOidcAuthQueryService(queryBus, provider);
         SellerOidcAuthCommandService commandService = new SellerOidcAuthCommandService(revocationService);
         SellerOidcAuthController controller = new SellerOidcAuthController(queryService, commandService);
@@ -118,12 +125,14 @@ class SellerOidcAuthControllerTest {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/identity/auth/logout");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        ResponseEntity<Map<String, String>> entity = controller.logout(request, response);
+        ResponseEntity<EntityModel<SellerLogoutResponse>> entity = controller.logout(authentication, request, response);
 
         assertThat(entity.getStatusCode().value()).isEqualTo(200);
         assertThat(entity.getBody()).isNotNull();
-        assertThat(entity.getBody().get("logoutUrl"))
-                .isEqualTo("http://localhost:9000/connect/logout?id_token_hint=id-token-val&post_logout_redirect_uri=http://localhost:5173/");
+        SellerLogoutResponse content = entity.getBody().getContent();
+        assertThat(content).isNotNull();
+        assertThat(content.logoutUrl()).isEqualTo(expectedLogoutUri.toString());
+        verify(revocationService).resolveLogoutDestination(authentication);
         verify(revocationService).revokeForSession(authentication, request, response);
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }

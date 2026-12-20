@@ -1,12 +1,13 @@
 package com.identity.adapter.persistence.adapter;
 
+import com.grab.framework.id.Id;
 import com.grab.framework.id.impl.CommonId;
 import com.grab.framework.support.PersistenceExecutor;
 import com.identity.adapter.persistence.entity.ExternalIdentityEntity;
 import com.identity.adapter.persistence.repository.jpa.ExternalIdentityJpaRepository;
 import com.identity.adapter.persistence.repository.jpa.UserJpaRepository;
-import com.identity.domain.aggregate.ExternalIdentity;
 import com.identity.domain.port.outbound.ExternalIdentityRepository;
+import com.identity.domain.valueobject.ExternalIdentity;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Optional;
@@ -30,7 +31,7 @@ public class ExternalIdentityRepositoryAdapter implements ExternalIdentityReposi
     }
 
     @Override
-    public Optional<ExternalIdentity> findByUserId(com.grab.framework.id.Id userId) {
+    public Optional<ExternalIdentity> findByUserId(Id userId) {
         return executor.query("ExternalIdentity", () -> identities.findByUserUuid(userId.getValue())
                 .map(this::toDomain));
     }

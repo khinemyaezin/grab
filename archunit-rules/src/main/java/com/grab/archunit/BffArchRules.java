@@ -60,6 +60,16 @@ public final class BffArchRules {
                 .allowEmptyShould(true);
     }
 
+    public static ArchRule controllersMustNotInjectStoresOrRepositories() {
+        return ArchRuleDefinition.noClasses()
+                .that().resideInAPackage("..internal.adapter.inbound.rest.controller..")
+                .should().dependOnClassesThat()
+                .haveSimpleNameEndingWith("Store")
+                .orShould().dependOnClassesThat()
+                .haveSimpleNameEndingWith("Repository")
+                .allowEmptyShould(true);
+    }
+
     public static ArchRule dtosMustBeRecords() {
         return ArchRuleDefinition.classes()
                 .that().resideInAPackage("..dto..")

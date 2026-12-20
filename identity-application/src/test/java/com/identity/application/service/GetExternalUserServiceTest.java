@@ -5,7 +5,7 @@ import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.CommonId;
 import com.identity.application.model.read.ExternalUserView;
 import com.identity.application.model.read.GetExternalUserQuery;
-import com.identity.domain.aggregate.ExternalIdentity;
+import com.identity.domain.valueobject.ExternalIdentity;
 import com.identity.domain.aggregate.User;
 import com.identity.domain.enums.UserStatus;
 import com.identity.domain.port.outbound.ExternalIdentityRepository;

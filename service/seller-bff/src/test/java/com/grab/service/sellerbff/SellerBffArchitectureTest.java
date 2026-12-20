@@ -116,6 +116,7 @@ class SellerBffArchitectureTest {
         BffArchRules.queryServiceMustNotDependOnCommandBusOrCommandService().check(classes);
         BffArchRules.noTransactionalOnBffBoundaryTypes().check(classes);
         BffArchRules.noDomainOrPersistenceAdapterDependencies().check(classes);
+        BffArchRules.controllersMustNotInjectStoresOrRepositories().check(classes);
         BffArchRules.dtosMustBeRecords().check(classes);
     }
 }

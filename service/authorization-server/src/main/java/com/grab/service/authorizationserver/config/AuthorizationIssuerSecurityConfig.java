@@ -7,6 +7,7 @@ import com.grab.service.authorizationserver.adapter.inbound.web.ContextSelection
 import com.grab.service.authorizationserver.adapter.inbound.web.LiveIssuerSessionFilter;
 import com.grab.service.authorizationserver.adapter.inbound.web.LoginRateLimitFilter;
 import com.grab.service.authorizationserver.adapter.inbound.web.SelectedContextSessionStore;
+import com.grab.service.authorizationserver.application.port.inbound.ResolveLiveIssuerSessionUseCase;
 import com.grab.service.authorizationserver.core.grant.AuthorizationCodeRedeemProvider;
 import com.grab.service.authorizationserver.core.grant.AuthorizationIdentity;
 import com.grab.service.authorizationserver.core.grant.AuthorizationRefreshTokenProvider;
@@ -16,7 +17,6 @@ import com.grab.service.authorizationserver.core.logout.RotatedIdTokenAuthorizat
 import com.grab.service.authorizationserver.core.revocation.AuthorizationTokenRevocationProvider;
 import com.grab.service.authorizationserver.core.user.ContextAwareOAuth2AuthorizationService;
 import com.grab.service.authorizationserver.core.user.ContextSelectionService;
-import com.grab.service.authorizationserver.core.user.IamUserRepository;
 import com.grab.service.authorizationserver.core.user.SelectedContextProvider;
 import com.grab.service.authorizationserver.core.userinfo.AuthorizationUserInfoService;
 import com.grab.service.authorizationserver.port.outbound.GrantFamilyStorePort;
@@ -98,7 +98,7 @@ public class AuthorizationIssuerSecurityConfig {
                                               AuthorizationTokenIntrospectionProvider introspectionProvider,
                                               AuthorizationTokenRevocationProvider revocationProvider,
                                               AuthorizationUserInfoService userInfoService,
-                                              IamUserRepository users,
+                                              ResolveLiveIssuerSessionUseCase liveSessionUseCase,
                                               ContextSelectionService contextService,
                                               SelectedContextSessionStore sessionStore,
                                               RequestCache requestCache,
@@ -172,7 +172,7 @@ public class AuthorizationIssuerSecurityConfig {
                 .requestCache(cache -> cache.requestCache(requestCache))
                 .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
                         new LoginUrlAuthenticationEntryPoint("/login"), htmlNavigationMatcher()))
-                .addFilterAfter(new LiveIssuerSessionFilter(users), SecurityContextHolderFilter.class)
+                .addFilterAfter(new LiveIssuerSessionFilter(liveSessionUseCase), SecurityContextHolderFilter.class)
                 .addFilterAfter(new ContextSelectionFilter(contextService, sessionStore, requestCache),
                         LiveIssuerSessionFilter.class);
 

@@ -5,12 +5,14 @@ import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.CommonId;
 import com.identity.application.model.write.ExternalUserProvisionResult;
 import com.identity.application.model.write.ProvisionExternalUserCommand;
-import com.identity.domain.aggregate.ExternalIdentity;
+import com.identity.domain.valueobject.ExternalIdentity;
 import com.identity.domain.aggregate.User;
 import com.identity.domain.enums.IdentityManagementMode;
 import com.identity.domain.enums.UserStatus;
 import com.identity.domain.port.outbound.ExternalIdentityRepository;
 import com.identity.domain.port.outbound.UserRepository;
+import com.identity.domain.exception.IdentityDomainError;
+import com.identity.domain.exception.IdentityDomainValidationException;
 import com.identity.domain.valueobject.Email;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -123,7 +125,9 @@ class ProvisionExternalUserServiceTest {
     void execute_missingEmail_throwsException() {
         ProvisionExternalUserCommand command = new ProvisionExternalUserCommand("iam-1", "", "First", "Last");
         assertThatThrownBy(() -> service.execute(command))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityDomainValidationException.class)
+                .extracting(ex -> ((IdentityDomainValidationException) ex).getMessageSource())
+                .isInstanceOf(IdentityDomainError.InvalidEmail.class);
     }
 
     private static class FakeUserRepository implements UserRepository {

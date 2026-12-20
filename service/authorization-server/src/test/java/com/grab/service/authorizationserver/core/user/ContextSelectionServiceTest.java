@@ -1,5 +1,7 @@
 package com.grab.service.authorizationserver.core.user;
 
+import com.grab.service.authorizationserver.domain.exception.AuthorizationDomainError;
+import com.grab.service.authorizationserver.domain.exception.AuthorizationDomainException;
 import com.grab.service.authorizationserver.port.outbound.ScimClientPort;
 import com.grab.service.contract.http.account.scim.ScimAccessContext;
 import com.grab.service.contract.http.account.scim.ScimAccessContextExtension;
@@ -114,8 +116,28 @@ class ContextSelectionServiceTest {
         when(contextRepo.findByUserId(iamUserId)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.resolveSelection(iamUserId, "unknown"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Invalid assignment ID: unknown");
+                .isInstanceOf(AuthorizationDomainException.class)
+                .hasMessageContaining("Invalid assignment ID: unknown")
+                .extracting(ex -> ((AuthorizationDomainException) ex).getMessageSource())
+                .isInstanceOf(AuthorizationDomainError.InvalidContextSelection.class);
+    }
+
+    @Test
+    void isSelectedContextLiveFailsClosedWhenScimSyncFails() {
+        String iamUserId = "iam-user-fail-closed";
+        IamUser user = new IamUser(iamUserId, "seller", "seller@example.com", "hash", "Jane", "Doe",
+                true, "platform-fc", 1L, Set.of(), Instant.now(), Instant.now());
+        when(userRepo.findById(iamUserId)).thenReturn(Optional.of(user));
+        when(scimClient.getUserAccessContexts("platform-fc"))
+                .thenThrow(new AuthorizationDomainException(
+                        new AuthorizationDomainError.ContextSyncUnavailable(),
+                        "SCIM down"
+                ));
+
+        SelectedContext selected = new SelectedContext("assign-1", "platform-fc", "merchant.account", "m-1",
+                "MERCHANT_OWNER", "Store 1", Set.of(), false);
+
+        assertThat(service.isSelectedContextLive(iamUserId, selected)).isFalse();
     }
 
     @Test

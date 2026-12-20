@@ -163,6 +163,14 @@ public class AccessAssignment extends AggregateRoot<Id> {
         return roleCode.equalsIgnoreCase(trimmed);
     }
 
+    public boolean isUsableBy(Id candidateUserId, Instant instant) {
+        Instant requiredInstant = Objects.requireNonNull(instant, "instant is required");
+        if (candidateUserId == null) {
+            return false;
+        }
+        return userId.equals(candidateUserId) && isEffectiveAt(requiredInstant);
+    }
+
     public boolean isEffectiveAt(Instant instant) {
         Instant requiredInstant = Objects.requireNonNull(instant, "instant is required");
         return status == AccessAssignmentStatus.ACTIVE

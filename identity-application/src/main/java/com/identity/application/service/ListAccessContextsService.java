@@ -6,7 +6,9 @@ import com.identity.application.model.read.AccessContextResult;
 import com.identity.application.model.read.ListAccessContextsQuery;
 import com.identity.application.model.read.AccessAssignmentView;
 import lombok.RequiredArgsConstructor;
+import com.identity.application.model.read.ScopeCatalogView;
 import com.identity.application.port.outbound.ScopeCatalogQueryPort;
+import com.identity.domain.valueobject.ScopeHierarchy;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -22,8 +24,8 @@ public class ListAccessContextsService implements ListAccessContextsUseCase {
     private final AccessAssignmentQueryPort assignments;
 
     public List<AccessContextResult> execute(ListAccessContextsQuery query) {
-        var catalog = scopes.load();
-        var hierarchy = catalog.hierarchy();
+        ScopeCatalogView catalog = scopes.load();
+        ScopeHierarchy hierarchy = catalog.hierarchy();
         Instant now = Instant.now();
         List<AccessAssignmentView> views = assignments.findEffectiveByUser(query.userId().getValue(), now);
 

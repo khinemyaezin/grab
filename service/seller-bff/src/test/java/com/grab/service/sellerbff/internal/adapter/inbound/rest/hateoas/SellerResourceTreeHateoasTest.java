@@ -16,7 +16,7 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.Selle
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessContextResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.CurrentUserProfileResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc.PendingContextSwitchStore;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerAccessContextCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.oidc.SellerOidcProperties;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerAccessContextQueryService;
@@ -110,7 +110,7 @@ class SellerResourceTreeHateoasTest {
     private SellerAccessContextQueryService accessContextQueryService;
 
     @MockitoBean
-    private PendingContextSwitchStore pendingContextSwitchStore;
+    private SellerAccessContextCommandService accessContextCommandService;
 
     @MockitoBean
     private SellerOidcAuthQueryService oidcAuthQueryService;

@@ -7,7 +7,13 @@ import com.grab.security.adapter.config.GrabSecurityAutoConfiguration;
 import com.grab.security.core.claim.GrabOidcClaims;
 import com.grab.service.account.identity.internal.adapter.inbound.http.AccessAssignmentHttpAdapter;
 import com.grab.service.account.identity.internal.adapter.inbound.http.IdentitySelfAccessHttpAdapter;
-import com.grab.service.account.identity.internal.adapter.inbound.http.ScimUserHttpAdapter;
+import com.grab.service.account.identity.internal.adapter.inbound.http.ScimUserCommandHttpAdapter;
+import com.grab.service.account.identity.internal.adapter.inbound.http.ScimUserQueryHttpAdapter;
+import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.GetExternalUserHttpMapper;
+import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.GetUserAccessContextsHttpMapper;
+import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ProvisionExternalUserHttpMapper;
+import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.UpdateExternalUserStatusHttpMapper;
+import com.grab.service.contract.http.account.scim.ScimAccessContextExtension;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ChangeAccessStatusHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.GrantAccessHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListAccessAssignmentsHttpMapper;
@@ -98,7 +104,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         MerchantMembershipHttpAdapter.class,
         IdentitySelfAccessHttpAdapter.class,
         AccessAssignmentHttpAdapter.class,
-        ScimUserHttpAdapter.class
+        ScimUserCommandHttpAdapter.class,
+        ScimUserQueryHttpAdapter.class
 })
 @ContextConfiguration(classes = {
         MerchantApplicantQueryHttpAdapter.class,
@@ -106,7 +113,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         MerchantMembershipHttpAdapter.class,
         IdentitySelfAccessHttpAdapter.class,
         AccessAssignmentHttpAdapter.class,
-        ScimUserHttpAdapter.class,
+        ScimUserCommandHttpAdapter.class,
+        ScimUserQueryHttpAdapter.class,
         InternalHttpExceptionHandler.class,
         AccountAuthorizationConfig.class,
         OnboardingScopeEnforcementTest.TestConfig.class
@@ -182,6 +190,18 @@ class OnboardingScopeEnforcementTest {
 
     @MockitoBean
     private ReplaceAccessHttpMapper replaceAccessMapper;
+
+    @MockitoBean
+    private ProvisionExternalUserHttpMapper provisionExternalUserMapper;
+
+    @MockitoBean
+    private UpdateExternalUserStatusHttpMapper updateExternalUserStatusMapper;
+
+    @MockitoBean
+    private GetExternalUserHttpMapper getExternalUserMapper;
+
+    @MockitoBean
+    private GetUserAccessContextsHttpMapper getUserAccessContextsMapper;
 
     @MockitoBean
     private RevokeSessionsByScopeHttpMapper revokeSessionsMapper;
@@ -477,10 +497,16 @@ class OnboardingScopeEnforcementTest {
 
         ExternalUserView userView = mock(ExternalUserView.class);
         CommonId userId = new CommonId("plat-1");
+        GetExternalUserQuery userQuery = new GetExternalUserQuery("plat-1");
+        GetUserAccessContextsQuery contextsQuery = new GetUserAccessContextsQuery(userId);
+        UserAccessContextsResult contextsResult = new UserAccessContextsResult(userId, List.of());
         when(userView.userId()).thenReturn(userId);
-        when(queryBus.dispatch(new GetExternalUserQuery("plat-1"))).thenReturn(userView);
-        when(queryBus.dispatch(new GetUserAccessContextsQuery(userId)))
-                .thenReturn(new UserAccessContextsResult(userId, List.of()));
+        when(getExternalUserMapper.toQuery("plat-1")).thenReturn(userQuery);
+        when(queryBus.dispatch(userQuery)).thenReturn(userView);
+        when(getUserAccessContextsMapper.toQuery(userId)).thenReturn(contextsQuery);
+        when(queryBus.dispatch(contextsQuery)).thenReturn(contextsResult);
+        when(getUserAccessContextsMapper.toResponse(contextsResult))
+                .thenReturn(new ScimAccessContextExtension(List.of()));
 
         stubScopedToken("tok-scim", "authorization-server", AccountAuthorizationConfig.INTERNAL_SCIM_SCOPE_KEY, "*");
         mockMvc.perform(get("/internal/v1/identity/scim/users/by-identifier/plat-1/access-contexts")

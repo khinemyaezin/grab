@@ -1,7 +1,7 @@
 package com.identity.domain.port.outbound;
 
 import com.grab.framework.id.Id;
-import com.identity.domain.aggregate.ExternalIdentity;
+import com.identity.domain.valueobject.ExternalIdentity;
 
 import java.util.Optional;
 

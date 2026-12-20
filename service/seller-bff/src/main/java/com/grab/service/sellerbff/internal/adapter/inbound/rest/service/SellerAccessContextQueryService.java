@@ -2,7 +2,7 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.service;
 
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.AccessContextResponse;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.SellerSessionIdentityMapper;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ListAccessContextsMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import com.grab.service.sellerbff.internal.query.model.SellerIdentityAdminQueries.ListCurrentUserAccessContextsQuery;
 import com.grab.service.sellerbff.port.outbound.SellerIdentityAdminOutboundPort.AccessContextOutboundResult;
@@ -16,11 +16,11 @@ import java.util.Objects;
 public class SellerAccessContextQueryService {
 
     private final QueryBus queryBus;
-    private final SellerSessionIdentityMapper mapper;
+    private final ListAccessContextsMapper mapper;
 
     public SellerAccessContextQueryService(
             @Qualifier("sellerQueryBus") QueryBus queryBus,
-            SellerSessionIdentityMapper mapper
+            ListAccessContextsMapper mapper
     ) {
         this.queryBus = Objects.requireNonNull(queryBus, "queryBus is required");
         this.mapper = Objects.requireNonNull(mapper, "mapper is required");
@@ -31,6 +31,6 @@ public class SellerAccessContextQueryService {
             return List.of();
         }
         List<AccessContextOutboundResult> results = queryBus.dispatch(new ListCurrentUserAccessContextsQuery());
-        return results == null ? List.of() : mapper.toAccessContextResponseList(results);
+        return results == null ? List.of() : mapper.toResponse(results);
     }
 }

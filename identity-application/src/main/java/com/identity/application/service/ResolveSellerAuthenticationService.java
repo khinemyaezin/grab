@@ -11,6 +11,7 @@ import com.identity.application.port.inbound.ResolveSellerAuthenticationUseCase;
 import com.identity.application.port.outbound.SellerIdentityStateReader;
 import com.identity.application.port.outbound.SellerScopeLifecyclePort;
 import com.identity.application.port.outbound.SellerScopeLifecyclePort.ScopeRevision;
+import com.identity.domain.policy.ContextResolutionPolicy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,8 +52,9 @@ public final class ResolveSellerAuthenticationService implements ResolveSellerAu
                 break;
             }
         }
-        if (valid.size() == 1) {
-            return valid.getFirst();
+        Optional<SellerAuthenticationResult> single = ContextResolutionPolicy.resolveSingle(valid);
+        if (single.isPresent()) {
+            return single.get();
         }
         return resolve(query.userId(), null);
     }

@@ -2,6 +2,8 @@ package com.grab.service.authorizationserver.adapter.outbound.http;
 
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
+import com.grab.service.authorizationserver.domain.exception.AuthorizationDomainError;
+import com.grab.service.authorizationserver.domain.exception.AuthorizationDomainException;
 import com.grab.service.authorizationserver.port.outbound.ScimClientPort;
 import com.grab.service.contract.http.account.identity.UpdateScimStatusHttpRequest;
 import com.grab.service.contract.http.account.scim.ScimAccessContextExtension;
@@ -31,9 +33,10 @@ public class HttpScimUserAdapter implements ScimClientPort {
                     .retrieve()
                     .bodyToMono(ScimUser.class)
                     .block();
-        } catch (RuntimeException e) {
-            LOG.warn("Failed to provision user over SCIM HTTP: {}", e.getMessage());
-            throw new RuntimeException("SCIM provisioning failed", e);
+        } catch (RuntimeException exception) {
+            LOG.warn("Failed to provision user over SCIM HTTP: {}", exception.getMessage());
+            AuthorizationDomainError error = new AuthorizationDomainError.ProvisioningUnavailable();
+            throw new AuthorizationDomainException(error, "SCIM provisioning failed", exception);
         }
     }
 
@@ -47,8 +50,8 @@ public class HttpScimUserAdapter implements ScimClientPort {
                     .block();
         } catch (WebClientResponseException.NotFound ignored) {
             return null;
-        } catch (RuntimeException e) {
-            LOG.warn("Failed to get user over SCIM HTTP: {}", e.getMessage());
+        } catch (RuntimeException exception) {
+            LOG.warn("Failed to get user over SCIM HTTP: {}", exception.getMessage());
             return null;
         }
     }
@@ -62,9 +65,10 @@ public class HttpScimUserAdapter implements ScimClientPort {
                     .retrieve()
                     .bodyToMono(ScimUser.class)
                     .block();
-        } catch (RuntimeException e) {
-            LOG.warn("Failed to update user status over SCIM HTTP: {}", e.getMessage());
-            throw new RuntimeException("SCIM update status failed", e);
+        } catch (RuntimeException exception) {
+            LOG.warn("Failed to update user status over SCIM HTTP: {}", exception.getMessage());
+            AuthorizationDomainError error = new AuthorizationDomainError.ProvisioningUnavailable();
+            throw new AuthorizationDomainException(error, "SCIM update status failed", exception);
         }
     }
 
@@ -78,9 +82,10 @@ public class HttpScimUserAdapter implements ScimClientPort {
                     .block();
         } catch (WebClientResponseException.NotFound ignored) {
             return null;
-        } catch (RuntimeException e) {
-            LOG.warn("Failed to get user access contexts over SCIM HTTP: {}", e.getMessage());
-            return null;
+        } catch (RuntimeException exception) {
+            LOG.warn("Failed to get user access contexts over SCIM HTTP: {}", exception.getMessage());
+            AuthorizationDomainError error = new AuthorizationDomainError.ContextSyncUnavailable();
+            throw new AuthorizationDomainException(error, "Access context sync failed", exception);
         }
     }
 }

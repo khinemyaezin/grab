@@ -1,9 +1,9 @@
 package com.grab.service.authorizationserver.adapter.inbound.web;
 
 import com.grab.service.authorizationserver.core.user.ContextSelectionService;
+import com.grab.service.authorizationserver.core.user.ContextSelectionService.ContextSelectionView;
 import com.grab.service.authorizationserver.core.user.IamAccessContext;
 import com.grab.service.authorizationserver.core.user.IamUser;
-import com.grab.service.authorizationserver.core.user.IamUserRepository;
 import com.grab.service.authorizationserver.core.user.SelectedContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +28,6 @@ import static org.mockito.Mockito.when;
 
 class ContextSelectionControllerTest {
     private ContextSelectionService contextService;
-    private IamUserRepository userRepository;
     private SelectedContextSessionStore sessionStore;
     private RequestCache requestCache;
     private ContextSelectionController controller;
@@ -36,10 +35,9 @@ class ContextSelectionControllerTest {
     @BeforeEach
     void setUp() {
         contextService = mock(ContextSelectionService.class);
-        userRepository = mock(IamUserRepository.class);
         sessionStore = new HttpSessionSelectedContextStore();
         requestCache = new HttpSessionRequestCache();
-        controller = new ContextSelectionController(contextService, userRepository, sessionStore, requestCache);
+        controller = new ContextSelectionController(contextService, sessionStore, requestCache);
     }
 
     @Test
@@ -61,15 +59,14 @@ class ContextSelectionControllerTest {
         Authentication auth = UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of());
         IamUser user = new IamUser(userId, "seller", "seller@example.com", "hash", "Bob", "Smith",
                 true, "p-1", 1L, Set.of(), Instant.now(), Instant.now());
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
         IamAccessContext c1 = new IamAccessContext("ctx-1", userId, "a1", "merchant.account", "m-1",
                 "MERCHANT_OWNER", "Store 1", Set.of(), Instant.now());
         IamAccessContext c2 = new IamAccessContext("ctx-2", userId, "a2", "merchant.account", "m-2",
                 "STORE_MANAGER", "Store 2", Set.of(), Instant.now());
         List<IamAccessContext> contexts = List.of(c1, c2);
-        when(contextService.getOrSyncContexts(userId)).thenReturn(contexts);
-        when(contextService.resolveSingleOrOnboarding(user, contexts)).thenReturn(Optional.empty());
+        when(contextService.loadSelectionView(userId))
+                .thenReturn(new ContextSelectionView(user, contexts, Optional.empty()));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -109,15 +106,14 @@ class ContextSelectionControllerTest {
         Authentication auth = UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of());
         IamUser user = new IamUser(userId, "solo", "solo@example.com", "hash", "Solo", "Seller",
                 true, "p-single", 1L, Set.of(), Instant.now(), Instant.now());
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
         IamAccessContext single = new IamAccessContext("ctx-1", userId, "a1", "merchant.account", "m-1",
                 "MERCHANT_OWNER", "Store 1", Set.of("orders:read"), Instant.now());
         List<IamAccessContext> contexts = List.of(single);
         SelectedContext autoSelected = new SelectedContext("a1", "p-single", "merchant.account", "m-1",
                 "MERCHANT_OWNER", "Store 1", Set.of("orders:read"), false);
-        when(contextService.getOrSyncContexts(userId)).thenReturn(contexts);
-        when(contextService.resolveSingleOrOnboarding(user, contexts)).thenReturn(Optional.of(autoSelected));
+        when(contextService.loadSelectionView(userId))
+                .thenReturn(new ContextSelectionView(user, contexts, Optional.of(autoSelected)));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpSession session = new MockHttpSession();
