@@ -2,9 +2,9 @@ package com.manifest.adapter.persistence.adapter;
 
 import com.grab.framework.domain.Event;
 import com.grab.framework.event.DomainEventProducer;
-import com.grab.framework.security.AuthorityDefinition;
-import com.grab.framework.security.SecurityManifest;
-import com.grab.framework.security.SecurityManifestPublicationPort;
+import com.grab.security.core.AuthorityDefinition;
+import com.grab.security.core.SecurityManifest;
+import com.grab.security.core.SecurityManifestPublicationPort;
 import com.manifest.adapter.persistence.entity.SecurityManifestPublicationState;
 import org.junit.jupiter.api.Test;
 

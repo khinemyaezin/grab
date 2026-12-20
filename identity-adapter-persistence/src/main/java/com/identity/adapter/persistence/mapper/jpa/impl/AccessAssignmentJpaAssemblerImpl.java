@@ -4,10 +4,13 @@ import com.grab.framework.mapper.IdMapper;
 import com.identity.domain.aggregate.AccessAssignment;
 import com.identity.domain.valueobject.AccessScope;
 import com.identity.adapter.persistence.entity.AccessAssignmentEntity;
+import com.identity.adapter.persistence.entity.RoleEntity;
 import com.identity.adapter.persistence.mapper.jpa.AccessAssignmentJpaAssembler;
 import com.identity.adapter.persistence.repository.jpa.RoleJpaRepository;
 import com.identity.adapter.persistence.repository.jpa.UserJpaRepository;
 import lombok.RequiredArgsConstructor;
+
+import java.util.Optional;
 
 @RequiredArgsConstructor
 public class AccessAssignmentJpaAssemblerImpl implements AccessAssignmentJpaAssembler {
@@ -23,9 +26,9 @@ public class AccessAssignmentJpaAssemblerImpl implements AccessAssignmentJpaAsse
         AccessAssignmentEntity entity = destination == null ? new AccessAssignmentEntity() : destination;
         entity.setUuid(source.getId().getValue());
         entity.setUser(users.findByUuid(source.getUserId().getValue()).orElseThrow());
-        entity.setRole(roles
-                .findByCode(source.getRoleCode())
-                .orElseThrow());
+        RoleEntity resolvedRole = resolveRole(source.getRoleCode(), source.getScope());
+        entity.setRole(resolvedRole);
+        entity.setRoleCode(resolvedRole.getCode());
         entity.setScopeKey(source.getScope().key().value());
         entity.setScopeId(source.getScope().scopeId());
         entity.setStatus(source.getStatus());
@@ -38,10 +41,11 @@ public class AccessAssignmentJpaAssemblerImpl implements AccessAssignmentJpaAsse
 
     @Override
     public AccessAssignment toDomain(AccessAssignmentEntity source) {
+        String roleCode = source.getRole() != null ? source.getRole().getCode() : source.getRoleCode();
         return new AccessAssignment(
                 ids.map(source.getUuid()),
                 ids.map(source.getUser().getUuid()),
-                source.getRole().getCode(),
+                roleCode,
                 AccessScope.from(source.getScopeKey(), source.getScopeId()),
                 source.getStatus(),
                 ids.map(source.getAssignedBy()),
@@ -49,5 +53,21 @@ public class AccessAssignmentJpaAssemblerImpl implements AccessAssignmentJpaAsse
                 source.getUpdatedAt(),
                 source.getExpiresAt()
         );
+    }
+
+    private RoleEntity resolveRole(String roleCode, AccessScope scope) {
+        if (scope != null) {
+            String scopeKey = scope.key().value();
+            String scopeId = scope.scopeId();
+            Optional<RoleEntity> scoped = roles.findByCodeAndScopeKeyAndScopeId(roleCode, scopeKey, scopeId);
+            if (scoped.isPresent()) {
+                return scoped.get();
+            }
+        }
+        Optional<RoleEntity> globalRole = roles.findByCodeAndScopeKeyIsNull(roleCode);
+        if (globalRole.isPresent()) {
+            return globalRole.get();
+        }
+        return roles.findByCode(roleCode).orElseThrow();
     }
 }

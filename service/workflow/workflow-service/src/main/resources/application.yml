@@ -1,0 +1,146 @@
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  application:
+    name: workflow-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTHORIZATION_JWK_SET_ENDPOINT:http://localhost:9000/oauth2/jwks}
+          issuer-uri: ${AUTHORIZATION_ISSUER:http://localhost:9000}
+          audiences:
+            - ${AUTHORIZATION_AUDIENCE:grab-seller-api}
+  profiles:
+    default: dev
+  main:
+    web-application-type: ${SPRING_MAIN_WEB_APPLICATION_TYPE:servlet}
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULER_POOL_SIZE:4}
+      thread-name-prefix: workflow-scheduled-
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
+  jmx:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: ${SPRING_KAFKA_PRODUCER_ACKS:all}
+      client-id: ${SPRING_KAFKA_PRODUCER_CLIENT_ID:workflow-service-producer}
+      properties:
+        enable.idempotence: ${SPRING_KAFKA_PRODUCER_PROPERTIES_ENABLE_IDEMPOTENCE:true}
+        delivery.timeout.ms: ${SPRING_KAFKA_PRODUCER_PROPERTIES_DELIVERY_TIMEOUT_MS:30000}
+        request.timeout.ms: ${SPRING_KAFKA_PRODUCER_PROPERTIES_REQUEST_TIMEOUT_MS:10000}
+        max.block.ms: ${SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS:10000}
+    consumer:
+      client-id: ${SPRING_KAFKA_CONSUMER_CLIENT_ID:workflow-service-consumer}
+
+management:
+  endpoints:
+    jmx:
+      exposure:
+        include: health,metrics
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+        liveness:
+          include: livenessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: workflow-service
+
+logger:
+  backend: ${LOGGER_BACKEND:slf4j}
+  fail-on-missing-backend: ${LOGGER_FAIL_ON_MISSING_BACKEND:false}
+  file:
+    enabled: ${LOGGER_FILE_ENABLED:false}
+    path: ${LOGGER_FILE_PATH:logs}
+    name: ${LOGGER_FILE_NAME:workflow-service.log}
+
+logging:
+  level:
+    root: ${LOGGING_LEVEL_ROOT:INFO}
+
+workflow:
+  workers-enabled: ${WORKFLOW_WORKERS_ENABLED:true}
+  starts-enabled: ${WORKFLOW_STARTS_ENABLED:true}
+  ui-events:
+    enabled: ${WORKFLOW_UI_EVENTS_ENABLED:true}
+    topic: ${NOTIFICATION_TOPIC:grab.notifications.v1}
+  timer:
+    fixed-delay-ms: ${WORKFLOW_TIMER_FIXED_DELAY_MS:1000}
+    lease: ${WORKFLOW_TIMER_LEASE:PT60S}
+
+workflows:
+  datasource:
+    driver-class-name: ${WORKFLOW_DB_DRIVER:${WORKFLOWS_DATASOURCE_DRIVER_CLASS_NAME:org.postgresql.Driver}}
+    hikari:
+      pool-name: WorkflowHikariPool
+      maximum-pool-size: ${WORKFLOW_HIKARI_MAXIMUM_POOL_SIZE:${WORKFLOWS_HIKARI_MAX_POOL_SIZE:10}}
+      minimum-idle: ${WORKFLOW_HIKARI_MIN_IDLE:${WORKFLOWS_HIKARI_MIN_IDLE:2}}
+      connection-timeout: ${WORKFLOW_HIKARI_CONNECTION_TIMEOUT:30000}
+      idle-timeout: ${WORKFLOW_HIKARI_IDLE_TIMEOUT:600000}
+      max-lifetime: ${WORKFLOW_HIKARI_MAX_LIFETIME:1800000}
+  jpa:
+    hibernate:
+      dialect: ${WORKFLOWS_DATASOURCE_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
+      hbm2ddl:
+        auto: ${WORKFLOWS_JPA_DDL_AUTO:validate}
+      show_sql: ${WORKFLOWS_JPA_SHOW_SQL:false}
+      format_sql: ${WORKFLOWS_JPA_FORMAT_SQL:false}
+      default_schema: ${WORKFLOWS_JPA_DEFAULT_SCHEMA:workflows}
+  flyway:
+    schemas: workflows
+    default-schema: workflows
+    table: flyway_schema_history
+    locations: classpath:db/migration/workflows
+  outbox:
+    fixed-delay-ms: ${WORKFLOWS_OUTBOX_FIXED_DELAY_MS:5000}
+    cleanup-fixed-delay-ms: ${WORKFLOWS_OUTBOX_CLEANUP_FIXED_DELAY_MS:300000}
+    batch-size: ${WORKFLOWS_OUTBOX_BATCH_SIZE:20}
+    retry-delay-ms: ${WORKFLOWS_OUTBOX_RETRY_DELAY_MS:30000}
+    claim-timeout-ms: ${WORKFLOWS_OUTBOX_CLAIM_TIMEOUT_MS:120000}
+    retention-ms: ${WORKFLOWS_OUTBOX_RETENTION_MS:604800000}
+    hot-queue:
+      enabled: ${WORKFLOWS_OUTBOX_HOT_QUEUE_ENABLED:true}
+      workers: ${WORKFLOWS_OUTBOX_HOT_QUEUE_WORKERS:2}
+      capacity: ${WORKFLOWS_OUTBOX_HOT_QUEUE_CAPACITY:1000}
+      drain-timeout-ms: ${WORKFLOWS_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:5000}
+
+redpanda:
+  enabled: ${REDPANDA_ENABLED:false}
+  topic: ${REDPANDA_TOPIC:}
+  producer:
+    enabled: ${REDPANDA_PRODUCER_ENABLED:true}
+    send-timeout: ${REDPANDA_PRODUCER_SEND_TIMEOUT:10s}
+  consumer:
+    enabled: ${REDPANDA_CONSUMER_ENABLED:false}
+    auto-startup: ${REDPANDA_CONSUMER_AUTO_STARTUP:true}
+    group-id: ${REDPANDA_CONSUMER_GROUP_ID:grab.workflow.events.v1}
+    concurrency: ${REDPANDA_CONSUMER_CONCURRENCY:1}
+    retry-attempts: ${REDPANDA_CONSUMER_RETRY_ATTEMPTS:3}
+    retry-backoff: ${REDPANDA_CONSUMER_RETRY_BACKOFF:2s}
+    dead-letter-topic: ${REDPANDA_CONSUMER_DEAD_LETTER_TOPIC:}
+    replay-window: ${REDPANDA_CONSUMER_REPLAY_WINDOW:7d}
+    subscribed-events: ${REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:}
+    ignored-events: ${REDPANDA_CONSUMER_IGNORED_EVENTS:}

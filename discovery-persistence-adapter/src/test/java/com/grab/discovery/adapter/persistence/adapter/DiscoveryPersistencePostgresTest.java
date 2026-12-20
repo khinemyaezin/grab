@@ -64,7 +64,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "spring.jpa.hibernate.ddl-auto=validate"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Testcontainers
+@Testcontainers(disabledWithoutDocker = true)
 @ContextConfiguration(classes = DiscoveryPersistencePostgresTest.TestApplication.class)
 @Import({DiscoveryProductEntityMapperImpl.class, DiscoveryRebuildRunMapperImpl.class})
 class DiscoveryPersistencePostgresTest {

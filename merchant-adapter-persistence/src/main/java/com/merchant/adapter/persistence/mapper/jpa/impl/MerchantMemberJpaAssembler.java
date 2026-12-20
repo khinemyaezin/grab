@@ -7,8 +7,6 @@ import com.merchant.domain.aggregate.MerchantMember;
 import com.merchant.domain.valueobject.MerchantRole;
 import lombok.RequiredArgsConstructor;
 
-import java.util.HashSet;
-
 @RequiredArgsConstructor
 public class MerchantMemberJpaAssembler {
     private final MerchantMemberEntityMapper entityMapper;
@@ -19,13 +17,12 @@ public class MerchantMemberJpaAssembler {
         entityMapper.toEntity(source, entity);
         if (source.getRole() != null) {
             entity.setRole(source.getRole().name());
-            entity.setAuthorities(new HashSet<>(source.getRole().authorities()));
         }
         return entity;
     }
 
     public MerchantMember toDomain(MerchantMemberEntity source) {
-        MerchantRole domainRole = MerchantRole.of(source.getRole(), source.getAuthorities());
+        MerchantRole domainRole = MerchantRole.of(source.getRole());
         return new MerchantMember(
                 ids.map(source.getUuid()),
                 ids.map(source.getMerchantId()),

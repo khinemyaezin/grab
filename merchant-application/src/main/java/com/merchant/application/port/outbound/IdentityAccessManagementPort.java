@@ -1,7 +1,5 @@
 package com.merchant.application.port.outbound;
 
-import java.util.Set;
-
 public interface IdentityAccessManagementPort {
     void replaceAccess(ReplaceAccessRequest request);
     void revokeAccess(RevokeAccessRequest request);
@@ -12,18 +10,8 @@ public interface IdentityAccessManagementPort {
             String previousRoleCode,
             String roleCode,
             String scopeKey,
-            String scopeId,
-            Set<String> authorityCodes
+            String scopeId
     ) {
-        public ReplaceAccessRequest(
-                String userId,
-                String previousRoleCode,
-                String roleCode,
-                String scopeKey,
-                String scopeId
-        ) {
-            this(userId, previousRoleCode, roleCode, scopeKey, scopeId, Set.of());
-        }
     }
 
     record RevokeAccessRequest(

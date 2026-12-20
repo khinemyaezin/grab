@@ -37,6 +37,29 @@ public class ProductSearchSpecification {
         this.entityManager = entityManager;
     }
 
+    public Optional<ProductView> findById(String productId) {
+        if (!StringUtils.hasLength(productId)) {
+            return Optional.empty();
+        }
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<ProductView> dataQuery = cb.createQuery(ProductView.class);
+        Root<ProductEntity> product = dataQuery.from(ProductEntity.class);
+        dataQuery.select(cb.construct(
+                ProductView.class,
+                product.get(ProductEntity_.UUID),
+                product.get(ProductEntity_.NAME),
+                product.get(ProductEntity_.STATUS),
+                product.get(ProductEntity_.SLUG),
+                product.get(ProductEntity_.CATEGORY_ENTITY),
+                product.get(ProductEntity_.MERCHANT_ID),
+                product.get(ProductEntity_.FEATURED),
+                product.get(ProductEntity_.LISTING_CONDITION)
+        ));
+        dataQuery.where(cb.equal(product.get(ProductEntity_.UUID), productId));
+        List<ProductView> results = entityManager.createQuery(dataQuery).setMaxResults(1).getResultList();
+        return results.stream().findFirst();
+    }
+
     public Optional<ProductView> findByIdAndMerchantId(String productId, String merchantId) {
         if (!StringUtils.hasLength(productId) || !StringUtils.hasLength(merchantId)) {
             return Optional.empty();

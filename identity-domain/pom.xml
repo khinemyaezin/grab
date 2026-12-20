@@ -19,6 +19,11 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>security-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <optional>true</optional>
@@ -52,6 +57,10 @@
             <artifactId>junit-jupiter-params</artifactId>
             <version>5.10.5</version>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.coolstuff.ecommerce.grab</groupId>
+            <artifactId>archunit-rules</artifactId>
         </dependency>
     </dependencies>
 

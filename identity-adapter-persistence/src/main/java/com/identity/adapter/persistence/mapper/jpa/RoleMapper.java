@@ -3,6 +3,7 @@ package com.identity.adapter.persistence.mapper.jpa;
 import com.grab.framework.mapper.IdMapper;
 import com.identity.domain.aggregate.Role;
 import com.identity.domain.aggregate.Authority;
+import com.identity.domain.valueobject.AccessScope;
 import com.identity.adapter.persistence.entity.AuthorityEntity;
 import com.identity.adapter.persistence.entity.RoleEntity;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,10 @@ public class RoleMapper {
                         authority.isActive()
                 ))
                 .collect(Collectors.toUnmodifiableSet());
+        AccessScope scope = null;
+        if (entity.getScopeKey() != null && entity.getScopeId() != null) {
+            scope = AccessScope.from(entity.getScopeKey(), entity.getScopeId());
+        }
         return Role.rehydrate(
                 ids.map(entity.getUuid()),
                 entity.getCode(),
@@ -34,6 +39,7 @@ public class RoleMapper {
                 entity.getKind(),
                 entity.isActive(),
                 entity.isAssignable(),
+                scope,
                 authorities
         );
     }

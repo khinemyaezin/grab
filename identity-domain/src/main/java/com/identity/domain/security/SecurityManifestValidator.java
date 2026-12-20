@@ -1,8 +1,8 @@
 package com.identity.domain.security;
 
-import com.grab.framework.security.AuthorityDefinition;
-import com.grab.framework.security.ScopeDeclaration;
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.AuthorityDefinition;
+import com.grab.security.core.ScopeDeclaration;
+import com.grab.security.core.SecurityManifest;
 import com.identity.domain.exception.IdentityDomainError;
 
 import java.util.HashMap;

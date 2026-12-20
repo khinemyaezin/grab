@@ -1,0 +1,3 @@
+Constructor <com.merchant.domain.service.StorefrontSlugPolicy.<init>(com.merchant.domain.port.outbound.StorefrontRepository)> has parameter of type <com.merchant.domain.port.outbound.StorefrontRepository> in (StorefrontSlugPolicy.java:0)
+Field <com.merchant.domain.service.StorefrontSlugPolicy.storefronts> has type <com.merchant.domain.port.outbound.StorefrontRepository> in (StorefrontSlugPolicy.java:0)
+Method <com.merchant.domain.service.StorefrontSlugPolicy.requireAvailable(com.merchant.domain.valueobject.StorefrontSlug, com.grab.framework.id.Id)> calls method <com.merchant.domain.port.outbound.StorefrontRepository.existsSlug(com.merchant.domain.valueobject.StorefrontSlug, com.grab.framework.id.Id)> in (StorefrontSlugPolicy.java:19)

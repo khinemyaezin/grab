@@ -23,7 +23,7 @@ public class UpdateVariantService implements UpdateVariantUseCase {
 
     private final ProductRepository productRepository;
 
-        public UpdateVariantResult execute(UpdateVariantCommand command) {
+    public UpdateVariantResult execute(UpdateVariantCommand command) {
         log.debug("Handling UpdateVariantCommand for productId={} sku={}", command.productId(), command.variantId());
 
         Optional<Product> hasProduct = productRepository.find(command.productId(), command.merchantId());
@@ -46,14 +46,17 @@ public class UpdateVariantService implements UpdateVariantUseCase {
             );
         }
 
-        if (!existing.getSku().equalsIgnoreCase(command.sku())) {
+        String previousSku = existing.getSku();
+        boolean previousManageInventory = existing.isManageInventory();
+
+        if (!previousSku.equalsIgnoreCase(command.sku())) {
             validateSkuAvailability(command.merchantId(), command.sku(), command.variantId().getValue());
         }
 
         Boolean requestedManageInventory = command.manageInventory();
         boolean manageInventory = requestedManageInventory != null
                 ? requestedManageInventory
-                : existing.isManageInventory();
+                : previousManageInventory;
         ProductVariantStatus status = existing.isActive()
                 ? ProductVariantStatus.ACTIVE
                 : ProductVariantStatus.DELETED;
@@ -81,7 +84,9 @@ public class UpdateVariantService implements UpdateVariantUseCase {
                 product.getId().getValue(),
                 updated.getId().getValue(),
                 updated.getSku(),
-                updated.isActive() ? ProductVariantStatus.ACTIVE.name() : ProductVariantStatus.DELETED.name()
+                updated.isActive() ? ProductVariantStatus.ACTIVE.name() : ProductVariantStatus.DELETED.name(),
+                previousSku,
+                previousManageInventory
         );
     }
 

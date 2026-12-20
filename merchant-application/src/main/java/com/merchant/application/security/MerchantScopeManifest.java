@@ -1,6 +1,6 @@
 package com.merchant.application.security;
 
-import com.grab.framework.security.ScopeDeclaration;
+import com.grab.security.core.ScopeDeclaration;
 
 import java.util.List;
 

@@ -1,0 +1,150 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: checkout-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTHORIZATION_JWK_SET_ENDPOINT:http://localhost:9000/oauth2/jwks}
+          issuer-uri: ${AUTHORIZATION_ISSUER:http://localhost:9000}
+          audiences:
+            - ${AUTHORIZATION_AUDIENCE:grab-seller-api}
+  profiles:
+    default: dev
+  main:
+    web-application-type: ${SPRING_MAIN_WEB_APPLICATION_TYPE:servlet}
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULER_POOL_SIZE:4}
+      thread-name-prefix: checkout-scheduled-
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
+  jmx:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: ${SPRING_KAFKA_PRODUCER_ACKS:all}
+      client-id: ${SPRING_KAFKA_PRODUCER_CLIENT_ID:checkout-service-producer}
+      properties:
+        enable.idempotence: ${SPRING_KAFKA_PRODUCER_PROPERTIES_ENABLE_IDEMPOTENCE:true}
+        delivery.timeout.ms: ${SPRING_KAFKA_PRODUCER_PROPERTIES_DELIVERY_TIMEOUT_MS:30000}
+        request.timeout.ms: ${SPRING_KAFKA_PRODUCER_PROPERTIES_REQUEST_TIMEOUT_MS:10000}
+        max.block.ms: ${SPRING_KAFKA_PRODUCER_PROPERTIES_MAX_BLOCK_MS:10000}
+    consumer:
+      client-id: ${SPRING_KAFKA_CONSUMER_CLIENT_ID:checkout-service-consumer}
+
+management:
+  endpoints:
+    jmx:
+      exposure:
+        include: health,metrics
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+        liveness:
+          include: livenessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: checkout-service
+
+logger:
+  backend: ${LOGGER_BACKEND:slf4j}
+  fail-on-missing-backend: ${LOGGER_FAIL_ON_MISSING_BACKEND:false}
+  file:
+    enabled: ${LOGGER_FILE_ENABLED:false}
+    path: ${LOGGER_FILE_PATH:logs}
+    name: ${LOGGER_FILE_NAME:checkout-service.log}
+
+logging:
+  level:
+    root: ${LOGGING_LEVEL_ROOT:INFO}
+
+grab:
+  http:
+    clients:
+      merchandising:
+        base-url: ${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:http://localhost:8082}
+        connect-timeout: ${GRAB_HTTP_CLIENTS_MERCHANDISING_CONNECT_TIMEOUT:2s}
+        read-timeout: ${GRAB_HTTP_CLIENTS_MERCHANDISING_READ_TIMEOUT:5s}
+      channel:
+        base-url: ${GRAB_HTTP_CLIENTS_CHANNEL_URL:http://localhost:8083}
+        connect-timeout: ${GRAB_HTTP_CLIENTS_CHANNEL_CONNECT_TIMEOUT:2s}
+        read-timeout: ${GRAB_HTTP_CLIENTS_CHANNEL_READ_TIMEOUT:5s}
+
+checkout:
+  datasource:
+    driver-class-name: ${CHECKOUT_DB_DRIVER:org.postgresql.Driver}
+    hikari:
+      pool-name: CheckoutHikariPool
+      maximum-pool-size: ${CHECKOUT_HIKARI_MAXIMUM_POOL_SIZE:20}
+      minimum-idle: ${CHECKOUT_HIKARI_MINIMUM_IDLE:5}
+      connection-timeout: ${CHECKOUT_HIKARI_CONNECTION_TIMEOUT:30000}
+      idle-timeout: ${CHECKOUT_HIKARI_IDLE_TIMEOUT:600000}
+      max-lifetime: ${CHECKOUT_HIKARI_MAX_LIFETIME:1800000}
+
+cart:
+  jpa:
+    hibernate:
+      dialect: ${CART_DATASOURCE_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
+      hbm2ddl:
+        auto: ${CART_JPA_DDL_AUTO:validate}
+      show_sql: ${CART_JPA_SHOW_SQL:false}
+      format_sql: ${CART_JPA_FORMAT_SQL:false}
+      default_schema: ${CART_JPA_DEFAULT_SCHEMA:cart}
+  flyway:
+    schemas: cart
+    default-schema: cart
+    table: flyway_schema_history
+    locations: classpath:db/migration/cart
+  outbox:
+    fixed-delay-ms: ${CART_OUTBOX_FIXED_DELAY_MS:5000}
+    cleanup-fixed-delay-ms: ${CART_OUTBOX_CLEANUP_FIXED_DELAY_MS:300000}
+    batch-size: ${CART_OUTBOX_BATCH_SIZE:20}
+    retry-delay-ms: ${CART_OUTBOX_RETRY_DELAY_MS:30000}
+    claim-timeout-ms: ${CART_OUTBOX_CLAIM_TIMEOUT_MS:120000}
+    retention-ms: ${CART_OUTBOX_RETENTION_MS:604800000}
+    hot-queue:
+      enabled: ${CART_OUTBOX_HOT_QUEUE_ENABLED:true}
+      workers: ${CART_OUTBOX_HOT_QUEUE_WORKERS:2}
+      capacity: ${CART_OUTBOX_HOT_QUEUE_CAPACITY:1000}
+      drain-timeout-ms: ${CART_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:5000}
+
+redpanda:
+  enabled: ${REDPANDA_ENABLED:false}
+  topic: ${REDPANDA_TOPIC:}
+  producer:
+    enabled: ${REDPANDA_PRODUCER_ENABLED:true}
+    send-timeout: ${REDPANDA_PRODUCER_SEND_TIMEOUT:10s}
+  consumer:
+    enabled: ${REDPANDA_CONSUMER_ENABLED:false}
+    auto-startup: ${REDPANDA_CONSUMER_AUTO_STARTUP:true}
+    group-id: ${REDPANDA_CONSUMER_GROUP_ID:grab.checkout.events.v1}
+    concurrency: ${REDPANDA_CONSUMER_CONCURRENCY:1}
+    retry-attempts: ${REDPANDA_CONSUMER_RETRY_ATTEMPTS:3}
+    retry-backoff: ${REDPANDA_CONSUMER_RETRY_BACKOFF:2s}
+    dead-letter-topic: ${REDPANDA_CONSUMER_DEAD_LETTER_TOPIC:}
+    replay-window: ${REDPANDA_CONSUMER_REPLAY_WINDOW:7d}
+    subscribed-events: ${REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:}
+    ignored-events: ${REDPANDA_CONSUMER_IGNORED_EVENTS:}

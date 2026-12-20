@@ -3,6 +3,7 @@ package com.merchant.adapter.persistence.repository.jpa;
 import com.merchant.domain.enums.StorefrontStatus;
 import com.merchant.adapter.persistence.entity.StorefrontEntity;
 import com.merchant.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,10 +19,15 @@ class StorefrontJpaRepositoryTest extends RepositoryTestConfig {
     @Autowired
     private StorefrontJpaRepository repository;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @BeforeEach
     void setUp() {
         repository.deleteAll();
         repository.save(storefront("sf-1", "merchant-1", "main-shop"));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

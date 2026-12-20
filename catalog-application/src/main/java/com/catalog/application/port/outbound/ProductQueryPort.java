@@ -22,6 +22,8 @@ public interface ProductQueryPort {
 
     List<ProductPublicationView> findPublicationsByProductIds(Collection<String> productIds);
 
+    Optional<ProductView> findById(String productId);
+
     Optional<ProductView> findByIdAndMerchantId(String productId, String merchantId);
 
     Optional<ProductDetailView> findDetailByIdAndMerchantId(String productId, String merchantId);
@@ -33,4 +35,6 @@ public interface ProductQueryPort {
             String merchantId,
             String variantId
     );
+
+    boolean isSkuTaken(String merchantId, String sku, String excludeVariantId);
 }

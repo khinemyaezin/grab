@@ -25,8 +25,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -297,6 +299,115 @@ public class Product extends AggregateRoot<Id> {
         }
 
         archiveIfUnsellable();
+    }
+
+    public List<Id> markVariantsDeletedSilently(Collection<Id> variantIds) {
+        if (variantIds == null || variantIds.isEmpty()) {
+            return List.of();
+        }
+        Set<Id> removalIds = new HashSet<>(variantIds.size());
+        for (Id id : variantIds) {
+            if (id != null) {
+                removalIds.add(id);
+            }
+        }
+        ensureLastActiveVariantIsNotRemoved(removalIds);
+        List<Id> markedIds = new ArrayList<>();
+        for (ProductVariant variant : this.variants) {
+            if (variant.isActive() && removalIds.contains(variant.getId())) {
+                variant.markAsDeleted();
+                markedIds.add(variant.getId());
+            }
+        }
+        return List.copyOf(markedIds);
+    }
+
+    public void restoreSnapshot(
+            ProductMetadata previousMetadata,
+            ProductStatus previousStatus,
+            List<Description> previousDescriptions,
+            List<ProductMedia> previousMedias,
+            List<ProductVariant> previousVariants
+    ) {
+        Objects.requireNonNull(previousMetadata, "previousMetadata");
+        List<Description> normalizedDescriptions = previousDescriptions == null
+                ? List.of()
+                : new ArrayList<>(previousDescriptions);
+        List<ProductMedia> normalizedMedias = previousMedias == null
+                ? List.of()
+                : new ArrayList<>(previousMedias);
+        List<ProductVariant> normalizedVariants = previousVariants == null
+                ? List.of()
+                : new ArrayList<>(previousVariants);
+
+        ProductMetadata currentMetadata = metadata();
+        boolean metadataChanged = !Objects.equals(currentMetadata, previousMetadata);
+        Id previousCategoryId = previousMetadata.categoryId();
+        boolean categoryChanged = !Objects.equals(this.categoryId, previousCategoryId);
+        Id oldCategoryId = this.categoryId;
+
+        ProductStatus targetStatus = previousStatus == null ? ProductStatus.DRAFT : previousStatus;
+        ProductStatus oldStatus = this.status;
+        boolean statusChanged = !Objects.equals(oldStatus, targetStatus);
+
+        boolean descriptionsChanged = !Objects.equals(this.descriptions, normalizedDescriptions);
+        boolean mediasChanged = !Objects.equals(this.medias, normalizedMedias);
+
+        Map<Id, ProductVariant> currentVariantsById = new LinkedHashMap<>();
+        for (ProductVariant variant : this.variants) {
+            currentVariantsById.put(variant.getId(), variant);
+        }
+
+        this.name = previousMetadata.name();
+        this.categoryId = previousCategoryId;
+        this.listingCondition = previousMetadata.condition();
+        this.slug = previousMetadata.slug();
+        this.status = targetStatus;
+
+        this.descriptions.clear();
+        this.descriptions.addAll(normalizedDescriptions);
+
+        this.medias.clear();
+        this.medias.addAll(normalizedMedias);
+
+        this.variants.clear();
+        this.variants.addAll(normalizedVariants);
+
+        if (categoryChanged) {
+            super.addEvent(new CategoryChangedEvent(oldCategoryId, this.categoryId, this.getId()));
+        }
+        if (metadataChanged || descriptionsChanged || mediasChanged) {
+            super.addEvent(new ProductUpdatedEvent(this.getId(), this.name, this.categoryId));
+        }
+        if (mediasChanged) {
+            super.addEvent(new ProductMediaChangedEvent(this.getId()));
+        }
+        if (statusChanged) {
+            String oldStatusName = oldStatus == null ? ProductStatus.DRAFT.name() : oldStatus.name();
+            super.addEvent(new ProductStatusChangedEvent(this.getId(), oldStatusName, targetStatus.name()));
+        }
+
+        for (ProductVariant previousVariant : normalizedVariants) {
+            Id variantId = previousVariant.getId();
+            ProductVariant currentVariant = currentVariantsById.get(variantId);
+            if (currentVariant == null) {
+                super.addEvent(new ProductVariantRestoredEvent(this.getId(), variantId));
+                continue;
+            }
+            if (currentVariant.isDeleted() && previousVariant.isActive()) {
+                super.addEvent(new ProductVariantRestoredEvent(this.getId(), variantId));
+            }
+            boolean detailsChanged = !Objects.equals(currentVariant.getSku(), previousVariant.getSku())
+                    || currentVariant.isManageInventory() != previousVariant.isManageInventory();
+            if (detailsChanged) {
+                super.addEvent(new ProductVariantChangeEvent(
+                        this.getId(),
+                        variantId,
+                        previousVariant.getSku(),
+                        previousVariant.isManageInventory()
+                ));
+            }
+        }
     }
 
     public ProductMetadata metadata() {

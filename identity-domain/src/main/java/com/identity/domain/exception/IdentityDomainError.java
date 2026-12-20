@@ -4,15 +4,22 @@ import com.grab.framework.exception.ErrorCategory;
 import com.grab.framework.exception.MessageSource;
 
 import java.util.Map;
+import java.util.Set;
 
 public sealed interface IdentityDomainError extends MessageSource permits
         IdentityDomainError.InvalidEmail,
+        IdentityDomainError.InvalidPassword,
         IdentityDomainError.InvalidPasswordHash,
+        IdentityDomainError.InvalidAuthenticationVersion,
+        IdentityDomainError.InvalidExternalIdentity,
         IdentityDomainError.InvalidAuthorityCode,
         IdentityDomainError.InvalidRoleCode,
         IdentityDomainError.InvalidRoleName,
         IdentityDomainError.InvalidUserStatusTransition,
         IdentityDomainError.SystemRoleModificationForbidden,
+        IdentityDomainError.SystemRoleScopeForbidden,
+        IdentityDomainError.RoleScopeMismatch,
+        IdentityDomainError.RoleInUse,
         IdentityDomainError.RoleAuthoritiesRequired,
         IdentityDomainError.AuthoritiesUnavailable,
         IdentityDomainError.RoleNotAssignable,
@@ -59,6 +66,48 @@ public sealed interface IdentityDomainError extends MessageSource permits
         public Map<String, Object> args() { return Map.of("roleCode", roleCode); }
     }
 
+    record SystemRoleScopeForbidden(String roleCode) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() { return ErrorCategory.BUSINESS_RULE; }
+
+        @Override
+        public String code() { return "idt.domain.role.system_scope_forbidden"; }
+
+        @Override
+        public Map<String, Object> args() { return Map.of("roleCode", roleCode); }
+    }
+
+    record RoleScopeMismatch(String roleCode, String scopeKey, String scopeId) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() { return ErrorCategory.FORBIDDEN; }
+
+        @Override
+        public String code() { return "idt.domain.role.scope_mismatch"; }
+
+        @Override
+        public Map<String, Object> args() {
+            String safeRoleCode = roleCode == null ? "" : roleCode;
+            String safeScopeKey = scopeKey == null ? "" : scopeKey;
+            String safeScopeId = scopeId == null ? "" : scopeId;
+            return Map.of(
+                    "roleCode", safeRoleCode,
+                    "scopeKey", safeScopeKey,
+                    "scopeId", safeScopeId
+            );
+        }
+    }
+
+    record RoleInUse(String roleCode) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() { return ErrorCategory.CONFLICT; }
+
+        @Override
+        public String code() { return "idt.domain.role.in_use"; }
+
+        @Override
+        public Map<String, Object> args() { return Map.of("roleCode", roleCode); }
+    }
+
     record RoleAuthoritiesRequired() implements IdentityDomainError {
         @Override
         public ErrorCategory kind() { return ErrorCategory.BUSINESS_RULE; }
@@ -70,7 +119,7 @@ public sealed interface IdentityDomainError extends MessageSource permits
         public Map<String, Object> args() { return Map.of(); }
     }
 
-    record AuthoritiesUnavailable(java.util.Set<String> authorityCodes) implements IdentityDomainError {
+    record AuthoritiesUnavailable(Set<String> authorityCodes) implements IdentityDomainError {
         @Override
         public ErrorCategory kind() { return ErrorCategory.BAD_REQUEST; }
 
@@ -95,8 +144,8 @@ public sealed interface IdentityDomainError extends MessageSource permits
 
     record AccountNotActive(String userId) implements IdentityDomainError {
         @Override
-        public com.grab.framework.exception.ErrorCategory kind() {
-            return com.grab.framework.exception.ErrorCategory.FORBIDDEN;
+        public ErrorCategory kind() {
+            return ErrorCategory.FORBIDDEN;
         }
 
         @Override
@@ -105,8 +154,59 @@ public sealed interface IdentityDomainError extends MessageSource permits
         }
 
         @Override
-        public java.util.Map<String, Object> args() {
-            return java.util.Map.of("userId", userId);
+        public Map<String, Object> args() {
+            return Map.of("userId", userId);
+        }
+    }
+
+    record InvalidPassword(String reason) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "idt.domain.password.invalid";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("reason", reason);
+        }
+    }
+
+    record InvalidAuthenticationVersion(long version) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "idt.domain.user.authentication_version_invalid";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("version", version);
+        }
+    }
+
+    record InvalidExternalIdentity(String field) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "idt.domain.external_identity.invalid";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("field", field);
         }
     }
 

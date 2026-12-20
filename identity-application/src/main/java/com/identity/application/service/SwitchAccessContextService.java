@@ -2,10 +2,10 @@ package com.identity.application.service;
 
 import com.identity.application.port.inbound.SwitchAccessContextUseCase;
 
-import com.grab.framework.security.AccessContext;
-import com.grab.framework.security.AuthenticatedActor;
-import com.grab.framework.security.ExternalPrincipal;
-import com.grab.framework.security.PlatformIdentityResolver;
+import com.grab.security.core.AccessContext;
+import com.grab.security.core.AuthenticatedActor;
+import com.identity.application.security.ExternalPrincipal;
+import com.identity.application.security.PlatformIdentityResolver;
 import com.identity.application.model.write.AuthResult;
 import com.identity.application.model.write.SwitchAccessContextCommand;
 import com.identity.application.exception.IdentityServiceError;
@@ -38,14 +38,13 @@ public class SwitchAccessContextService implements SwitchAccessContextUseCase {
                         "Access assignment not found"
                 )
         );
-        if (!assignment.getUserId().getValue().equals(command.userId().getValue())
-                || !assignment.isEffectiveAt(Instant.now())) {
-            throw new IdentityServiceException(
-                    new IdentityServiceError.AccessScopeForbidden(
-                            assignment.getScope().key().value(), assignment.getScope().scopeId()
-                    ),
-                    "Access context is not available to the user"
+        Instant now = Instant.now();
+        if (!assignment.isUsableBy(command.userId(), now)) {
+            IdentityServiceError error = new IdentityServiceError.AccessScopeForbidden(
+                    assignment.getScope().key().value(),
+                    assignment.getScope().scopeId()
             );
+            throw new IdentityServiceException(error, "Access context is not available to the user");
         }
         AccessContext context = new AccessContext(
                 assignment.getId().getValue(),

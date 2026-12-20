@@ -1,147 +1,59 @@
 # R22b. Architecture Conformance Testing with ArchUnit
 
-Load when setting up, extending, or maintaining architectural conformance tests across any module.
+Load when adding, updating, or troubleshooting ArchUnit tests across any module or standalone service.
 
-## Core Principle
+> **Single Source of Truth**: Do NOT duplicate ArchUnit rule logic in docs or individual modules. The executable rules live exclusively in `grab/archunit-rules/src/main/java/com/grab/archunit/`.
 
-Architectural invariants defined in `AGENTS.md` and `.agents/rules/` MUST NOT rely solely on manual code reviews. They MUST be codified and enforced as fast, automated static tests using **ArchUnit** (`archunit-junit5`) during every `mvn test` execution.
+## Preset Mapping (`grab/archunit-rules`)
 
----
+Add `<artifactId>archunit-rules</artifactId>` (scope `test` inherited from root `pom.xml`) and invoke the matching preset:
 
-## Required ArchUnit Invariant Rules
+| Layer / Module | Preset | Key Enforced Invariants |
+|---|---|---|
+| `{bc}-domain` | `DomainArchRules.checkAll("com.{bc}.domain")` | No Spring/JPA/Hibernate/Jackson/MapStruct/SLF4J/Lombok logging/Kafka/AWS/outer layers; policies & domain services free of outbound ports; events are `record`s; `*DomainError` is sealed with `record` subtypes; aggregates hold no port/repository fields. |
+| `{bc}-application` | `ApplicationArchRules.checkAll("com.{bc}.application")` | No outer/infra/web/JPA/Kafka/AWS deps; no class-level `@Transactional`/`@RequireScope`/`@PreAuthorize`; `*Command`/`*Query`/`*Result`/`*View` are `record`s; services free of `*Adapter`/`*JpaRepository`. *(Note: also call `noTransactionalOrSecurityMethodAnnotations()` explicitly until wired into `checkAll`.)* |
+| `{bc}-adapter-persistence` | `PersistenceArchRules.checkAll("com.{bc}.adapter.persistence")` | No `@Query(nativeQuery = true)`; no web/Kafka/service deps; `@Entity` restricted to `..entity..`, `..outbox..`, `..inbox..`; `*QueryAdapter` free of domain aggregates; no H2. |
+| `*-http-contract` / `*-event-contract` | `ContractArchRules.checkAll("com.grab.service.contract.{http\|event}.{group}")` | API-only immutable `record`s; no web/JPA/adapters/handlers/business logic. |
+| `*-service` | `DomainServiceArchRules` | No adapters/port impls in `internal.config`; cross-context `internal/` isolation; web annotations only in `..internal.adapter.inbound.http..`; no HATEOAS or removed monolith imports; Kafka/Redpanda confined to shared runtime config; `@Transactional` banned on boundary types; scoped bus qualifiers; query handlers free of `*Repository`; HTTP mappers free of repos/buses/services; scheduled jobs classified. |
+| `seller-bff` | `BffArchRules` | `CommandService`/`QueryService` isolation; `@Transactional` ban; DTO `record` checks; no domain/persistence leaks. |
+| Platform kits | `PlatformKitArchRules` | `checkCorePurity` (`framework`, `security-core`) and `checkAdapterDecoupling` (`logger-slf4j`, `storage-adapter-s3`, `scheduling-infrastructure`, `manifest-adapter-persistence`, `security-adapter`, `workflow-infrastructure`). |
 
-### 1. Pure Domain Isolation (R1, R13)
-The domain layer (`com..domain..`) MUST be framework-agnostic. It must have zero dependencies on Spring, JPA/Hibernate, Jackson, or outer layers (application, persistence, store).
-
-```java
-@ArchTest
-static final ArchRule domain_layer_should_not_depend_on_frameworks =
-    noClasses()
-        .that().resideInAPackage("..domain..")
-        .should().dependOnClassesThat()
-        .resideInAnyPackage(
-            "org.springframework..",
-            "jakarta.persistence..",
-            "com.fasterxml.jackson..",
-            "..application..",
-            "..adapter..",
-            "..store.."
-        );
-```
-
-### 2. Hexagonal Dependency Direction (R1, R2)
-Inner layers must never depend on outer layers:
-- `domain` is depended on by `application`, `adapter-persistence`, and `store`.
-- `application` depends only on `domain` (and framework commons), never on `adapter-persistence` or `store`.
+## Minimal Test Template
 
 ```java
-@ArchTest
-static final ArchRule application_layer_should_not_depend_on_outer_layers =
-    noClasses()
-        .that().resideInAPackage("..application..")
-        .should().dependOnClassesThat()
-        .resideInAnyPackage("..adapter.persistence..", "..store..");
+class {Module}ArchitectureTest {
+    @Test
+    void conformsToArchitectureRules() {
+        DomainArchRules.checkAll("com.{bc}.domain");
+    }
+}
 ```
 
-### 3. Strict CQRS Separation & Isolation (R2, R4, R25)
-- `CommandService` classes MUST NOT depend on `QueryBus`, `QueryService`, or `*QueryPort`.
-- `QueryService` classes MUST NOT depend on `CommandBus`, `CommandService`, or domain write `*Repository`.
+Test locations:
+- Domain/application/persistence modules: `src/test/java/.../{Module}ArchitectureTest.java`
+- Domain services: `service/{group}/{group}-service/src/test/java/com/grab/service/{group}/ServiceArchitectureTest.java`
+- BFF / IAM: `service/seller-bff/src/test/java/.../SellerBffArchitectureTest.java`, `service/authorization-server/src/test/java/.../AuthorizationServerArchitectureTest.java`
 
-```java
-@ArchTest
-static final ArchRule command_service_must_not_access_query_bus_or_query_service =
-    noClasses()
-        .that().haveSimpleNameEndingWith("CommandService")
-        .should().dependOnClassesThat()
-        .haveSimpleNameEndingWith("QueryService")
-        .orShould().dependOnClassesThat()
-        .haveSimpleNameEndingWith("QueryBus");
+## Verification Commands
 
-@ArchTest
-static final ArchRule query_service_must_not_access_command_bus_or_command_service =
-    noClasses()
-        .that().haveSimpleNameEndingWith("QueryService")
-        .should().dependOnClassesThat()
-        .haveSimpleNameEndingWith("CommandService")
-        .orShould().dependOnClassesThat()
-        .haveSimpleNameEndingWith("CommandBus");
+Run targeted tests without triggering the full reactor or Docker containers:
+
+```bash
+./mvnw test -pl catalog-domain -Dtest=CatalogDomainArchitectureTest
+./mvnw test -pl service/marchendising/merchandising-service -Dtest=ServiceArchitectureTest
+./mvnw test -pl archunit-rules
 ```
 
-### 4. Controller Boundary Constraints (R3, Checklist #1, #14)
-Controllers reside at the HTTP boundary. They:
-- MUST only inject `CommandService`, `QueryService`, and `ModelAssembler`.
-- MUST NOT inject `CommandBus`, `QueryBus`, CQRS Handlers, Use Cases, Ports, or Repositories.
+## Legacy Violations
 
-```java
-@ArchTest
-static final ArchRule controllers_must_not_inject_repositories_or_handlers =
-    noClasses()
-        .that().areAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)
-        .should().dependOnClassesThat()
-        .haveSimpleNameEndingWith("Repository")
-        .orShould().dependOnClassesThat()
-        .haveSimpleNameEndingWith("CommandHandler")
-        .orShould().dependOnClassesThat()
-        .haveSimpleNameEndingWith("QueryHandler")
-        .orShould().dependOnClassesThat()
-        .haveSimpleNameEndingWith("UseCase");
-```
+Freeze pre-existing violations outside the current task scope using `FreezingArchRule`, then set `freeze.store.default.allowStoreCreation=false` and `freeze.store.default.allowStoreUpdate=false` in `src/test/resources/archunit.properties` so no new violations can enter.
 
-### 5. No Native Queries in JPA Repositories (R11, Checklist #20)
-Spring Data JPA repository methods MUST NOT use `@Query(nativeQuery = true)`.
+## Planned DDD ArchUnit Additions (Not Yet Enforced)
 
-```java
-@ArchTest
-static final ArchRule no_native_queries_in_jpa_repositories =
-    methods()
-        .that().areAnnotatedWith(org.springframework.data.jpa.repository.Query.class)
-        .should(new ArchCondition<JavaMethod>("not have nativeQuery set to true") {
-            @Override
-            public void check(JavaMethod method, ConditionEvents events) {
-                Query queryAnnotation = method.getAnnotationOfType(Query.class);
-                if (queryAnnotation != null && queryAnnotation.nativeQuery()) {
-                    events.add(SimpleConditionEvent.violated(
-                        method,
-                        "Method " + method.getFullName() + " uses nativeQuery = true which violates R11"
-                    ));
-                }
-            }
-        });
-```
-
-### 6. Transaction Demarcation Rules (R16, Checklist #4)
-`@Transactional` MUST NOT be placed on Controllers, Services, Mappers, Assemblers, or Policies. It belongs strictly on CQRS Handlers and provider shared-interface adapters.
-
-```java
-@ArchTest
-static final ArchRule transactional_prohibited_on_controllers_and_services =
-    classes()
-        .that().haveSimpleNameEndingWith("Controller")
-        .or().haveSimpleNameEndingWith("Service")
-        .or().haveSimpleNameEndingWith("Mapper")
-        .or().haveSimpleNameEndingWith("Assembler")
-        .or().haveSimpleNameEndingWith("Policy")
-        .should().notBeAnnotatedWith(org.springframework.transaction.annotation.Transactional.class);
-```
-
-### 7. Record Immutability for DTOs and CQRS Messages (R6, R8, Checklist #9)
-Commands, Queries, Results, and DTOs MUST be Java `record` types.
-
-```java
-@ArchTest
-static final ArchRule commands_and_queries_must_be_records =
-    classes()
-        .that().haveSimpleNameEndingWith("Command")
-        .or().haveSimpleNameEndingWith("Query")
-        .or().haveSimpleNameEndingWith("Result")
-        .or().resideInAPackage("..dto..")
-        .should().beRecords();
-```
-
----
-
-## Test Placement & Execution
-
-- Place ArchUnit architecture test suites in the root test module (`store/src/test/java/com/grab/architecture/ArchitectureTest.java`).
-- Group tests with descriptive names referencing the invariant or rule ID (e.g. `R1_DomainIsolationTest`, `R2_CqrsIsolationTest`, `R11_NoNativeQueriesTest`).
-- Ensure ArchUnit runs as part of standard `mvn test` without requiring external services or Docker containers.
+When adding these to `grab/archunit-rules`, freeze pre-existing violations first:
+- Aggregate roots in `..domain.aggregate..` extend `AggregateRoot`, expose no public `set*` methods, and hold no direct fields referencing other `AggregateRoot` types (ID-only references).
+- Value objects in `..domain.valueobject..` are immutable (`record` or all-`final` fields) and never extend `Entity` or `AggregateRoot`.
+- Domain services in `..domain.service..` are stateless (no mutable non-final instance fields).
+- Domain events in `..domain.event..` implement `com.grab.framework.domain.Event`.
+- Bounded-context isolation: `com.{bc1}.domain..` / `com.{bc1}.application..` must not depend on `com.{bc2}.domain..` / `com.{bc2}.application..`.
+- Domain repositories in `..domain.port.outbound..` do not reference Spring Data `Pageable`, `Page`, or `Sort`.

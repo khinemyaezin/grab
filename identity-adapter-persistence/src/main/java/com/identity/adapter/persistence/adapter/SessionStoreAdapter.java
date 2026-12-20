@@ -1,6 +1,6 @@
 package com.identity.adapter.persistence.adapter;
 
-import com.grab.framework.security.AccessContext;
+import com.grab.security.core.AccessContext;
 import com.identity.domain.valueobject.SessionDetails;
 import com.identity.domain.port.outbound.SessionStore;
 import com.identity.adapter.persistence.entity.RefreshSessionEntity;

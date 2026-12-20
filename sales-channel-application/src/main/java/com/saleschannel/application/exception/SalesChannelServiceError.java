@@ -12,7 +12,8 @@ public sealed interface SalesChannelServiceError extends MessageSource permits
         SalesChannelServiceError.MultipleDefaultRegions,
         SalesChannelServiceError.PrimaryMarketRegionUnavailable,
         SalesChannelServiceError.PublishableKeyNotFound,
-        SalesChannelServiceError.PublishableKeyDigestConflict {
+        SalesChannelServiceError.PublishableKeyDigestConflict,
+        SalesChannelServiceError.SalesChannelNotUsable {
 
     record PublishableKeyNotFound(Id keyId) implements SalesChannelServiceError {
         public ErrorCategory kind() {
@@ -108,6 +109,24 @@ public sealed interface SalesChannelServiceError extends MessageSource permits
         @Override
         public Map<String, Object> args() {
             return Map.of("countryCode", countryCode == null ? "" : countryCode);
+        }
+    }
+
+    record SalesChannelNotUsable(String salesChannelId) implements SalesChannelServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BUSINESS_RULE;
+        }
+
+        @Override
+        public String code() {
+            return "sc.service.channel.not_usable";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            String value = salesChannelId == null ? "" : salesChannelId;
+            return Map.of("salesChannelId", value);
         }
     }
 }

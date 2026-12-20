@@ -1,0 +1,20 @@
+package com.grab.service.contract.http.channel.discovery;
+
+import java.util.List;
+
+public record StorefrontOfferHttpResponse(
+        String productId,
+        String merchantId,
+        String categoryId,
+        String title,
+        String slug,
+        String description,
+        String thumbnail,
+        String productStatus,
+        boolean published,
+        boolean hasStock,
+        boolean buyable,
+        String minPrice,
+        String maxPrice,
+        List<VariantOfferHttpResponse> variants
+) {}

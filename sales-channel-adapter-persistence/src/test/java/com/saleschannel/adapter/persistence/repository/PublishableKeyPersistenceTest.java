@@ -91,7 +91,7 @@ class PublishableKeyPersistenceTest extends PublishableKeyRepositoryTestConfig {
         assertThat(events.events.toString()).doesNotContain("a".repeat(64), "pk_aaaaaaaa");
         assertThat(repository.existsByDigest("a".repeat(64))).isTrue();
         PublishableKeyJpaEntity entity = jpa.findByUuid("key-1").orElseThrow();
-        assertThat(entity.getId()).isPositive();
+        assertThat(entity.getUuid()).isEqualTo("key-1");
     }
 
     @Test
@@ -103,6 +103,8 @@ class PublishableKeyPersistenceTest extends PublishableKeyRepositoryTestConfig {
         saved.revoke(revokedAt);
 
         PublishableKey revoked = repository.save(saved);
+        entityManager.flush();
+        entityManager.clear();
 
         PublishableKeyJpaEntity stored = jpa.findByUuid("key-1").orElseThrow();
         assertThat(stored.getVersion()).isEqualTo(initialVersion + 1);
@@ -117,10 +119,14 @@ class PublishableKeyPersistenceTest extends PublishableKeyRepositoryTestConfig {
     void save_staleAggregate_rejectsWithoutOverwritingOrPublishing() {
         PublishableKey original = key("key-1", channelId, "a", now);
         PublishableKey stale = repository.save(original);
+        entityManager.flush();
+        entityManager.clear();
         PublishableKey latest = repository.findById(stale.getId()).orElseThrow();
         Instant firstRevocation = now.plusSeconds(1);
         latest.revoke(firstRevocation);
         repository.save(latest);
+        entityManager.flush();
+        entityManager.clear();
         stale.revoke(now.plusSeconds(2));
 
         assertThatThrownBy(() -> repository.save(stale))

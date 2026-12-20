@@ -1,51 +1,90 @@
 package com.catalog.application.service;
 
+import com.catalog.application.exception.CatalogServiceError;
+import com.catalog.application.exception.CatalogServiceException;
+import com.catalog.application.model.write.RestoreVariantCommand;
 import com.catalog.application.port.inbound.RestoreVariantUseCase;
-
+import com.catalog.domain.aggregate.Product;
+import com.catalog.domain.aggregate.ProductVariant;
+import com.catalog.domain.port.outbound.ProductRepository;
+import com.catalog.domain.valueobject.ProductVariantStatus;
+import com.grab.framework.id.Id;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 
-import com.catalog.application.model.write.RestoreVariantCommand;
-import com.catalog.application.model.write.RestoreVariantResult;
-import com.catalog.application.exception.CatalogServiceError;
-import com.catalog.application.exception.CatalogServiceException;
-import com.catalog.domain.aggregate.Product;
-import com.catalog.domain.port.outbound.ProductRepository;
+import java.util.Objects;
 
-import java.util.Optional;
-
-@lombok.RequiredArgsConstructor
 public class RestoreVariantService implements RestoreVariantUseCase {
 
     private static final Logger log = Loggers.getLogger(RestoreVariantService.class);
 
     private final ProductRepository productRepository;
 
-        public RestoreVariantResult execute(RestoreVariantCommand command) {
-        log.debug("Handling RestoreVariantCommand for productId={}, sku={}", command.productId(), command.variantId());
+    public RestoreVariantService(ProductRepository productRepository) {
+        this.productRepository = Objects.requireNonNull(productRepository, "productRepository");
+    }
 
-        Optional<Product> hasProduct = productRepository.find(command.productId(), command.merchantId());
-        if (hasProduct.isEmpty()) {
+    @Override
+    public void execute(RestoreVariantCommand command) {
+        Id productId = command.productId();
+        Id merchantId = command.merchantId();
+        Id variantId = command.variantId();
+        Product product = productRepository.find(productId, merchantId)
+                .orElseThrow(() -> new CatalogServiceException(
+                        new CatalogServiceError.ProductNotFound(productId.getValue())
+                ));
+
+        ProductVariant existing = product.findVariantById(variantId)
+                .orElseThrow(() -> new CatalogServiceException(
+                        new CatalogServiceError.VariantNotFound(variantId.getValue())
+                ));
+
+        String currentSku = existing.getSku();
+        String previousSku = command.previousSku();
+        boolean previousManageInventory = command.previousManageInventory();
+        boolean alreadyRestored = currentSku.equalsIgnoreCase(previousSku)
+                && existing.isManageInventory() == previousManageInventory;
+        if (alreadyRestored) {
+            return;
+        }
+
+        String expectedCurrentSku = command.expectedCurrentSku();
+        if (expectedCurrentSku != null && !currentSku.equalsIgnoreCase(expectedCurrentSku)) {
             throw new CatalogServiceException(
-                    new CatalogServiceError.ProductNotFound(command.productId().getValue())
+                    new CatalogServiceError.VariantUpdateFailed(variantId.getValue()),
+                    "Variant SKU changed concurrently before compensation"
             );
         }
 
-        Product product = hasProduct.get();
+        if (!currentSku.equalsIgnoreCase(previousSku)) {
+            boolean skuTaken = productRepository.isSkuTaken(merchantId, previousSku, variantId.getValue());
+            if (skuTaken) {
+                throw new CatalogServiceException(new CatalogServiceError.SkuAlreadyExists(previousSku));
+            }
+        }
 
-        boolean restored = product.restoreVariant(command.variantId());
-        if (!restored) {
+        ProductVariantStatus status = existing.isActive()
+                ? ProductVariantStatus.ACTIVE
+                : ProductVariantStatus.DELETED;
+        ProductVariant restored = new ProductVariant(
+                existing.getId(),
+                previousSku,
+                status,
+                existing.getVariations().stream().toList(),
+                previousManageInventory,
+                existing.getMediaIds(),
+                existing.getThumbnailMediaId()
+        );
+
+        boolean ok = product.updateVariant(existing, restored);
+        if (!ok) {
             throw new CatalogServiceException(
-                    new CatalogServiceError.VariantNotFoundOrNotDeleted(command.variantId().getValue())
+                    new CatalogServiceError.VariantUpdateFailed(variantId.getValue()),
+                    "Failed to restore variant"
             );
         }
 
+        log.info("Restoring variant productId={} variantId={} previousSku={}", productId.getValue(), variantId.getValue(), previousSku);
         productRepository.save(product);
-
-        String variantStatus = product.findVariantById(command.variantId())
-                .map(v -> v.getStatus().name())
-                .orElse(null);
-
-        return new RestoreVariantResult(product.getId().getValue(), command.variantId().getValue(), variantStatus);
     }
 }

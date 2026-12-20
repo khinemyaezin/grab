@@ -3,12 +3,10 @@ package com.pricing.adapter.persistence.repository.config;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers(disabledWithoutDocker = true)
 public abstract class PostgreSqlTestContainer {
-    @Container
     protected static final PostgreSQLContainer<?> POSTGRESQL;
 
     static {
@@ -18,8 +16,15 @@ public abstract class PostgreSqlTestContainer {
                 .withPassword("pricing");
     }
 
+    protected static synchronized void ensureStarted() {
+        if (!POSTGRESQL.isRunning()) {
+            POSTGRESQL.start();
+        }
+    }
+
     @DynamicPropertySource
     protected static void registerPostgresProperties(DynamicPropertyRegistry registry) {
+        ensureStarted();
         registry.add("spring.datasource.url", POSTGRESQL::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRESQL::getUsername);
         registry.add("spring.datasource.password", POSTGRESQL::getPassword);

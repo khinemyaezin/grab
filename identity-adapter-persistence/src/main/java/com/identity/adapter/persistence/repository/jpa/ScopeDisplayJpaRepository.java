@@ -10,11 +10,14 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ScopeDisplayJpaRepository extends JpaRepository<ScopeDisplayEntity, Long> {
-    Optional<ScopeDisplayEntity> findByScopeId(String scopeId);
+    Optional<ScopeDisplayEntity> findByScopeKeyAndScopeId(String scopeKey, String scopeId);
 
     @Query("""
             select new com.identity.application.model.read.ScopeDisplayView(
-                display.scopeId, display.title, display.subtitle)
+                display.scopeKey,
+                display.scopeId,
+                display.title,
+                display.subtitle)
             from ScopeDisplayEntity display
             where display.scopeId in :scopeIds
             """)

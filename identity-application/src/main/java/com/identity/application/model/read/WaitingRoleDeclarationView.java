@@ -1,6 +1,6 @@
 package com.identity.application.model.read;
 
-import com.grab.framework.security.role.RoleDeclaration;
+import com.grab.security.core.role.RoleDeclaration;
 
 import java.time.Instant;
 

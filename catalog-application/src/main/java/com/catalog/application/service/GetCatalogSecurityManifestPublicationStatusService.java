@@ -1,7 +1,7 @@
 package com.catalog.application.service;
 
-import com.grab.framework.security.SecurityManifestPublicationQueryPort;
-import com.grab.framework.security.SecurityManifestPublicationQueryPort.PublicationStatus;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort.PublicationStatus;
 import com.catalog.application.port.inbound.GetCatalogSecurityManifestPublicationStatusUseCase;
 import lombok.RequiredArgsConstructor;
 

@@ -1,146 +1,109 @@
 package com.catalog.adapter.persistence.config;
 
-import com.catalog.domain.port.outbound.CategoryRepository;
-import com.catalog.domain.port.outbound.VariantTypeRepository;
-import com.catalog.application.port.outbound.CategoryHierarchyQueryPort;
-import com.catalog.domain.port.outbound.CategoryHierarchyRepository;
-import com.catalog.application.port.outbound.CategoryQueryPort;
-import com.catalog.application.port.outbound.MerchantAvailabilityQueryPort;
-import com.catalog.domain.port.outbound.MerchantAvailabilityRepository;
-import com.catalog.application.port.outbound.ProductAuditQueryPort;
-import com.catalog.application.port.outbound.ProductQueryPort;
-import com.catalog.application.port.outbound.ProductVariantQueryPort;
-import com.catalog.application.port.outbound.VariantOptionQueryPort;
-import com.catalog.application.port.outbound.BuyabilityQueryPort;
-import com.catalog.application.port.outbound.PublishedProductChannelQueryPort;
-import com.catalog.application.port.outbound.VariantTypeQueryPort;
+import com.catalog.adapter.persistence.adapter.*;
+import com.catalog.adapter.persistence.adapter.CatalogPersistenceExecutor;
+import com.catalog.adapter.persistence.adapter.CatalogSecurityManifestPublicationAdapter;
+import com.catalog.adapter.persistence.adapter.CatalogSecurityManifestPublicationQueryAdapter;
+import com.catalog.adapter.persistence.adapter.VariantOptionQueryAdapter;
 import com.catalog.adapter.persistence.category.CategoryNodeInserter;
 import com.catalog.adapter.persistence.category.CategoryNodeRemover;
 import com.catalog.adapter.persistence.category.CategoryNodeRetriever;
 import com.catalog.adapter.persistence.category.impl.CategoryNodeInserterImpl;
 import com.catalog.adapter.persistence.category.impl.CategoryNodeRemoverImpl;
 import com.catalog.adapter.persistence.category.impl.CategoryNodeRetrieverImpl;
+import com.catalog.adapter.persistence.entity.CatalogSecurityManifestPublicationEntity;
 import com.catalog.adapter.persistence.entity.CategoryEntity;
+import com.catalog.adapter.persistence.entity.ProductEntity;
 import com.catalog.adapter.persistence.factory.CategoryComponentFactory;
 import com.catalog.adapter.persistence.mapper.*;
-import com.catalog.domain.port.outbound.ProductPublicationRepository;
-import com.catalog.domain.port.outbound.ProductRepository;
-import com.catalog.adapter.persistence.entity.ProductEntity;
 import com.catalog.adapter.persistence.mapper.impl.CategoryJpaAssemblerImpl;
+import com.catalog.adapter.persistence.mapper.impl.ProductJpaAssemblerImpl;
 import com.catalog.adapter.persistence.mapper.impl.ProductPublicationJpaAssemblerImpl;
 import com.catalog.adapter.persistence.mapper.impl.VariantTypeJpaAssemblerImpl;
-import com.catalog.adapter.persistence.outbox.CatalogOutboxEvent;
-import com.catalog.adapter.persistence.outbox.CatalogOutboxEventProcessor;
-import com.catalog.adapter.persistence.outbox.CatalogOutboxEventProducer;
+import com.catalog.adapter.persistence.outbox.CatalogProcessedEvent;
+import com.catalog.adapter.persistence.outbox.CatalogWorkflowStepReceiptEntity;
+import com.grab.workflow.infrastructure.participant.JpaWorkflowStepReceiptStore;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptRepository;
 import com.catalog.adapter.persistence.repository.*;
 import com.catalog.adapter.persistence.repository.impl.*;
-import com.catalog.adapter.persistence.adapter.*;
-import com.catalog.adapter.persistence.adapter.*;
-import com.catalog.adapter.persistence.adapter.VariantOptionQueryAdapter;
 import com.catalog.adapter.persistence.specification.ProductSearchSpecification;
 import com.catalog.adapter.persistence.specification.ProductVariantSearchSpecification;
-import com.catalog.adapter.persistence.workflow.CatalogWorkflowStepRunner;
+import com.catalog.application.port.outbound.BuyabilityQueryPort;
+import com.catalog.application.port.outbound.CategoryHierarchyQueryPort;
+import com.catalog.application.port.outbound.CategoryQueryPort;
+import com.catalog.application.port.outbound.MerchantAvailabilityQueryPort;
+import com.catalog.application.port.outbound.ProductAuditQueryPort;
+import com.catalog.application.port.outbound.ProductQueryPort;
+import com.catalog.application.port.outbound.ProductVariantQueryPort;
+import com.catalog.application.port.outbound.PublishedProductChannelQueryPort;
+import com.catalog.application.port.outbound.VariantOptionQueryPort;
+import com.catalog.application.port.outbound.VariantTypeQueryPort;
+import com.catalog.domain.port.outbound.CategoryHierarchyRepository;
+import com.catalog.domain.port.outbound.CategoryRepository;
+import com.catalog.domain.port.outbound.MerchantAvailabilityRepository;
+import com.catalog.domain.port.outbound.ProductPublicationRepository;
+import com.catalog.domain.port.outbound.ProductRepository;
+import com.catalog.domain.port.outbound.VariantTypeRepository;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.id.IdGenerator;
-import com.grab.framework.outbox.JsonOutboxEventSerializer;
-import com.grab.framework.outbox.OutboxEventDispatcher;
-import com.grab.framework.outbox.OutboxEventSerializer;
-import com.grab.framework.outbox.OutboxRelay;
+import com.grab.framework.inbox.ProcessedEventRepository;
+import com.grab.security.core.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
 import com.grab.framework.support.PersistenceExecutor;
-import com.grab.outbox.infrastructure.jpa.JpaOutboxStore;
-import com.grab.outbox.infrastructure.OutboxRelays;
-import com.grab.outbox.infrastructure.OutboxStore;
-import com.catalog.adapter.persistence.mapper.impl.ProductJpaAssemblerImpl;
-import com.catalog.adapter.persistence.adapter.CatalogPersistenceExecutor;
+import com.grab.outbox.infrastructure.inbox.jpa.JpaProcessedEventRepository;
+import com.manifest.adapter.persistence.SecurityManifestEventFactory;
 import com.nestedset.app.config.JpaNestedSetRepositoryConfiguration;
 import com.nestedset.app.service.TreeBuilder;
 import com.nestedset.app.service.TreeBuilderImpl;
-import org.springframework.context.ApplicationEventPublisher;
+import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.JpaContext;
-import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Duration;
+import java.util.function.UnaryOperator;
 
 @Configuration
 public class CatalogPersistenceConfig {
-
-    @Bean("catalogOutboxEventSerializer")
-    public OutboxEventSerializer catalogOutboxEventSerializer() {
-        return new JsonOutboxEventSerializer();
-    }
-
-    @Bean("catalogOutboxEventDispatcher")
-    public OutboxEventDispatcher catalogOutboxEventDispatcher(ApplicationEventPublisher applicationEventPublisher) {
-        return applicationEventPublisher::publishEvent;
-    }
-
-    @Bean("catalogOutboxRelay")
-    public OutboxRelay<Long> catalogOutboxRelay(
-            @Value("${catalog.outbox.hot-queue.enabled:true}") boolean enabled,
-            @Value("${catalog.outbox.hot-queue.workers:2}") int workers,
-            @Value("${catalog.outbox.hot-queue.capacity:1000}") int capacity,
-            @Value("${catalog.outbox.hot-queue.drain-timeout-ms:5000}") long drainTimeoutMs
-    ) {
-        return OutboxRelays.moduleRelay("catalog", enabled, workers, capacity, drainTimeoutMs);
-    }
-
-    @Bean("catalogDomainEventProducer")
-    public DomainEventProducer catalogDomainEventProducer(
-            @Qualifier("catalogOutboxStore") OutboxStore<CatalogOutboxEvent, Long> outboxStore,
-            @Qualifier("catalogOutboxEventSerializer") OutboxEventSerializer serializer,
-            @Qualifier("catalogOutboxRelay") OutboxRelay<Long> relay
-    ) {
-        return new CatalogOutboxEventProducer(outboxStore, serializer, relay);
-    }
-
-    @Bean("catalogOutboxStore")
-    public OutboxStore<CatalogOutboxEvent, Long> catalogOutboxStore(JpaContext context) {
-        return new JpaOutboxStore<>(
-                context.getEntityManagerByManagedType(CatalogOutboxEvent.class),
-                CatalogOutboxEvent.class
-        );
-    }
 
     @Bean("catalogPersistenceExecutor")
     public PersistenceExecutor catalogPersistenceExecutor() {
         return new CatalogPersistenceExecutor();
     }
 
-    @Bean
-    public CatalogOutboxEventProcessor catalogOutboxEventProcessor(
-            @Qualifier("catalogOutboxStore") OutboxStore<CatalogOutboxEvent, Long> outboxStore,
-            @Qualifier("catalogOutboxEventSerializer") OutboxEventSerializer serializer,
-            @Qualifier("catalogOutboxEventDispatcher") OutboxEventDispatcher dispatcher,
-            @Qualifier("catalogTransactionManager") PlatformTransactionManager transactionManager,
-            @Value("${catalog.outbox.batch-size:20}") int batchSize,
-            @Value("${catalog.outbox.retry-delay-ms:30000}") long retryDelayMs,
-            @Value("${catalog.outbox.claim-timeout-ms:120000}") long claimTimeoutMs,
-            @Value("${catalog.outbox.retention-ms:604800000}") long retentionMs,
-            @Qualifier("catalogOutboxRelay") OutboxRelay<Long> relay
+    @Bean("catalogProcessedEventRepository")
+    public ProcessedEventRepository catalogProcessedEventRepository(
+            JpaContext context,
+            @Qualifier("catalogInboxDecorator") ObjectProvider<UnaryOperator<ProcessedEventRepository>> decorator
     ) {
-        return new CatalogOutboxEventProcessor(
-                outboxStore,
-                serializer,
-                dispatcher,
-                transactionManager,
-                batchSize,
-                Duration.ofMillis(retryDelayMs),
-                Duration.ofMillis(claimTimeoutMs),
-                Duration.ofMillis(retentionMs),
-                relay
+        EntityManager entityManager = context.getEntityManagerByManagedType(CatalogProcessedEvent.class);
+        ProcessedEventRepository repository = new JpaProcessedEventRepository<>(entityManager, CatalogProcessedEvent.class, CatalogProcessedEvent::of);
+        UnaryOperator<ProcessedEventRepository> observe = decorator.getIfAvailable(UnaryOperator::identity);
+        return observe.apply(repository);
+    }
+
+    @Bean("catalogWorkflowStepReceiptRepository")
+    public WorkflowStepReceiptRepository catalogWorkflowStepReceiptRepository(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(CatalogWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                CatalogWorkflowStepReceiptEntity.class,
+                CatalogWorkflowStepReceiptEntity::from
         );
     }
 
-    @Bean
-    public CatalogWorkflowStepRunner catalogWorkflowSignalEmitter(
-            @Qualifier("catalogDomainEventProducer") DomainEventProducer producer,
-            @Qualifier("catalogTransactionManager") PlatformTransactionManager transactionManager
-    ) {
-        return new CatalogWorkflowStepRunner(producer, transactionManager);
+    @Bean("catalogWorkflowStepReceiptCleaner")
+    public WorkflowStepReceiptCleaner catalogWorkflowStepReceiptCleaner(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(CatalogWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                CatalogWorkflowStepReceiptEntity.class,
+                CatalogWorkflowStepReceiptEntity::from
+        );
     }
 
     @Bean
@@ -149,16 +112,24 @@ public class CatalogPersistenceConfig {
             ProductVariantEntityMapper variantEntityMapper,
             ProductMapper productMapper,
             ProductVariantMapper productVariantMapper,
-            ProductVariationMapper productVariationMapper
+            ProductVariationMapper productVariationMapper,
+            MediaJpaRepo mediaJpaRepo
     ) {
-        return new ProductJpaAssemblerImpl(productEntityMapper,variantEntityMapper,productMapper,productVariantMapper,productVariationMapper);
+        return new ProductJpaAssemblerImpl(
+                productEntityMapper,
+                variantEntityMapper,
+                productMapper,
+                productVariantMapper,
+                productVariationMapper,
+                mediaJpaRepo
+        );
     }
 
     @Bean
     public ProductRepository productRepository(
             ProductJpaAssembler jpaAssembler,
             ProductJpaRepo productJpaRepo,
-            @Qualifier("catalogDomainEventProducer") DomainEventProducer domainEventProducer,
+            @Qualifier("catalogInProcessDomainEventPublisher") DomainEventProducer domainEventProducer,
             @Qualifier("catalogPersistenceExecutor") PersistenceExecutor executor) {
         return new ProductRepositoryAdapter(
                 jpaAssembler, productJpaRepo, domainEventProducer, executor
@@ -182,7 +153,7 @@ public class CatalogPersistenceConfig {
             ProductVariantJpaRepo productVariantJpaRepo,
             ProductJpaRepo productJpaRepo,
             ProductPublicationJpaAssembler mapper,
-            @Qualifier("catalogDomainEventProducer") DomainEventProducer domainEventProducer,
+            @Qualifier("catalogInProcessDomainEventPublisher") DomainEventProducer domainEventProducer,
             @Qualifier("catalogPersistenceExecutor") PersistenceExecutor executor
     ) {
         return new ProductPublicationRepositoryAdapter(
@@ -204,7 +175,7 @@ public class CatalogPersistenceConfig {
     public VariantTypeRepository variantTypeRepository(
             VariantTypeJpaAssembler variantTypeJpaAssembler,
             VariantTypeJpaRepo variantTypeJpaRepo,
-            @Qualifier("catalogDomainEventProducer") DomainEventProducer domainEventProducer,
+            @Qualifier("catalogInProcessDomainEventPublisher") DomainEventProducer domainEventProducer,
             @Qualifier("catalogPersistenceExecutor") PersistenceExecutor executor
     ) {
         return new VariantTypeRepositoryAdapter(
@@ -333,7 +304,7 @@ public class CatalogPersistenceConfig {
             CategoryNodeRepository categoryNodeRepository,
             CategoryJpaRepo categoryJpaRepository,
             CategoryJpaAssembler categoryJpaAssembler,
-            @Qualifier("catalogDomainEventProducer") DomainEventProducer domainEventProducer,
+            @Qualifier("catalogInProcessDomainEventPublisher") DomainEventProducer domainEventProducer,
             @Qualifier("catalogPersistenceExecutor") PersistenceExecutor executor) {
         return new CategoryRepositoryAdapter(
                 categoryNodeRepository,
@@ -349,7 +320,7 @@ public class CatalogPersistenceConfig {
             @Qualifier("catalogPersistenceExecutor") PersistenceExecutor executor,
             IdGenerator idGenerator
     ) {
-        return new com.catalog.adapter.persistence.adapter.CategoryHierarchyQueryAdapter(categoryNodeRepository, executor, idGenerator);
+        return new CategoryHierarchyQueryAdapter(categoryNodeRepository, executor, idGenerator);
     }
 
     @Bean
@@ -357,7 +328,7 @@ public class CatalogPersistenceConfig {
             CategoryNodeRepository categoryNodeRepository,
             @Qualifier("catalogPersistenceExecutor") PersistenceExecutor executor
     ) {
-        return new com.catalog.adapter.persistence.adapter.CategoryHierarchyRepositoryAdapter(categoryNodeRepository, executor);
+        return new CategoryHierarchyRepositoryAdapter(categoryNodeRepository, executor);
     }
 
     @Bean
@@ -389,14 +360,14 @@ public class CatalogPersistenceConfig {
     public MerchantAvailabilityQueryPort merchantAvailabilityQueryPort(
             CatalogMerchantAvailabilityJpaRepository availabilityJpaRepository
     ) {
-        return new com.catalog.adapter.persistence.adapter.MerchantAvailabilityQueryAdapter(availabilityJpaRepository);
+        return new MerchantAvailabilityQueryAdapter(availabilityJpaRepository);
     }
 
     @Bean
     public MerchantAvailabilityRepository merchantAvailabilityRepository(
             CatalogMerchantAvailabilityJpaRepository availabilityJpaRepository
     ) {
-        return new com.catalog.adapter.persistence.adapter.MerchantAvailabilityRepositoryAdapter(availabilityJpaRepository);
+        return new MerchantAvailabilityRepositoryAdapter(availabilityJpaRepository);
     }
 
     @Bean
@@ -425,6 +396,26 @@ public class CatalogPersistenceConfig {
         return new PublishedProductChannelQueryAdapter(
                 productPublicationJpaRepository,
                 executor
+        );
+    }
+
+    @Bean("catalogSecurityManifestPublicationQueryPort")
+    public SecurityManifestPublicationQueryPort catalogSecurityManifestPublicationQueryPort(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(CatalogSecurityManifestPublicationEntity.class);
+        return new CatalogSecurityManifestPublicationQueryAdapter(entityManager);
+    }
+
+    @Bean("catalogSecurityManifestPublicationPort")
+    public SecurityManifestPublicationPort catalogSecurityManifestPublicationPort(
+            JpaContext context,
+            @Qualifier("catalogDomainEventProducer") DomainEventProducer outbox,
+            @Qualifier("catalogSecurityManifestEventFactory") SecurityManifestEventFactory eventFactory,
+            @Value("${security.manifest.republish.fixed-delay-ms:300000}") long intervalMs) {
+        return new CatalogSecurityManifestPublicationAdapter(
+                context,
+                outbox,
+                eventFactory,
+                Duration.ofMillis(intervalMs)
         );
     }
 }

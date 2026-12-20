@@ -15,7 +15,9 @@ import com.catalog.domain.service.MatrixCombinationSynchronizer;
 import com.catalog.domain.service.MatrixKeyGenerator;
 import com.catalog.domain.service.SkuGenerator;
 import com.catalog.domain.valueobject.ProductStatus;
+import com.catalog.domain.valueobject.ProductVariantStatus;
 import com.catalog.domain.valueobject.ProductVariation;
+import com.catalog.domain.event.ProductVariantDeletedEvent;
 import com.grab.framework.exception.ErrorCategory;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
@@ -35,6 +37,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -122,6 +125,9 @@ class UpdateProductServiceTest {
         assertThat(result.categoryId()).isEqualTo(NEW_CATEGORY_ID);
         assertThat(result.status()).isEqualTo(ProductStatus.DRAFT.name());
         assertThat(result.slug()).isEqualTo("new-name");
+        assertThat(result.beforeSnapshot()).isNotNull();
+        assertThat(result.beforeSnapshot().name()).isEqualTo("Old Name");
+        assertThat(result.beforeSnapshot().categoryId()).isEqualTo(CATEGORY_ID);
     }
 
     @Test
@@ -314,6 +320,156 @@ class UpdateProductServiceTest {
         assertThat(savedVariant.getId()).isEqualTo(variantId);
         assertThat(savedVariant.getSku()).isEqualTo(STANDALONE_SKU);
         verifyNoInteractions(matrixCombinationService, matrixCombinationSynchronizer, matrixKeyGenerator);
+    }
+
+    @Test
+    void handle_deferVariantDeletion_softDeletesSilentlyAndReturnsPendingIds() {
+        Id productId = new CommonId(PRODUCT_ID);
+        Id categoryId = new CommonId(CATEGORY_ID);
+        Id standaloneVariantId = new CommonId(VARIANT_ID);
+        Id extraVariantId = new CommonId("variant-extra");
+        Product existing = productWithStandalone(productId, categoryId, standaloneVariantId, STANDALONE_SKU);
+        existing.addVariant(ProductVariant.create(
+                extraVariantId,
+                "SKU-EXTRA",
+                List.of(new ProductVariation(new CommonId("opt-blue"), new CommonId("type-color")))
+        ));
+        existing.pullEvents();
+
+        stubProductAndCategory(productId, categoryId, existing);
+
+        UpdateProductCommand command = new UpdateProductCommand(
+                productId,
+                productId,
+                "Old Name",
+                categoryId,
+                null,
+                null,
+                new UpdateProductCommand.VariantSync(
+                        UpdateProductCommand.VariantSyncIntent.COLLAPSE_TO_STANDALONE,
+                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, "", List.of())),
+                        List.of()
+                ),
+                null,
+                true
+        );
+
+        UpdateProductResult result = service.execute(command);
+
+        verify(productRepository).save(productCaptor.capture());
+        Product saved = productCaptor.getValue();
+        assertThat(saved.findVariantById(extraVariantId))
+                .isPresent()
+                .hasValueSatisfying(v -> assertThat(v.isDeleted()).isTrue());
+        assertThat(saved.pullEvents()).noneMatch(ProductVariantDeletedEvent.class::isInstance);
+        assertThat(result.pendingRemovedVariantIds()).containsExactly("variant-extra");
+        assertThat(result.variants()).containsExactly(new UpdateProductResult.VariantRef(VARIANT_ID, STANDALONE_SKU));
+    }
+
+    @Test
+    void handle_collapseToStandaloneReusingDroppedVariantSku_updatesExistingVariantWithoutDuplicateSku() {
+        Id productId = new CommonId(PRODUCT_ID);
+        Id categoryId = new CommonId(CATEGORY_ID);
+        Id redVariantId = new CommonId("variant-red");
+        Id blueVariantId = new CommonId("variant-blue");
+        Product existing = Product.create(productId, productId, "Old Name", categoryId);
+        existing.addVariant(ProductVariant.create(
+                redVariantId,
+                "SKU-SHARED",
+                List.of(new ProductVariation(new CommonId("opt-red"), new CommonId("type-color")))
+        ));
+        existing.addVariant(ProductVariant.create(
+                blueVariantId,
+                "SKU-BLUE",
+                List.of(new ProductVariation(new CommonId("opt-blue"), new CommonId("type-color")))
+        ));
+        existing.pullEvents();
+
+        stubProductAndCategory(productId, categoryId, existing);
+        when(idGenerator.generateId()).thenReturn(new CommonId("variant-generated"));
+        when(idGenerator.convertIdFrom(StandaloneVariationFactory.OPTION_ID))
+                .thenReturn(new CommonId(StandaloneVariationFactory.OPTION_ID));
+        when(idGenerator.convertIdFrom(StandaloneVariationFactory.TYPE_ID))
+                .thenReturn(new CommonId(StandaloneVariationFactory.TYPE_ID));
+
+        UpdateProductCommand command = new UpdateProductCommand(
+                productId,
+                productId,
+                "Old Name",
+                categoryId,
+                null,
+                null,
+                new UpdateProductCommand.VariantSync(
+                        UpdateProductCommand.VariantSyncIntent.COLLAPSE_TO_STANDALONE,
+                        List.of(new UpdateProductCommand.Variant("SKU-SHARED", "", List.of())),
+                        List.of()
+                ),
+                null,
+                true
+        );
+
+        UpdateProductResult result = service.execute(command);
+
+        verify(productRepository).save(productCaptor.capture());
+        Product saved = productCaptor.getValue();
+        ProductVariant reusedVariant = saved.findVariantById(redVariantId).orElseThrow();
+        assertThat(reusedVariant.isActive()).isTrue();
+        assertThat(reusedVariant.getSku()).isEqualTo("SKU-SHARED");
+        assertThat(reusedVariant.getVariations()).containsExactly(new ProductVariation(
+                new CommonId(StandaloneVariationFactory.OPTION_ID),
+                new CommonId(StandaloneVariationFactory.TYPE_ID)
+        ));
+        assertThat(saved.findVariantById(blueVariantId))
+                .isPresent()
+                .hasValueSatisfying(v -> assertThat(v.isDeleted()).isTrue());
+        assertThat(result.pendingRemovedVariantIds()).containsExactly("variant-blue");
+        assertThat(result.variants()).containsExactly(new UpdateProductResult.VariantRef("variant-red", "SKU-SHARED"));
+    }
+
+    @Test
+    void handle_reactivatingDeletedStandaloneVariant_setsStatusBackToActive() {
+        Id productId = new CommonId(PRODUCT_ID);
+        Id categoryId = new CommonId(CATEGORY_ID);
+        Id standaloneVariantId = new CommonId(VARIANT_ID);
+        Product existing = Product.create(productId, productId, "Old Name", categoryId);
+        existing.addVariant(new ProductVariant(
+                standaloneVariantId,
+                STANDALONE_SKU,
+                ProductVariantStatus.DELETED,
+                List.of(new ProductVariation(
+                        new CommonId(StandaloneVariationFactory.OPTION_ID),
+                        new CommonId(StandaloneVariationFactory.TYPE_ID)
+                )),
+                false,
+                Set.of(),
+                null
+        ));
+        existing.pullEvents();
+
+        stubProductAndCategory(productId, categoryId, existing);
+
+        UpdateProductCommand command = new UpdateProductCommand(
+                productId,
+                productId,
+                "Old Name",
+                categoryId,
+                null,
+                null,
+                new UpdateProductCommand.VariantSync(
+                        UpdateProductCommand.VariantSyncIntent.COLLAPSE_TO_STANDALONE,
+                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, "", List.of())),
+                        List.of()
+                ),
+                null,
+                true
+        );
+
+        UpdateProductResult result = service.execute(command);
+
+        verify(productRepository).save(productCaptor.capture());
+        ProductVariant savedVariant = productCaptor.getValue().findVariantById(standaloneVariantId).orElseThrow();
+        assertThat(savedVariant.isActive()).isTrue();
+        assertThat(result.variants()).containsExactly(new UpdateProductResult.VariantRef(VARIANT_ID, STANDALONE_SKU));
     }
 
     private void stubProductAndCategory(Id productId, Id categoryId, Product existing) {

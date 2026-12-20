@@ -1,6 +1,6 @@
 package com.saleschannel.application.security;
 
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.SecurityManifest;
 
 import java.util.List;
 

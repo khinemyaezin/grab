@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,12 @@ public interface MerchantMemberJpaRepository extends JpaRepository<MerchantMembe
     List<MerchantMemberEntity> findByMerchantIdOrderByCreatedAtAsc(String merchantId);
 
     boolean existsByMerchantIdAndUserId(String merchantId, String userId);
+
+    boolean existsByMerchantIdAndUserIdAndStatusIn(
+            String merchantId,
+            String userId,
+            Collection<MemberStatus> statuses
+    );
 
     @Query("""
             select count(m) from MerchantMemberEntity m

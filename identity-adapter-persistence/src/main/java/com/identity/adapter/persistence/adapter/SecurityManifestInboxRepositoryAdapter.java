@@ -2,7 +2,7 @@ package com.identity.adapter.persistence.adapter;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.SecurityManifest;
 import com.identity.adapter.persistence.entity.SecurityManifestConflictEntity;
 import com.identity.adapter.persistence.entity.SecurityManifestInboxEntity;
 import com.identity.adapter.persistence.repository.jpa.SecurityManifestInboxJpaRepository;

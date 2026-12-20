@@ -29,7 +29,8 @@ public sealed interface InventoryServiceError extends MessageSource permits
         InventoryServiceError.UnableToAddBin,
         InventoryServiceError.InventoryScopeForbidden,
         InventoryServiceError.TransferSameLocation,
-        InventoryServiceError.AllocationFailed {
+        InventoryServiceError.AllocationFailed,
+        InventoryServiceError.ChannelStockPathMissing {
 
     record LocationNotFound(String locationId) implements InventoryServiceError {
         @Override
@@ -449,6 +450,23 @@ public sealed interface InventoryServiceError extends MessageSource permits
                     "quantity", quantity,
                     "reasonCode", reasonCode
             );
+        }
+    }
+
+    record ChannelStockPathMissing(String salesChannelId) implements InventoryServiceError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "inv.service.channel_stock_path.missing";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("salesChannelId", salesChannelId);
         }
     }
 }

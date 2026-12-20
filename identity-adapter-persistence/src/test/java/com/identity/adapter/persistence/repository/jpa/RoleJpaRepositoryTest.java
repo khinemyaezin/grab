@@ -3,6 +3,7 @@ package com.identity.adapter.persistence.repository.jpa;
 import com.identity.adapter.persistence.entity.AuthorityEntity;
 import com.identity.adapter.persistence.entity.RoleEntity;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +12,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import com.identity.adapter.persistence.entity.RoleEntity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class RoleJpaRepositoryTest extends RepositoryTestConfig {
@@ -21,6 +21,9 @@ public class RoleJpaRepositoryTest extends RepositoryTestConfig {
 
     @Autowired
     private AuthorityJpaRepository authorityJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private RoleEntity adminRole;
     private RoleEntity userRole;
@@ -73,6 +76,8 @@ public class RoleJpaRepositoryTest extends RepositoryTestConfig {
         viewerRole.setActive(false);
 
         roleJpaRepository.saveAll(List.of(adminRole, userRole, viewerRole));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
@@ -118,7 +123,7 @@ public class RoleJpaRepositoryTest extends RepositoryTestConfig {
                 .findFirst()
                 .orElseThrow();
 
-        assertThat(adminRead.getId()).isEqualTo(userRead.getId());
+        assertThat(adminRead.getUuid()).isEqualTo(userRead.getUuid());
         assertThat(adminRead.getUuid()).isEqualTo("authority-read");
     }
 
@@ -169,7 +174,7 @@ public class RoleJpaRepositoryTest extends RepositoryTestConfig {
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().getName()).isEqualTo("Administrator");
         assertThat(result.getFirst().getCode()).isEqualTo("ADMIN");
-        assertThat(result.getFirst().getId()).isNotNull();
+        assertThat(result.getFirst().getUuid()).isEqualTo("uuid-admin");
     }
 
     @Test

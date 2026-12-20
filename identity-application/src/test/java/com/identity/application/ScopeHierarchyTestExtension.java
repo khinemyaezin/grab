@@ -1,6 +1,6 @@
 package com.identity.application;
 
-import com.grab.framework.security.ScopeDeclaration;
+import com.grab.security.core.ScopeDeclaration;
 import com.identity.domain.valueobject.ScopeHierarchy;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;

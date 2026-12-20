@@ -13,9 +13,13 @@ import lombok.Getter;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 @Getter
 public class AccessInvitation extends AggregateRoot<Id> {
+    private static final Pattern ROLE_CODE_PATTERN = Pattern.compile("[A-Z][A-Z0-9_]*");
+    private static final Pattern TOKEN_HASH_PATTERN = Pattern.compile("[a-fA-F0-9]{64}");
+
     private final Email inviteeEmail;
     private final String roleCode;
     private final AccessScope scope;
@@ -63,57 +67,94 @@ public class AccessInvitation extends AggregateRoot<Id> {
             Email inviterEmail,
             Instant expiresAt
     ) {
-        Objects.requireNonNull(inviterEmail, "inviterEmail is required");
-        if (Objects.requireNonNull(inviteeEmail, "inviteeEmail is required").equals(inviterEmail)) {
-            throw new IdentityDomainValidationException(
-                    new IdentityDomainError.SelfAccessInvitationForbidden(),
-                    "Users cannot invite themselves"
-            );
+        Instant now = Instant.now();
+        return create(id, inviteeEmail, roleCode, scope, tokenHash, invitedBy, inviterEmail, expiresAt, now);
+    }
+
+    public static AccessInvitation create(
+            Id id,
+            Email inviteeEmail,
+            String roleCode,
+            AccessScope scope,
+            String tokenHash,
+            Id invitedBy,
+            Email inviterEmail,
+            Instant expiresAt,
+            Instant now
+    ) {
+        Email requiredInviterEmail = Objects.requireNonNull(inviterEmail, "inviterEmail is required");
+        Email requiredInviteeEmail = Objects.requireNonNull(inviteeEmail, "inviteeEmail is required");
+        Instant requiredNow = Objects.requireNonNull(now, "now is required");
+        if (requiredInviteeEmail.equals(requiredInviterEmail)) {
+            IdentityDomainError error = new IdentityDomainError.SelfAccessInvitationForbidden();
+            throw new IdentityDomainValidationException(error, "Users cannot invite themselves");
         }
         String normalizedRoleCode = normalizeCode(roleCode);
-        Instant now = Instant.now();
-        if (!expiresAt.isAfter(now)) {
+        if (expiresAt == null || !expiresAt.isAfter(requiredNow)) {
             throw invalidExpiration(expiresAt);
         }
         AccessInvitation invitation = new AccessInvitation(
-                id, inviteeEmail, normalizedRoleCode, scope, tokenHash,
-                invitedBy, InvitationStatus.PENDING, now, expiresAt, null, now
+                id,
+                requiredInviteeEmail,
+                normalizedRoleCode,
+                scope,
+                tokenHash,
+                invitedBy,
+                InvitationStatus.PENDING,
+                requiredNow,
+                expiresAt,
+                null,
+                requiredNow
         );
-        invitation.addEvent(new AccessInvitationChangedEvent(
-                id, inviteeEmail.value(), invitation.roleCode,
-                scope.key().value(), scope.scopeId(), null, InvitationStatus.PENDING, now
-        ));
+        invitation.addChangedEvent(null, requiredNow);
         return invitation;
     }
 
     public void accept(Id userId, Email acceptorEmail, Instant now) {
-        Objects.requireNonNull(userId, "userId is required");
-        if (!inviteeEmail.equals(Objects.requireNonNull(acceptorEmail, "acceptorEmail is required"))) {
+        Id requiredUserId = Objects.requireNonNull(userId, "userId is required");
+        Email requiredAcceptorEmail = Objects.requireNonNull(acceptorEmail, "acceptorEmail is required");
+        Instant requiredNow = Objects.requireNonNull(now, "now is required");
+        if (!inviteeEmail.equals(requiredAcceptorEmail)) {
+            IdentityDomainError error = new IdentityDomainError.AccessInvitationRecipientMismatch();
             throw new IdentityDomainValidationException(
-                    new IdentityDomainError.AccessInvitationRecipientMismatch(),
+                    error,
                     "Only the intended recipient can accept the invitation"
             );
         }
-        ensurePending(now);
+        ensurePending(requiredNow);
         InvitationStatus previous = status;
         status = InvitationStatus.ACCEPTED;
-        acceptedBy = userId;
-        updatedAt = now;
-        addChangedEvent(previous, now);
+        acceptedBy = requiredUserId;
+        updatedAt = requiredNow;
+        addChangedEvent(previous, requiredNow);
     }
 
     public void cancel() {
+        Instant now = Instant.now();
+        cancel(now);
+    }
+
+    public void cancel(Instant now) {
+        Instant requiredNow = Objects.requireNonNull(now, "now is required");
         if (status != InvitationStatus.PENDING) {
             throw invalidTransition(InvitationStatus.CANCELLED);
         }
         InvitationStatus previous = status;
         status = InvitationStatus.CANCELLED;
-        updatedAt = Instant.now();
-        addChangedEvent(previous, updatedAt);
+        updatedAt = requiredNow;
+        addChangedEvent(previous, requiredNow);
     }
 
     public boolean isPendingAt(Instant now) {
-        return status == InvitationStatus.PENDING && expiresAt.isAfter(now);
+        Instant requiredNow = Objects.requireNonNull(now, "now is required");
+        return status == InvitationStatus.PENDING && expiresAt.isAfter(requiredNow);
+    }
+
+    public boolean matchesScope(AccessScope expectedScope) {
+        if (expectedScope == null) {
+            return true;
+        }
+        return scope.equals(expectedScope);
     }
 
     private void ensurePending(Instant now) {
@@ -125,23 +166,38 @@ public class AccessInvitation extends AggregateRoot<Id> {
             status = InvitationStatus.EXPIRED;
             updatedAt = now;
             addChangedEvent(previous, now);
-            throw new IdentityDomainValidationException(
-                    new IdentityDomainError.AccessInvitationExpired(),
-                    "Access invitation has expired"
-            );
+            IdentityDomainError error = new IdentityDomainError.AccessInvitationExpired();
+            throw new IdentityDomainValidationException(error, "Access invitation has expired");
         }
     }
 
     private void addChangedEvent(InvitationStatus previous, Instant occurredAt) {
-        addEvent(new AccessInvitationChangedEvent(
-                getId(), inviteeEmail.value(), roleCode,
-                scope.key().value(), scope.scopeId(), previous, status, occurredAt
-        ));
+        Id invitationId = getId();
+        String inviteeEmailValue = inviteeEmail.value();
+        String scopeKeyValue = scope.key().value();
+        String scopeIdValue = scope.scopeId();
+        AccessInvitationChangedEvent event = new AccessInvitationChangedEvent(
+                invitationId,
+                inviteeEmailValue,
+                roleCode,
+                scopeKeyValue,
+                scopeIdValue,
+                invitedBy,
+                acceptedBy,
+                previous,
+                status,
+                occurredAt
+        );
+        addEvent(event);
     }
 
     private IdentityDomainValidationException invalidTransition(InvitationStatus requested) {
+        IdentityDomainError error = new IdentityDomainError.InvalidAccessInvitationStatusTransition(
+                status.name(),
+                requested.name()
+        );
         return new IdentityDomainValidationException(
-                new IdentityDomainError.InvalidAccessInvitationStatusTransition(status.name(), requested.name()),
+                error,
                 "Access invitation cannot transition from " + status + " to " + requested
         );
     }
@@ -151,33 +207,30 @@ public class AccessInvitation extends AggregateRoot<Id> {
             throw invalidCode(null);
         }
         String normalized = value.trim().toUpperCase(Locale.ROOT);
-        if (!normalized.matches("[A-Z][A-Z0-9_]*")) {
+        if (!ROLE_CODE_PATTERN.matcher(normalized).matches()) {
             throw invalidCode(value);
         }
         return normalized;
     }
 
     private static String validateTokenHash(String value) {
-        if (value == null || !value.matches("[a-fA-F0-9]{64}")) {
-            throw new IdentityDomainValidationException(
-                    new IdentityDomainError.InvalidInvitationTokenHash(),
-                    "Invitation token hash is invalid"
-            );
+        if (value == null || !TOKEN_HASH_PATTERN.matcher(value).matches()) {
+            IdentityDomainError error = new IdentityDomainError.InvalidInvitationTokenHash();
+            throw new IdentityDomainValidationException(error, "Invitation token hash is invalid");
         }
         return value.toLowerCase(Locale.ROOT);
     }
 
     private static IdentityDomainValidationException invalidCode(String value) {
-        return new IdentityDomainValidationException(
-                new IdentityDomainError.InvalidAccessCode("invitation role code", String.valueOf(value)),
-                "Invalid invitation role code"
+        IdentityDomainError error = new IdentityDomainError.InvalidAccessCode(
+                "invitation role code",
+                String.valueOf(value)
         );
+        return new IdentityDomainValidationException(error, "Invalid invitation role code");
     }
 
     private static IdentityDomainValidationException invalidExpiration(Instant expiresAt) {
-        return new IdentityDomainValidationException(
-                new IdentityDomainError.InvalidAccessExpiration(String.valueOf(expiresAt)),
-                "Invitation expiration must be in the future"
-        );
+        IdentityDomainError error = new IdentityDomainError.InvalidAccessExpiration(String.valueOf(expiresAt));
+        return new IdentityDomainValidationException(error, "Invitation expiration must be in the future");
     }
 }

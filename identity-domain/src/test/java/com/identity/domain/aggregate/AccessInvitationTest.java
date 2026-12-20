@@ -34,7 +34,10 @@ class AccessInvitationTest {
 
         assertEquals(InvitationStatus.PENDING, invitation.getStatus());
         assertEquals("staff@example.com", invitation.getInviteeEmail().value());
-        assertInstanceOf(AccessInvitationChangedEvent.class, invitation.getEvents().getFirst());
+        AccessInvitationChangedEvent event = assertInstanceOf(
+                AccessInvitationChangedEvent.class, invitation.getEvents().getFirst());
+        assertEquals("owner-1", event.invitedBy().getValue());
+        assertEquals(null, event.acceptedBy());
     }
 
     @Test
@@ -45,6 +48,10 @@ class AccessInvitationTest {
 
         assertEquals(InvitationStatus.ACCEPTED, invitation.getStatus());
         assertEquals("staff-1", invitation.getAcceptedBy().getValue());
+        AccessInvitationChangedEvent event = assertInstanceOf(
+                AccessInvitationChangedEvent.class, invitation.getEvents().getLast());
+        assertEquals("owner-1", event.invitedBy().getValue());
+        assertEquals("staff-1", event.acceptedBy().getValue());
     }
 
     @Test
@@ -115,6 +122,56 @@ class AccessInvitationTest {
 
         assertInstanceOf(IdentityDomainError.InvalidAccessCode.class,
                 exception.getMessageSource());
+    }
+
+    @Test
+    void create_withNullExpiration_shouldRejectWithInvalidAccessExpiration() {
+        Instant now = Instant.parse("2026-10-01T00:00:00Z");
+        IdentityDomainValidationException exception = assertThrows(
+                IdentityDomainValidationException.class,
+                () -> AccessInvitation.create(
+                        new CommonId("invitation-1"),
+                        new Email("staff@example.com"),
+                        "STOREFRONT_MANAGER",
+                        new AccessScope(new ScopeKey("merchant.storefront"), "storefront-1"),
+                        TOKEN_HASH,
+                        new CommonId("owner-1"),
+                        new Email("owner@example.com"),
+                        null,
+                        now
+                )
+        );
+
+        assertInstanceOf(IdentityDomainError.InvalidAccessExpiration.class, exception.getMessageSource());
+    }
+
+    @Test
+    void cancel_withDeterministicTimestamp_shouldRecordExactUpdatedAtAndEventTimestamp() {
+        Instant createdAt = Instant.parse("2026-10-01T00:00:00Z");
+        Instant expiresAt = createdAt.plusSeconds(3600);
+        Instant cancelledAt = createdAt.plusSeconds(300);
+        AccessInvitation invitation = AccessInvitation.create(
+                new CommonId("invitation-1"),
+                new Email("staff@example.com"),
+                "STOREFRONT_MANAGER",
+                new AccessScope(new ScopeKey("merchant.storefront"), "storefront-1"),
+                TOKEN_HASH,
+                new CommonId("owner-1"),
+                new Email("owner@example.com"),
+                expiresAt,
+                createdAt
+        );
+        invitation.pullEvents();
+
+        invitation.cancel(cancelledAt);
+
+        assertEquals(InvitationStatus.CANCELLED, invitation.getStatus());
+        assertEquals(cancelledAt, invitation.getUpdatedAt());
+        AccessInvitationChangedEvent event = assertInstanceOf(
+                AccessInvitationChangedEvent.class,
+                invitation.getEvents().getFirst()
+        );
+        assertEquals(cancelledAt, event.occurredAt());
     }
 
     private AccessInvitation pendingInvitation(Instant expiresAt) {

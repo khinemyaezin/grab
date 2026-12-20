@@ -3,6 +3,7 @@ package com.merchant.adapter.persistence.repository.jpa;
 import com.merchant.adapter.persistence.entity.MerchantMemberEntity;
 import com.merchant.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
 import com.merchant.domain.enums.MemberStatus;
+import jakarta.persistence.EntityManager;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,12 +21,20 @@ class MerchantMemberJpaRepositoryTest extends RepositoryTestConfig {
     @Autowired
     private MerchantMemberJpaRepository repository;
 
+    @Autowired
+    private MerchantAccountJpaRepository merchantRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
     private final Instant now = Instant.parse("2026-09-23T10:00:00Z");
 
     @BeforeEach
     void setUp() {
         repository.deleteAll();
         repository.save(member("mem-1", "mer-1", "usr-1", "MERCHANT_ADMIN", MemberStatus.ACTIVE));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
@@ -52,6 +61,21 @@ class MerchantMemberJpaRepositoryTest extends RepositoryTestConfig {
                 repository.saveAndFlush(member("mem-2", "mer-1", "usr-1", "OPERATOR", MemberStatus.INVITED)));
     }
 
+    @Test
+    void existsByMerchantIdAndUserIdAndStatusIn_ignoresRemovedMembership() {
+        repository.saveAndFlush(member("mem-2", "mer-1", "usr-2", "STAFF", MemberStatus.REMOVED));
+
+        boolean activeOrInvited = repository.existsByMerchantIdAndUserIdAndStatusIn(
+                "mer-1", "usr-2", Set.of(MemberStatus.ACTIVE, MemberStatus.INVITED)
+        );
+        boolean firstMemberPresent = repository.existsByMerchantIdAndUserIdAndStatusIn(
+                "mer-1", "usr-1", Set.of(MemberStatus.ACTIVE, MemberStatus.INVITED)
+        );
+
+        assertThat(activeOrInvited).isFalse();
+        assertThat(firstMemberPresent).isTrue();
+    }
+
     private MerchantMemberEntity member(
             String uuid,
             String merchantId,
@@ -64,7 +88,6 @@ class MerchantMemberJpaRepositoryTest extends RepositoryTestConfig {
         entity.setMerchantId(merchantId);
         entity.setUserId(userId);
         entity.setRole(role);
-        entity.setAuthorities(Set.of("AUTH_1"));
         entity.setStatus(status);
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);

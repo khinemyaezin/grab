@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
@@ -14,17 +15,26 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-@Table(name = "scope_displays", uniqueConstraints = @UniqueConstraint(
-        name = "uk_scope_display_id", columnNames = {"scope_id"}))
+@Table(
+        name = "scope_displays",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_scope_display_scope",
+                columnNames = {"scope_key", "scope_id"}
+        ),
+        indexes = @Index(
+                name = "idx_scope_display_scope_id",
+                columnList = "scope_id"
+        )
+)
 public class ScopeDisplayEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "scope_key")
+    @Column(name = "scope_key", nullable = false)
     private String scopeKey;
 
-    @Column(name = "scope_id", nullable = false, unique = true)
+    @Column(name = "scope_id", nullable = false)
     private String scopeId;
 
     @Column(nullable = false)

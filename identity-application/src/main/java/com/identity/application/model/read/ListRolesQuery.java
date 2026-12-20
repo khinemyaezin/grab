@@ -1,13 +1,16 @@
 package com.identity.application.model.read;
 
-import com.grab.framework.cqrs.query.Query;
 import com.grab.framework.cqrs.query.PageableQueryRequest;
+import com.grab.framework.cqrs.query.Query;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public record ListRolesQuery(
-        String name,
+        RoleSearchCriteria criteria,
         Pageable pageable
-)
-        implements Query<Page<ListRolesResult>>, PageableQueryRequest {
+) implements Query<Page<ListRolesResult>>, PageableQueryRequest {
+
+    public ListRolesQuery {
+        criteria = criteria == null ? RoleSearchCriteria.empty() : criteria;
+    }
 }

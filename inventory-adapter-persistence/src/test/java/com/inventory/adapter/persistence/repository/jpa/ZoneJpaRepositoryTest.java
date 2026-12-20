@@ -4,6 +4,7 @@ import com.inventory.domain.enums.ZoneType;
 import com.inventory.adapter.persistence.entity.ZoneEntity;
 import com.inventory.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
 import com.inventory.application.model.read.ZoneView;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,9 @@ public class ZoneJpaRepositoryTest extends RepositoryTestConfig {
 
     @Autowired
     private ZoneJpaRepository zoneJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private ZoneEntity activePickingZone;
     private ZoneEntity activeStorageZone;
@@ -53,6 +57,8 @@ public class ZoneJpaRepositoryTest extends RepositoryTestConfig {
         inactiveStagingZone.setLocationId("loc-1");
 
         zoneJpaRepository.saveAll(List.of(activePickingZone, activeStorageZone, inactiveStagingZone));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test

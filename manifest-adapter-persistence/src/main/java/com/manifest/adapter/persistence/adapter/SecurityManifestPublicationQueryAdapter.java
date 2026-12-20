@@ -1,9 +1,9 @@
 package com.manifest.adapter.persistence.adapter;
 
 import com.grab.framework.outbox.OutboxStatus;
-import com.grab.framework.security.SecurityManifestPublicationQueryPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
 import com.manifest.adapter.persistence.entity.SecurityManifestPublicationState;
-import com.grab.framework.security.SecurityManifestBacklogView;
+import com.grab.security.core.SecurityManifestBacklogView;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 
@@ -22,7 +22,7 @@ public class SecurityManifestPublicationQueryAdapter implements SecurityManifest
     @Override
     public PublicationStatus status(String moduleKey) {
         SecurityManifestPublicationState state = entityManager.find(stateType, moduleKey);
-        String jpql = "select new com.grab.framework.security.SecurityManifestBacklogView(count(o), min(o.occurredAt)) from " + outboxEntityName
+        String jpql = "select new com.grab.security.core.SecurityManifestBacklogView(count(o), min(o.occurredAt)) from " + outboxEntityName
                 + " o where o.aggregateType = :aggregateType and o.status <> :published";
         TypedQuery<SecurityManifestBacklogView> query = entityManager.createQuery(jpql, SecurityManifestBacklogView.class);
         query.setParameter("aggregateType", "SecurityManifest");

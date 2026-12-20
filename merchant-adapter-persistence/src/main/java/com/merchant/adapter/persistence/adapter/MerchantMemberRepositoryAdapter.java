@@ -10,6 +10,7 @@ import com.merchant.adapter.persistence.repository.jpa.MerchantMemberJpaReposito
 import com.merchant.domain.aggregate.MerchantMember;
 import com.merchant.domain.enums.MemberStatus;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
+import com.merchant.domain.valueobject.MerchantRole;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
@@ -40,7 +41,7 @@ public class MerchantMemberRepositoryAdapter implements MerchantMemberRepository
         return executor.query("MerchantMember", () ->
                 members.countByMerchantIdAndRoleAndStatus(
                         merchantId.getValue(),
-                        "MERCHANT_ADMIN",
+                        MerchantRole.MERCHANT_ADMIN,
                         MemberStatus.ACTIVE
                 ));
     }
@@ -49,6 +50,17 @@ public class MerchantMemberRepositoryAdapter implements MerchantMemberRepository
     public boolean existsByMerchantIdAndUserId(Id merchantId, Id userId) {
         return executor.query("MerchantMember", () ->
                 members.existsByMerchantIdAndUserId(merchantId.getValue(), userId.getValue()));
+    }
+
+    @Override
+    public boolean existsActiveOrInvitedByMerchantIdAndUserId(Id merchantId, Id userId) {
+        List<MemberStatus> blockingStatuses = List.of(MemberStatus.INVITED, MemberStatus.ACTIVE);
+        return executor.query("MerchantMember", () ->
+                members.existsByMerchantIdAndUserIdAndStatusIn(
+                        merchantId.getValue(),
+                        userId.getValue(),
+                        blockingStatuses
+                ));
     }
 
     @Override

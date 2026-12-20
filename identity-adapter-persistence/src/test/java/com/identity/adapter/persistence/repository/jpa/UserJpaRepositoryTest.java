@@ -1,8 +1,10 @@
 package com.identity.adapter.persistence.repository.jpa;
 
 import com.identity.domain.enums.UserStatus;
+import com.identity.domain.enums.IdentityManagementMode;
 import com.identity.adapter.persistence.entity.UserEntity;
 import com.identity.adapter.persistence.repository.jpa.config.RepositoryTestConfig;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +19,9 @@ public class UserJpaRepositoryTest extends RepositoryTestConfig {
 
     @Autowired
     private UserJpaRepository userJpaRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private UserEntity activeUser;
     private UserEntity suspendedUser;
@@ -37,11 +42,14 @@ public class UserJpaRepositoryTest extends RepositoryTestConfig {
         suspendedUser.setUuid("uuid-user-suspended");
         suspendedUser.setEmail("suspended@example.com");
         suspendedUser.setPasswordHash("hashed-pwd-2");
+        suspendedUser.setIdentityManagementMode(IdentityManagementMode.EXTERNAL);
         suspendedUser.setStatus(UserStatus.SUSPENDED);
         suspendedUser.setCreatedAt(LocalDateTime.now());
         suspendedUser.setUpdatedAt(LocalDateTime.now());
 
         userJpaRepository.saveAll(List.of(activeUser, suspendedUser));
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
@@ -98,6 +106,11 @@ public class UserJpaRepositoryTest extends RepositoryTestConfig {
     }
 
     @Test
+    void findCredentialView_excludesExternallyManagedUsers() {
+        assertThat(userJpaRepository.findCredentialView("suspended@example.com")).isEmpty();
+    }
+
+    @Test
     void save_persistsNewUser() {
         UserEntity newUser = new UserEntity();
         newUser.setUuid("uuid-user-new");
@@ -108,8 +121,10 @@ public class UserJpaRepositoryTest extends RepositoryTestConfig {
         newUser.setUpdatedAt(LocalDateTime.now());
 
         UserEntity saved = userJpaRepository.save(newUser);
+        entityManager.flush();
+        entityManager.clear();
 
-        assertThat(saved.getId()).isNotNull();
+        assertThat(saved.getUuid()).isEqualTo("uuid-user-new");
         assertThat(userJpaRepository.findByUuid("uuid-user-new")).isPresent();
         assertThat(userJpaRepository.existsByEmail("new@example.com")).isTrue();
     }

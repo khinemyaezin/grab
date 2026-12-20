@@ -9,6 +9,8 @@ public record RoleListView(
         String kind,
         boolean active,
         boolean assignable,
-        Set<String> authorityCodes
+        Set<String> authorityCodes,
+        String scopeKey,
+        String scopeId
 ) {
 }

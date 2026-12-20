@@ -35,7 +35,8 @@ public class PublishProductToChannelService implements PublishProductToChannelUs
                     false
             );
         }
-        if (!productPublicationPolicy.isPublishable(product)) {
+        boolean skipStatusCheck = command.bypassStatusCheck();
+        if (!skipStatusCheck && !productPublicationPolicy.isPublishable(product)) {
             return new PublishProductToChannelResult(
                     command.productId().getValue(),
                     command.variantId().getValue(),

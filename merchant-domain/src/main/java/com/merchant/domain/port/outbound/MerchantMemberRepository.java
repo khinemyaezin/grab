@@ -14,5 +14,7 @@ public interface MerchantMemberRepository {
 
     boolean existsByMerchantIdAndUserId(Id merchantId, Id userId);
 
+    boolean existsActiveOrInvitedByMerchantIdAndUserId(Id merchantId, Id userId);
+
     MerchantMember save(MerchantMember member);
 }

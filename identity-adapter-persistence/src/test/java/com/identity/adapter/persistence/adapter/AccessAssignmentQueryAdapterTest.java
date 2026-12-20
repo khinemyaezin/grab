@@ -23,7 +23,12 @@ class AccessAssignmentQueryAdapterTest {
     private int displayLookupCount;
 
     private final AccessAssignmentJpaRepository assignments = proxy(AccessAssignmentJpaRepository.class,
-            (methodName, arguments) -> methodName.equals("findEffectiveByUser") ? assignmentRows : null);
+            (methodName, arguments) -> {
+                if (methodName.equals("findEffectiveByUser") || methodName.equals("findByUser_UuidOrderByCreatedAt")) {
+                    return assignmentRows;
+                }
+                return null;
+            });
     private final ScopeDisplayJpaRepository displays = proxy(ScopeDisplayJpaRepository.class, (methodName, arguments) -> {
         if (methodName.equals("findDisplays")) {
             displayLookupCount++;
@@ -39,11 +44,11 @@ class AccessAssignmentQueryAdapterTest {
     void findEffectiveByUser_enrichesExactScopePairsWithOneBulkLookup() {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
         assignmentRows = List.of(
-                assignment("account-id", "MERCHANT_ADMIN", "merchant.account", "account-scope-id"),
-                assignment("store-id", "STORE_ADMIN", "merchant.storefront", "store-scope-id"));
+                assignment("account-id", "MERCHANT_ADMIN", "merchant.account", "shared-scope-id"),
+                assignment("store-id", "STORE_ADMIN", "merchant.storefront", "shared-scope-id"));
         displayRows = List.of(
-                new ScopeDisplayView("account-scope-id", "Merchant", "Legal"),
-                new ScopeDisplayView("store-scope-id", "Store", "store-slug"));
+                new ScopeDisplayView("merchant.account", "shared-scope-id", "Merchant", "Legal"),
+                new ScopeDisplayView("merchant.storefront", "shared-scope-id", "Store", "store-slug"));
 
         List<AccessAssignmentView> result = adapter.findEffectiveByUser("user-1", now);
 
@@ -51,7 +56,7 @@ class AccessAssignmentQueryAdapterTest {
         assertThat(result).extracting("subtitle").containsExactly("Legal", "store-slug");
         assertThat(result).extracting("effectiveStatus").containsOnly(AccessAssignmentStatus.ACTIVE);
         assertThat(displayLookupCount).isEqualTo(1);
-        assertThat(requestedIds).containsExactly("account-scope-id", "store-scope-id");
+        assertThat(requestedIds).containsExactly("shared-scope-id");
     }
 
     @Test
@@ -60,6 +65,19 @@ class AccessAssignmentQueryAdapterTest {
 
         assertThat(adapter.findEffectiveByUser("user-1", Instant.EPOCH)).isEmpty();
 
+        assertThat(displayLookupCount).isZero();
+    }
+
+    @Test
+    void findByUser_skipsDisplayLookup() {
+        assignmentRows = List.of(
+                assignment("account-id", "MERCHANT_ADMIN", "merchant.account", "account-scope-id"));
+
+        List<AccessAssignmentView> result = adapter.findByUser("user-1");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().title()).isNull();
+        assertThat(result.getFirst().subtitle()).isNull();
         assertThat(displayLookupCount).isZero();
     }
 

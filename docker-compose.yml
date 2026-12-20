@@ -1,179 +1,368 @@
 services:
-  app:
+  # ============================================================================
+  # Platform Edge & Ingress
+  # ============================================================================
+  seller-bff:
     build:
       context: .
-      dockerfile: Dockerfile
-    container_name: grab-store-dev
-    ports:
-      - "${APP_PORT:-8080}:8080"
-      - "${DEBUG_PORT:-5005}:5005"
+      dockerfile: service/seller-bff/Dockerfile
+    container_name: grab-seller-bff
+    hostname: seller-bff
+    depends_on:
+      authorization-server:
+        condition: service_healthy
+      account-service:
+        condition: service_healthy
+      merchandising-service:
+        condition: service_healthy
+      channel-service:
+        condition: service_healthy
+      workflow-service:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    networks:
+      - app-network
+    env_file:
+      - path: docker/env/seller-bff.env
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      SERVER_PORT: 8080
+      API_SECURITY: "${API_SECURITY:-false}"
+      JWT_ISSUER: "${JWT_ISSUER:-https://identity.local.grab}"
+      JWT_AUDIENCE: "${JWT_AUDIENCE:-grab-commerce-api}"
+      SECURITY_API_CORS: "${SECURITY_API_CORS:-http://localhost:3000,http://localhost:5173}"
+      GRAB_HTTP_CLIENTS_ACCOUNT_URL: "${GRAB_HTTP_CLIENTS_ACCOUNT_URL:-http://account-service:8081}"
+      GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
+      GRAB_HTTP_CLIENTS_CHANNEL_URL: "${GRAB_HTTP_CLIENTS_CHANNEL_URL:-http://channel-service:8083}"
+      GRAB_HTTP_CLIENTS_WORKFLOW_URL: "${GRAB_HTTP_CLIENTS_WORKFLOW_URL:-http://workflow-service:8085}"
+      LOGGING_LEVEL_ROOT: "${LOGGING_LEVEL_ROOT:-INFO}"
+      GRAB_SELLER_OIDC_METADATA_URI: "${AUTHORIZATION_METADATA_URI:-http://authorization-server:9000/.well-known/openid-configuration}"
+      GRAB_SELLER_OIDC_TOKEN_ENDPOINT: "${AUTHORIZATION_TOKEN_ENDPOINT:-http://authorization-server:9000/oauth2/token}"
+      GRAB_SELLER_OIDC_JWK_SET_ENDPOINT: "${AUTHORIZATION_JWK_SET_ENDPOINT:-http://authorization-server:9000/oauth2/jwks}"
+      GRAB_SELLER_OIDC_USER_INFO_ENDPOINT: "${AUTHORIZATION_USERINFO_ENDPOINT:-http://authorization-server:9000/userinfo}"
+      GRAB_SELLER_OIDC_INTROSPECTION_ENDPOINT: "${AUTHORIZATION_INTROSPECTION_ENDPOINT:-http://authorization-server:9000/oauth2/introspect}"
+      GRAB_SELLER_OIDC_REVOCATION_ENDPOINT: "${AUTHORIZATION_REVOCATION_ENDPOINT:-http://authorization-server:9000/oauth2/revoke}"
+      GRAB_SELLER_OIDC_SCOPE_USER_REVOCATION_ENDPOINT: "${AUTHORIZATION_SCOPE_USER_REVOCATION_ENDPOINT:-http://authorization-server:9000/internal/v1/oauth2/revocations/scope-user}"
+      GRAB_SELLER_OIDC_LOGOUT_ENDPOINT: "${AUTHORIZATION_LOGOUT_ENDPOINT:-http://localhost:9000/connect/logout}"
+      SELLER_OIDC_REDIS_URL: "${SELLER_COMPOSE_REDIS_URL:-redis://authorization-redis:6379}"
+      REDPANDA_ENABLED: "${SELLER_BFF_REDPANDA_ENABLED:-true}"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
+      NOTIFICATION_TOPIC: "${NOTIFICATION_TOPIC:-grab.notifications.v1}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health/liveness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ============================================================================
+  # IAM & Authorization Server
+  # ============================================================================
+  authorization-db-provision:
+    image: postgres:16-alpine
+    container_name: grab-authorization-db-provision
+    entrypoint: ["/bin/sh", "/opt/authorization/provision.sh"]
+    env_file:
+      - path: docker/env/authorization-server.env
+        required: false
+    environment:
+      PGHOST: postgres
+      PGUSER: "${POSTGRES_USER:-admin}"
+      PGPASSWORD: "${POSTGRES_PASSWORD:-123}"
+      AUTHORIZATION_DB_NAME: "${AUTHORIZATION_DB_NAME:-authorization}"
+      AUTHORIZATION_DB_USERNAME: "${AUTHORIZATION_DB_USERNAME:-authorization_server}"
+      AUTHORIZATION_DB_PASSWORD: "${AUTHORIZATION_DB_PASSWORD:-123}"
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - app-network
+    volumes:
+      - ./docker/postgres/provision-authorization.sh:/opt/authorization/provision.sh:ro
+
+  authorization-redis:
+    image: redis:7-alpine
+    container_name: grab-authorization-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - seller-auth-redis:/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  authorization-server:
+    build:
+      context: .
+      dockerfile: service/authorization-server/Dockerfile
+    container_name: grab-authorization-server
+    hostname: authorization-server
+    env_file:
+      - path: docker/env/authorization-server.env
+        required: false
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
-      CATALOG_DATASOURCE_URL: "${CATALOG_DATASOURCE_URL:?CATALOG_DATASOURCE_URL is required}"
-      CATALOG_DATASOURCE_USERNAME: "${CATALOG_DATASOURCE_USERNAME:?CATALOG_DATASOURCE_USERNAME is required}"
-      CATALOG_DATASOURCE_PASSWORD: "${CATALOG_DATASOURCE_PASSWORD:?CATALOG_DATASOURCE_PASSWORD is required}"
-      CATALOG_DATASOURCE_DIALECT: "${CATALOG_DATASOURCE_DIALECT:?CATALOG_DATASOURCE_DIALECT is required}"
-      CATALOG_DATASOURCE_DRIVER_CLASS_NAME: "${CATALOG_DATASOURCE_DRIVER_CLASS_NAME:?CATALOG_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      CATALOG_SEED_ENABLED: "${CATALOG_SEED_ENABLED:-true}"
-      CATALOG_JPA_DDL_AUTO: "${CATALOG_JPA_DDL_AUTO:-update}"
-      CATALOG_JPA_SHOW_SQL: "${CATALOG_JPA_SHOW_SQL:-false}"
-      CATALOG_JPA_FORMAT_SQL: "${CATALOG_JPA_FORMAT_SQL:-false}"
-      CATALOG_OUTBOX_HOT_QUEUE_ENABLED: "${CATALOG_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      CATALOG_OUTBOX_HOT_QUEUE_WORKERS: "${CATALOG_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      CATALOG_OUTBOX_HOT_QUEUE_CAPACITY: "${CATALOG_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      CATALOG_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${CATALOG_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      INVENTORY_DATASOURCE_URL: "${INVENTORY_DATASOURCE_URL:?INVENTORY_DATASOURCE_URL is required}"
-      INVENTORY_DATASOURCE_USERNAME: "${INVENTORY_DATASOURCE_USERNAME:?INVENTORY_DATASOURCE_USERNAME is required}"
-      INVENTORY_DATASOURCE_PASSWORD: "${INVENTORY_DATASOURCE_PASSWORD:?INVENTORY_DATASOURCE_PASSWORD is required}"
-      INVENTORY_DATASOURCE_DIALECT: "${INVENTORY_DATASOURCE_DIALECT:?INVENTORY_DATASOURCE_DIALECT is required}"
-      INVENTORY_DATASOURCE_DRIVER_CLASS_NAME: "${INVENTORY_DATASOURCE_DRIVER_CLASS_NAME:?INVENTORY_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      INVENTORY_JPA_DDL_AUTO: "${INVENTORY_JPA_DDL_AUTO:-update}"
-      INVENTORY_JPA_SHOW_SQL: "${INVENTORY_JPA_SHOW_SQL:-false}"
-      INVENTORY_JPA_FORMAT_SQL: "${INVENTORY_JPA_FORMAT_SQL:-false}"
-      INVENTORY_SEED_ENABLED: "${INVENTORY_SEED_ENABLED:-true}"
-      INVENTORY_OUTBOX_HOT_QUEUE_ENABLED: "${INVENTORY_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      INVENTORY_OUTBOX_HOT_QUEUE_WORKERS: "${INVENTORY_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      INVENTORY_OUTBOX_HOT_QUEUE_CAPACITY: "${INVENTORY_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      INVENTORY_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${INVENTORY_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      IDENTITY_DATASOURCE_URL: "${IDENTITY_DATASOURCE_URL:?IDENTITY_DATASOURCE_URL is required}"
-      IDENTITY_DATASOURCE_USERNAME: "${IDENTITY_DATASOURCE_USERNAME:?IDENTITY_DATASOURCE_USERNAME is required}"
-      IDENTITY_DATASOURCE_PASSWORD: "${IDENTITY_DATASOURCE_PASSWORD:?IDENTITY_DATASOURCE_PASSWORD is required}"
-      IDENTITY_DATASOURCE_DIALECT: "${IDENTITY_DATASOURCE_DIALECT:?IDENTITY_DATASOURCE_DIALECT is required}"
-      IDENTITY_DATASOURCE_DRIVER_CLASS_NAME: "${IDENTITY_DATASOURCE_DRIVER_CLASS_NAME:?IDENTITY_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      IDENTITY_JPA_DDL_AUTO: "${IDENTITY_JPA_DDL_AUTO:-update}"
-      IDENTITY_SEED_ENABLED: "${IDENTITY_SEED_ENABLED:-true}"
-      IDENTITY_OUTBOX_HOT_QUEUE_ENABLED: "${IDENTITY_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      IDENTITY_OUTBOX_HOT_QUEUE_WORKERS: "${IDENTITY_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      IDENTITY_OUTBOX_HOT_QUEUE_CAPACITY: "${IDENTITY_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      IDENTITY_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${IDENTITY_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      MERCHANT_ENABLED: "${MERCHANT_ENABLED:-true}"
-      MERCHANT_DATASOURCE_URL: "${MERCHANT_DATASOURCE_URL:?MERCHANT_DATASOURCE_URL is required}"
-      MERCHANT_DATASOURCE_USERNAME: "${MERCHANT_DATASOURCE_USERNAME:?MERCHANT_DATASOURCE_USERNAME is required}"
-      MERCHANT_DATASOURCE_PASSWORD: "${MERCHANT_DATASOURCE_PASSWORD:?MERCHANT_DATASOURCE_PASSWORD is required}"
-      MERCHANT_DATASOURCE_DIALECT: "${MERCHANT_DATASOURCE_DIALECT:?MERCHANT_DATASOURCE_DIALECT is required}"
-      MERCHANT_DATASOURCE_DRIVER_CLASS_NAME: "${MERCHANT_DATASOURCE_DRIVER_CLASS_NAME:?MERCHANT_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      MERCHANT_JPA_DDL_AUTO: "${MERCHANT_JPA_DDL_AUTO:-validate}"
-      MERCHANT_OUTBOX_HOT_QUEUE_ENABLED: "${MERCHANT_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      MERCHANT_OUTBOX_HOT_QUEUE_WORKERS: "${MERCHANT_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      MERCHANT_OUTBOX_HOT_QUEUE_CAPACITY: "${MERCHANT_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      MERCHANT_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${MERCHANT_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      SALESCHANNEL_ENABLED: "${SALESCHANNEL_ENABLED:-true}"
-      SALESCHANNEL_SEED_ENABLED: "${SALESCHANNEL_SEED_ENABLED:-true}"
-      SALESCHANNEL_DATASOURCE_URL: "${SALESCHANNEL_DATASOURCE_URL:?SALESCHANNEL_DATASOURCE_URL is required}"
-      SALESCHANNEL_DATASOURCE_USERNAME: "${SALESCHANNEL_DATASOURCE_USERNAME:?SALESCHANNEL_DATASOURCE_USERNAME is required}"
-      SALESCHANNEL_DATASOURCE_PASSWORD: "${SALESCHANNEL_DATASOURCE_PASSWORD:?SALESCHANNEL_DATASOURCE_PASSWORD is required}"
-      SALESCHANNEL_DATASOURCE_DIALECT: "${SALESCHANNEL_DATASOURCE_DIALECT:?SALESCHANNEL_DATASOURCE_DIALECT is required}"
-      SALESCHANNEL_DATASOURCE_DRIVER_CLASS_NAME: "${SALESCHANNEL_DATASOURCE_DRIVER_CLASS_NAME:?SALESCHANNEL_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      SALESCHANNEL_JPA_DDL_AUTO: "${SALESCHANNEL_JPA_DDL_AUTO:-validate}"
-      SALESCHANNEL_OUTBOX_HOT_QUEUE_ENABLED: "${SALESCHANNEL_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      SALESCHANNEL_OUTBOX_HOT_QUEUE_WORKERS: "${SALESCHANNEL_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      SALESCHANNEL_OUTBOX_HOT_QUEUE_CAPACITY: "${SALESCHANNEL_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      SALESCHANNEL_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${SALESCHANNEL_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      STOREFRONTQUERY_DATASOURCE_URL: "${STOREFRONTQUERY_DATASOURCE_URL:?STOREFRONTQUERY_DATASOURCE_URL is required}"
-      STOREFRONTQUERY_DATASOURCE_USERNAME: "${STOREFRONTQUERY_DATASOURCE_USERNAME:?STOREFRONTQUERY_DATASOURCE_USERNAME is required}"
-      STOREFRONTQUERY_DATASOURCE_PASSWORD: "${STOREFRONTQUERY_DATASOURCE_PASSWORD:?STOREFRONTQUERY_DATASOURCE_PASSWORD is required}"
-      STOREFRONTQUERY_DATASOURCE_DIALECT: "${STOREFRONTQUERY_DATASOURCE_DIALECT:?STOREFRONTQUERY_DATASOURCE_DIALECT is required}"
-      STOREFRONTQUERY_DATASOURCE_DRIVER_CLASS_NAME: "${STOREFRONTQUERY_DATASOURCE_DRIVER_CLASS_NAME:?STOREFRONTQUERY_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      STOREFRONTQUERY_JPA_DDL_AUTO: "${STOREFRONTQUERY_JPA_DDL_AUTO:-validate}"
-      STOREFRONTQUERY_REBUILD_ON_STARTUP: "${STOREFRONTQUERY_REBUILD_ON_STARTUP:-false}"
-      STOREFRONTQUERY_DISPLAY_CURRENCY: "${STOREFRONTQUERY_DISPLAY_CURRENCY:-MMK}"
-      CART_DATASOURCE_URL: "${CART_DATASOURCE_URL:?CART_DATASOURCE_URL is required}"
-      CART_DATASOURCE_USERNAME: "${CART_DATASOURCE_USERNAME:?CART_DATASOURCE_USERNAME is required}"
-      CART_DATASOURCE_PASSWORD: "${CART_DATASOURCE_PASSWORD:?CART_DATASOURCE_PASSWORD is required}"
-      CART_DATASOURCE_DIALECT: "${CART_DATASOURCE_DIALECT:?CART_DATASOURCE_DIALECT is required}"
-      CART_DATASOURCE_DRIVER_CLASS_NAME: "${CART_DATASOURCE_DRIVER_CLASS_NAME:?CART_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      CART_JPA_DDL_AUTO: "${CART_JPA_DDL_AUTO:-update}"
-      CART_JPA_SHOW_SQL: "${CART_JPA_SHOW_SQL:-false}"
-      CART_JPA_FORMAT_SQL: "${CART_JPA_FORMAT_SQL:-false}"
-      CART_OUTBOX_HOT_QUEUE_ENABLED: "${CART_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      CART_OUTBOX_HOT_QUEUE_WORKERS: "${CART_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      CART_OUTBOX_HOT_QUEUE_CAPACITY: "${CART_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      CART_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${CART_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      CUSTOMER_ENABLED: "${CUSTOMER_ENABLED:-true}"
-      CUSTOMER_DATASOURCE_URL: "${CUSTOMER_DATASOURCE_URL:?CUSTOMER_DATASOURCE_URL is required}"
-      CUSTOMER_DATASOURCE_USERNAME: "${CUSTOMER_DATASOURCE_USERNAME:?CUSTOMER_DATASOURCE_USERNAME is required}"
-      CUSTOMER_DATASOURCE_PASSWORD: "${CUSTOMER_DATASOURCE_PASSWORD:?CUSTOMER_DATASOURCE_PASSWORD is required}"
-      CUSTOMER_DATASOURCE_DIALECT: "${CUSTOMER_DATASOURCE_DIALECT:?CUSTOMER_DATASOURCE_DIALECT is required}"
-      CUSTOMER_DATASOURCE_DRIVER_CLASS_NAME: "${CUSTOMER_DATASOURCE_DRIVER_CLASS_NAME:?CUSTOMER_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      CUSTOMER_JPA_DDL_AUTO: "${CUSTOMER_JPA_DDL_AUTO:-validate}"
-      CUSTOMER_JPA_SHOW_SQL: "${CUSTOMER_JPA_SHOW_SQL:-false}"
-      CUSTOMER_JPA_FORMAT_SQL: "${CUSTOMER_JPA_FORMAT_SQL:-false}"
-      CUSTOMER_OUTBOX_HOT_QUEUE_ENABLED: "${CUSTOMER_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      CUSTOMER_OUTBOX_HOT_QUEUE_WORKERS: "${CUSTOMER_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      CUSTOMER_OUTBOX_HOT_QUEUE_CAPACITY: "${CUSTOMER_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      CUSTOMER_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${CUSTOMER_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      REGION_SEED_ENABLED: "${REGION_SEED_ENABLED:-true}"
-      REGION_DATASOURCE_URL: "${REGION_DATASOURCE_URL:?REGION_DATASOURCE_URL is required}"
-      REGION_DATASOURCE_USERNAME: "${REGION_DATASOURCE_USERNAME:?REGION_DATASOURCE_USERNAME is required}"
-      REGION_DATASOURCE_PASSWORD: "${REGION_DATASOURCE_PASSWORD:?REGION_DATASOURCE_PASSWORD is required}"
-      REGION_DATASOURCE_DIALECT: "${REGION_DATASOURCE_DIALECT:?REGION_DATASOURCE_DIALECT is required}"
-      REGION_DATASOURCE_DRIVER_CLASS_NAME: "${REGION_DATASOURCE_DRIVER_CLASS_NAME:?REGION_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      REGION_JPA_DDL_AUTO: "${REGION_JPA_DDL_AUTO:-validate}"
-      REGION_JPA_SHOW_SQL: "${REGION_JPA_SHOW_SQL:-false}"
-      REGION_JPA_FORMAT_SQL: "${REGION_JPA_FORMAT_SQL:-false}"
-      REGION_OUTBOX_HOT_QUEUE_ENABLED: "${REGION_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      REGION_OUTBOX_HOT_QUEUE_WORKERS: "${REGION_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      REGION_OUTBOX_HOT_QUEUE_CAPACITY: "${REGION_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      REGION_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${REGION_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      PRICING_ENABLED: "${PRICING_ENABLED:-true}"
-      PRICING_DATASOURCE_URL: "${PRICING_DATASOURCE_URL:?PRICING_DATASOURCE_URL is required}"
-      PRICING_DATASOURCE_USERNAME: "${PRICING_DATASOURCE_USERNAME:?PRICING_DATASOURCE_USERNAME is required}"
-      PRICING_DATASOURCE_PASSWORD: "${PRICING_DATASOURCE_PASSWORD:?PRICING_DATASOURCE_PASSWORD is required}"
-      PRICING_DATASOURCE_DIALECT: "${PRICING_DATASOURCE_DIALECT:?PRICING_DATASOURCE_DIALECT is required}"
-      PRICING_DATASOURCE_DRIVER_CLASS_NAME: "${PRICING_DATASOURCE_DRIVER_CLASS_NAME:?PRICING_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      PRICING_JPA_DDL_AUTO: "${PRICING_JPA_DDL_AUTO:-validate}"
-      PRICING_JPA_SHOW_SQL: "${PRICING_JPA_SHOW_SQL:-false}"
-      PRICING_JPA_FORMAT_SQL: "${PRICING_JPA_FORMAT_SQL:-false}"
-      PRICING_OUTBOX_HOT_QUEUE_ENABLED: "${PRICING_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      PRICING_OUTBOX_HOT_QUEUE_WORKERS: "${PRICING_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      PRICING_OUTBOX_HOT_QUEUE_CAPACITY: "${PRICING_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      PRICING_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${PRICING_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      WORKFLOW_SEED_ENABLED: "${WORKFLOW_SEED_ENABLED:-true}"
-      WORKFLOWS_DATASOURCE_URL: "${WORKFLOWS_DATASOURCE_URL:?WORKFLOWS_DATASOURCE_URL is required}"
-      WORKFLOWS_DATASOURCE_USERNAME: "${WORKFLOWS_DATASOURCE_USERNAME:?WORKFLOWS_DATASOURCE_USERNAME is required}"
-      WORKFLOWS_DATASOURCE_PASSWORD: "${WORKFLOWS_DATASOURCE_PASSWORD:?WORKFLOWS_DATASOURCE_PASSWORD is required}"
-      WORKFLOWS_DATASOURCE_DIALECT: "${WORKFLOWS_DATASOURCE_DIALECT:?WORKFLOWS_DATASOURCE_DIALECT is required}"
-      WORKFLOWS_DATASOURCE_DRIVER_CLASS_NAME: "${WORKFLOWS_DATASOURCE_DRIVER_CLASS_NAME:?WORKFLOWS_DATASOURCE_DRIVER_CLASS_NAME is required}"
-      WORKFLOWS_JPA_DDL_AUTO: "${WORKFLOWS_JPA_DDL_AUTO:-update}"
-      WORKFLOWS_JPA_SHOW_SQL: "${WORKFLOWS_JPA_SHOW_SQL:-false}"
-      WORKFLOWS_JPA_FORMAT_SQL: "${WORKFLOWS_JPA_FORMAT_SQL:-false}"
-      WORKFLOWS_SWEEPER_FIXED_DELAY_MS: "${WORKFLOWS_SWEEPER_FIXED_DELAY_MS:-30000}"
-      WORKFLOWS_OUTBOX_HOT_QUEUE_ENABLED: "${WORKFLOWS_OUTBOX_HOT_QUEUE_ENABLED:-true}"
-      WORKFLOWS_OUTBOX_HOT_QUEUE_WORKERS: "${WORKFLOWS_OUTBOX_HOT_QUEUE_WORKERS:-2}"
-      WORKFLOWS_OUTBOX_HOT_QUEUE_CAPACITY: "${WORKFLOWS_OUTBOX_HOT_QUEUE_CAPACITY:-1000}"
-      WORKFLOWS_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS: "${WORKFLOWS_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:-5000}"
-      API_SECURITY: "${API_SECURITY:-true}"
-      SECURITY_API_CORES: "${SECURITY_API_CORES:-http://localhost:3000,http://localhost:4000}"
-      SECURITY_API_COOKIE_SECURE: "${SECURITY_API_COOKIE_SECURE:-false}"
-      SECURITY_API_COOKIE_SAME_SITE: "${SECURITY_API_COOKIE_SAME_SITE:-Lax}"
-      SECURITY_API_COOKIE_REFRESH_TOKEN_MAX_AGE_DAYS: "${SECURITY_API_COOKIE_REFRESH_TOKEN_MAX_AGE_DAYS:-7}"
-      SECURITY_API_COOKIE_REFRESH_TOKEN_PATH: "${SECURITY_API_COOKIE_REFRESH_TOKEN_PATH:-/api/v1/identity/auth/refresh}"
-      JWT_ISSUER: "${JWT_ISSUER:?JWT_ISSUER is required}"
-      JWT_AUDIENCE: "${JWT_AUDIENCE:?JWT_AUDIENCE is required}"
+      AUTHORIZATION_ACCOUNT_HTTP_URL: "${AUTHORIZATION_ACCOUNT_HTTP_URL:-http://account-service:8081}"
+      AUTHORIZATION_REDIS_URL: "${AUTHORIZATION_COMPOSE_REDIS_URL:-redis://authorization-redis:6379}"
+      AUTHORIZATION_PORT: 9000
+      SPRING_CONFIG_IMPORT: file:/app/config/authorization-clients.yml
+    depends_on:
+      authorization-db-provision:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      account-service:
+        condition: service_healthy
+      authorization-redis:
+        condition: service_healthy
+    networks:
+      - app-network
+    volumes:
+      - type: bind
+        source: ${AUTHORIZATION_CLIENTS_FILE:-./docker/config/authorization-clients.yml}
+        target: /app/config/authorization-clients.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - ${AUTHORIZATION_SECRETS_DIR:-./docker/secrets/authorization}/issuer:/run/secrets/issuer:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:9000/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ============================================================================
+  # Headless Domain Services
+  # ============================================================================
+  account-service:
+    build:
+      context: .
+      dockerfile: service/account/account-service/Dockerfile
+    container_name: grab-account-service
+    hostname: account-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    networks:
+      - app-network
+    env_file:
+      - path: docker/env/account-service.env
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      ACCOUNT_DB_URL: "${ACCOUNT_DB_URL:-jdbc:postgresql://identity-account-db:5432/account}"
+      ACCOUNT_DB_USERNAME: "${ACCOUNT_DB_USERNAME:-admin}"
+      ACCOUNT_DB_PASSWORD: "${ACCOUNT_DB_PASSWORD:-123}"
+      ACCOUNT_DB_DRIVER: org.postgresql.Driver
+      SERVER_PORT: 8081
+      AUTHORIZATION_JWK_SET_ENDPOINT: "${AUTHORIZATION_JWK_SET_ENDPOINT:-http://authorization-server:9000/oauth2/jwks}"
+      AUTHORIZATION_ISSUER: "${AUTHORIZATION_ISSUER:-http://localhost:9000}"
+      AUTHORIZATION_AUDIENCE: "${AUTHORIZATION_AUDIENCE:-grab-seller-api}"
+      GRAB_HTTP_CLIENTS_CHANNEL_URL: "${GRAB_HTTP_CLIENTS_CHANNEL_URL:-http://channel-service:8083}"
+      JWT_ISSUER: "${JWT_ISSUER:-https://identity.local.grab}"
+      JWT_AUDIENCE: "${JWT_AUDIENCE:-grab-commerce-api}"
       JWT_ACCESS_TOKEN_TTL: "${JWT_ACCESS_TOKEN_TTL:-PT15M}"
       JWT_REFRESH_TOKEN_TTL: "${JWT_REFRESH_TOKEN_TTL:-P7D}"
-      LOGGER_BACKEND: "${LOGGER_BACKEND:-slf4j}"
-      LOGGER_FAIL_ON_MISSING_BACKEND: "${LOGGER_FAIL_ON_MISSING_BACKEND:-false}"
-      LOGGER_FILE_PATH: "${LOGGER_FILE_PATH:-logs}"
-      LOGGER_FILE_NAME: "${LOGGER_FILE_NAME:-store.log}"
-      LOGGING_LEVEL_ROOT: "${LOGGING_LEVEL_ROOT:-INFO}"
-      LOGGING_LEVEL_WEB: "${LOGGING_LEVEL_WEB:-INFO}"
+      REDPANDA_ENABLED: "${ACCOUNT_REDPANDA_ENABLED:-true}"
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
+      REDPANDA_CONSUMER_ENABLED: "${ACCOUNT_REDPANDA_CONSUMER_ENABLED:-true}"
+      REDPANDA_CONSUMER_GROUP_ID: "${ACCOUNT_REDPANDA_CONSUMER_GROUP_ID:-grab.account.events.v1}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  merchandising-service:
+    build:
+      context: .
+      dockerfile: service/marchendising/merchandising-service/Dockerfile
+    container_name: grab-merchandising-service
+    hostname: merchandising-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    networks:
+      - app-network
+    env_file:
+      - path: docker/env/merchandising-service.env
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      MERCHANDISING_DB_URL: "${MERCHANDISING_DB_URL:-jdbc:postgresql://product-merchandising-db:5432/merchandising}"
+      MERCHANDISING_DB_USERNAME: "${MERCHANDISING_DB_USERNAME:-admin}"
+      MERCHANDISING_DB_PASSWORD: "${MERCHANDISING_DB_PASSWORD:-123}"
+      MERCHANDISING_DB_DRIVER: org.postgresql.Driver
       STORAGE_S3_ENDPOINT: "${STORAGE_S3_ENDPOINT:-http://s3.localhost:8333}"
       STORAGE_S3_REGION: "${STORAGE_S3_REGION:-us-east-1}"
       STORAGE_S3_BUCKET: "${STORAGE_S3_BUCKET:-grab-media}"
       STORAGE_S3_ACCESS_KEY: "${STORAGE_S3_ACCESS_KEY:-s3admin}"
       STORAGE_S3_SECRET_KEY: "${STORAGE_S3_SECRET_KEY:-s3secret}"
-      STORAGE_S3_PUBLIC_BASE_URL: "${STORAGE_S3_PUBLIC_BASE_URL:-http://s3.localhost:8333/grab-media}"
-      STORAGE_S3_PRESIGN_TTL: "${STORAGE_S3_PRESIGN_TTL:-PT15M}"
-      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005}"
-      HIKARI_MAX_POOL_SIZE: "${HIKARI_MAX_POOL_SIZE:-10}"
-      HIKARI_MIN_IDLE: "${HIKARI_MIN_IDLE:-2}"
+      STORAGE_S3_PUBLIC_BASE_URL: "${STORAGE_S3_PUBLIC_BASE_URL:-http://localhost:8333/grab-media}"
+      SERVER_PORT: 8082
+      AUTHORIZATION_JWK_SET_ENDPOINT: "${AUTHORIZATION_JWK_SET_ENDPOINT:-http://authorization-server:9000/oauth2/jwks}"
+      AUTHORIZATION_ISSUER: "${AUTHORIZATION_ISSUER:-http://localhost:9000}"
+      AUTHORIZATION_AUDIENCE: "${AUTHORIZATION_AUDIENCE:-grab-seller-api}"
+      REDPANDA_ENABLED: "${MERCHANDISING_REDPANDA_ENABLED:-true}"
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
+      REDPANDA_CONSUMER_ENABLED: "${MERCHANDISING_REDPANDA_CONSUMER_ENABLED:-true}"
+      REDPANDA_CONSUMER_GROUP_ID: "${MERCHANDISING_REDPANDA_CONSUMER_GROUP_ID:-grab.merchandising.events.v1}"
+      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${MERCHANDISING_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8082/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
 
+  channel-service:
+    build:
+      context: .
+      dockerfile: service/channel/channel-service/Dockerfile
+    container_name: grab-channel-service
+    hostname: channel-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      merchandising-service:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    networks:
+      - app-network
+    env_file:
+      - path: docker/env/channel-service.env
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      CHANNEL_DB_URL: "${CHANNEL_DB_URL:-jdbc:postgresql://channel-context-db:5432/channel}"
+      CHANNEL_DB_USERNAME: "${CHANNEL_DB_USERNAME:-admin}"
+      CHANNEL_DB_PASSWORD: "${CHANNEL_DB_PASSWORD:-123}"
+      CHANNEL_DB_DRIVER: org.postgresql.Driver
+      SERVER_PORT: 8083
+      AUTHORIZATION_JWK_SET_ENDPOINT: "${AUTHORIZATION_JWK_SET_ENDPOINT:-http://authorization-server:9000/oauth2/jwks}"
+      AUTHORIZATION_ISSUER: "${AUTHORIZATION_ISSUER:-http://localhost:9000}"
+      AUTHORIZATION_AUDIENCE: "${AUTHORIZATION_AUDIENCE:-grab-seller-api}"
+      GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
+      REDPANDA_ENABLED: "${CHANNEL_REDPANDA_ENABLED:-true}"
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
+      REDPANDA_CONSUMER_ENABLED: "${CHANNEL_REDPANDA_CONSUMER_ENABLED:-true}"
+      REDPANDA_CONSUMER_GROUP_ID: "${CHANNEL_REDPANDA_CONSUMER_GROUP_ID:-grab.channel.events.v1}"
+      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${CHANNEL_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8083/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  checkout-service:
+    build:
+      context: .
+      dockerfile: service/checkout/checkout-service/Dockerfile
+    container_name: grab-checkout-service
+    hostname: checkout-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      channel-service:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      merchandising-service:
+        condition: service_healthy
+    networks:
+      - app-network
+    env_file:
+      - path: docker/env/checkout-service.env
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      CHECKOUT_DB_URL: "${CHECKOUT_DB_URL:-jdbc:postgresql://order-management-db:5432/checkout}"
+      CHECKOUT_DB_USERNAME: "${CHECKOUT_DB_USERNAME:-admin}"
+      CHECKOUT_DB_PASSWORD: "${CHECKOUT_DB_PASSWORD:-123}"
+      CHECKOUT_DB_DRIVER: org.postgresql.Driver
+      SERVER_PORT: 8084
+      AUTHORIZATION_JWK_SET_ENDPOINT: "${AUTHORIZATION_JWK_SET_ENDPOINT:-http://authorization-server:9000/oauth2/jwks}"
+      AUTHORIZATION_ISSUER: "${AUTHORIZATION_ISSUER:-http://localhost:9000}"
+      AUTHORIZATION_AUDIENCE: "${AUTHORIZATION_AUDIENCE:-grab-seller-api}"
+      GRAB_HTTP_CLIENTS_MERCHANDISING_URL: "${GRAB_HTTP_CLIENTS_MERCHANDISING_URL:-http://merchandising-service:8082}"
+      GRAB_HTTP_CLIENTS_CHANNEL_URL: "${GRAB_HTTP_CLIENTS_CHANNEL_URL:-http://channel-service:8083}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8084/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  workflow-service:
+    build:
+      context: .
+      dockerfile: service/workflow/workflow-service/Dockerfile
+    container_name: grab-workflow-service
+    hostname: workflow-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    networks:
+      - app-network
+    env_file:
+      - path: docker/env/workflow-service.env
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+      WORKFLOW_DB_URL: "${WORKFLOW_DB_URL:-jdbc:postgresql://workflow-db:5432/workflow}"
+      WORKFLOW_DB_USERNAME: "${WORKFLOW_DB_USERNAME:-admin}"
+      WORKFLOW_DB_PASSWORD: "${WORKFLOW_DB_PASSWORD:-123}"
+      WORKFLOW_DB_DRIVER: org.postgresql.Driver
+      SERVER_PORT: 8085
+      AUTHORIZATION_JWK_SET_ENDPOINT: "${AUTHORIZATION_JWK_SET_ENDPOINT:-http://authorization-server:9000/oauth2/jwks}"
+      AUTHORIZATION_ISSUER: "${AUTHORIZATION_ISSUER:-http://localhost:9000}"
+      AUTHORIZATION_AUDIENCE: "${AUTHORIZATION_AUDIENCE:-grab-seller-api}"
+      REDPANDA_ENABLED: "${WORKFLOW_REDPANDA_ENABLED:-true}"
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
+      REDPANDA_CONSUMER_ENABLED: "${WORKFLOW_REDPANDA_CONSUMER_ENABLED:-true}"
+      REDPANDA_CONSUMER_GROUP_ID: "${WORKFLOW_REDPANDA_CONSUMER_GROUP_ID:-grab.workflow.events.v1}"
+      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${WORKFLOW_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.outcome}"
+      NOTIFICATION_TOPIC: "${NOTIFICATION_TOPIC:-grab.notifications.v1}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8085/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ============================================================================
+  # Storage Infrastructure
+  # ============================================================================
   postgres:
     image: postgres:16-alpine
     container_name: grab-postgres-dev
@@ -184,48 +373,34 @@ services:
       - "-c"
       - "shared_buffers=${POSTGRES_SHARED_BUFFERS:-256MB}"
     environment:
-      MODULE_DATABASES: "${MODULE_DATABASES:?MODULE_DATABASES is required}"
-      POSTGRES_USER: "${POSTGRES_USER:?POSTGRES_USER is required}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      MODULE_DATABASES: "${MODULE_DATABASES:-merchandising checkout account channel authorization workflow}"
+      POSTGRES_USER: "${POSTGRES_USER:-admin}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-123}"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./docker/postgres/init/01-create-databases.sh:/docker-entrypoint-initdb.d/01-create-databases.sh:ro
-
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - app-network
-    restart: unless-stopped
-
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: grab-pgadmin
-    environment:
-      PGADMIN_DEFAULT_EMAIL: "${PGADMIN_DEFAULT_EMAIL:?PGADMIN_DEFAULT_EMAIL is required}"
-      PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_DEFAULT_PASSWORD:?PGADMIN_DEFAULT_PASSWORD is required}"
-      PGADMIN_CONFIG_SERVER_MODE: "False"
-    ports:
-      - "${PGADMIN_PORT:-5050}:80"
-    volumes:
-      - pgadmin-data:/var/lib/pgadmin
-      - ./docker/postgres/servers.json:/pgadmin4/servers.json:ro
-      - ./docker/postgres/.pgpass:/pgpass:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - app-network
+      app-network:
+        aliases:
+          - product-merchandising-db
+          - order-management-db
+          - identity-account-db
+          - channel-context-db
+          - merchandising-db
+          - checkout-db
+          - account-db
+          - channel-db
+          - workflow-db
     restart: unless-stopped
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.45
     container_name: grab-seaweedfs-dev
-    profiles: ["storage"]
     command:
       - "server"
       - "-ip=0.0.0.0"
@@ -235,8 +410,6 @@ services:
       - "-s3.port=8333"
       - "-s3.config=/etc/seaweedfs/s3.json"
       - "-s3.allowedOrigins=http://localhost:3000,http://localhost:4000,http://localhost:5173"
-    ports:
-      - "${SEAWEEDFS_S3_PORT:-8333}:8333"
     volumes:
       - seaweed-data:/data
       - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
@@ -244,6 +417,7 @@ services:
       app-network:
         aliases:
           - s3.localhost
+          - seaweedfs
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/status"]
       interval: 10s
@@ -253,7 +427,6 @@ services:
 
   seaweedfs-init:
     image: amazon/aws-cli:2.22.35
-    profiles: ["storage"]
     depends_on:
       seaweedfs:
         condition: service_healthy
@@ -270,6 +443,61 @@ services:
     networks:
       - app-network
 
+  # ============================================================================
+  # Streaming Event Broker (Redpanda)
+  # ============================================================================
+  redpanda:
+    image: redpandadata/redpanda:v24.2.15
+    container_name: grab-redpanda-dev
+    hostname: redpanda
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr
+      - internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr
+      - internal://redpanda:8082,external://localhost:18082
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --overprovisioned
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redpanda-init:
+    image: redpandadata/redpanda:v24.2.15
+    container_name: grab-redpanda-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}" -X brokers=redpanda:9092 -p 3 -r 1 || true
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.account.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.merchandising.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.channel.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
+        rpk topic create "$${REDPANDA_TOPIC:-grab.events.v1}.grab.workflow.events.v1.dlt" -X brokers=redpanda:9092 -p 3 -r 1 || true
+        rpk topic create "$${NOTIFICATION_TOPIC:-grab.notifications.v1}" -X brokers=redpanda:9092 -p 3 -r 1 -c retention.ms=86400000 || true
+    environment:
+      REDPANDA_TOPIC: "${REDPANDA_TOPIC:-grab.events.v1}"
+      NOTIFICATION_TOPIC: "${NOTIFICATION_TOPIC:-grab.notifications.v1}"
+    networks:
+      - app-network
+
 networks:
   app-network:
     name: "${DOCKER_NETWORK:-grab-network}"
@@ -282,3 +510,7 @@ volumes:
     name: "${PGADMIN_VOLUME:-pgadmin-data}"
   seaweed-data:
     name: "${SEAWEEDFS_VOLUME:-seaweed-data}"
+  seller-auth-redis:
+    name: "${SELLER_AUTH_REDIS_VOLUME:-seller-auth-redis}"
+  redpanda-data:
+    name: "${REDPANDA_VOLUME:-redpanda-data}"

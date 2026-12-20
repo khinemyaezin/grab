@@ -1,8 +1,9 @@
 package com.catalog.application.service;
 
+import com.grab.security.core.SecurityManifestPublicationPort.PublicationResult;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
-import com.grab.framework.security.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationPort;
 import com.catalog.application.model.write.PublishCatalogSecurityManifestCommand;
 import com.catalog.application.port.inbound.PublishCatalogSecurityManifestUseCase;
 import com.catalog.application.security.CatalogSecurityManifest;
@@ -16,8 +17,9 @@ public class PublishCatalogSecurityManifestService implements PublishCatalogSecu
     }
 
     @Override
-    public void execute(PublishCatalogSecurityManifestCommand command) {
+    public PublicationResult execute(PublishCatalogSecurityManifestCommand command) {
         var result = publication.enqueue(CatalogSecurityManifest.CURRENT);
         log.info("Security manifest publication module: catalog, outcome: {}", result);
+        return result;
     }
 }

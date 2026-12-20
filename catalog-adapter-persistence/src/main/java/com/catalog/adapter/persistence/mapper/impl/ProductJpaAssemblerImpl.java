@@ -11,21 +11,54 @@ import com.catalog.adapter.persistence.entity.ProductEntity;
 import com.catalog.adapter.persistence.entity.ProductVariantEntity;
 import com.catalog.adapter.persistence.entity.ProductVariationEntity;
 import com.catalog.adapter.persistence.mapper.*;
+import com.catalog.adapter.persistence.repository.MediaJpaRepo;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.impl.CommonId;
-import lombok.AllArgsConstructor;
 
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-@AllArgsConstructor
 public class ProductJpaAssemblerImpl implements ProductJpaAssembler {
     private final ProductEntityMapper productEntityMapper;
     private final ProductVariantEntityMapper variantEntityMapper;
     private final ProductMapper productMapper;
     private final ProductVariantMapper productVariantMapper;
     private final ProductVariationMapper productVariationMapper;
+    private final MediaJpaRepo mediaJpaRepo;
+
+    public ProductJpaAssemblerImpl(
+            ProductEntityMapper productEntityMapper,
+            ProductVariantEntityMapper variantEntityMapper,
+            ProductMapper productMapper,
+            ProductVariantMapper productVariantMapper,
+            ProductVariationMapper productVariationMapper
+    ) {
+        this(
+                productEntityMapper,
+                variantEntityMapper,
+                productMapper,
+                productVariantMapper,
+                productVariationMapper,
+                null
+        );
+    }
+
+    public ProductJpaAssemblerImpl(
+            ProductEntityMapper productEntityMapper,
+            ProductVariantEntityMapper variantEntityMapper,
+            ProductMapper productMapper,
+            ProductVariantMapper productVariantMapper,
+            ProductVariationMapper productVariationMapper,
+            MediaJpaRepo mediaJpaRepo
+    ) {
+        this.productEntityMapper = productEntityMapper;
+        this.variantEntityMapper = variantEntityMapper;
+        this.productMapper = productMapper;
+        this.productVariantMapper = productVariantMapper;
+        this.productVariationMapper = productVariationMapper;
+        this.mediaJpaRepo = mediaJpaRepo;
+    }
 
     @Override
     public ProductEntity buildFullEntityGraph(Product product, ProductEntity entity) {
@@ -109,6 +142,8 @@ public class ProductJpaAssemblerImpl implements ProductJpaAssembler {
                         LinkedHashMap::new
                 ));
 
+        reattachDetachedMedias(medias, existingByUuid, existingByStorageKey, existingByPath);
+
         List<MediaEntity> mergedMedias = new ArrayList<>();
         int fallbackRank = 0;
         for (ProductMedia media : medias) {
@@ -136,6 +171,56 @@ public class ProductJpaAssemblerImpl implements ProductJpaAssembler {
 
         entity.clearMedias();
         mergedMedias.forEach(entity::addMedia);
+    }
+
+    private void reattachDetachedMedias(
+            List<ProductMedia> medias,
+            Map<String, MediaEntity> existingByUuid,
+            Map<String, MediaEntity> existingByStorageKey,
+            Map<String, MediaEntity> existingByPath
+    ) {
+        if (mediaJpaRepo == null || medias.isEmpty()) {
+            return;
+        }
+        Set<String> missingUuids = new LinkedHashSet<>();
+        Set<String> missingStorageKeys = new LinkedHashSet<>();
+        for (ProductMedia media : medias) {
+            String mediaId = media.getId() == null ? null : media.getId().getValue();
+            if (mediaId != null && !existingByUuid.containsKey(mediaId)) {
+                missingUuids.add(mediaId);
+            }
+            String storageKey = media.getStorageKey();
+            if (storageKey != null && !existingByStorageKey.containsKey(storageKey)) {
+                missingStorageKeys.add(storageKey);
+            }
+        }
+        if (!missingUuids.isEmpty()) {
+            List<MediaEntity> fetchedByUuid = mediaJpaRepo.findByUuidIn(missingUuids);
+            indexFetchedMedias(fetchedByUuid, existingByUuid, existingByStorageKey, existingByPath);
+        }
+        if (!missingStorageKeys.isEmpty()) {
+            List<MediaEntity> fetchedByStorageKey = mediaJpaRepo.findByStorageKeyIn(missingStorageKeys);
+            indexFetchedMedias(fetchedByStorageKey, existingByUuid, existingByStorageKey, existingByPath);
+        }
+    }
+
+    private void indexFetchedMedias(
+            List<MediaEntity> fetchedMedias,
+            Map<String, MediaEntity> existingByUuid,
+            Map<String, MediaEntity> existingByStorageKey,
+            Map<String, MediaEntity> existingByPath
+    ) {
+        for (MediaEntity fetched : fetchedMedias) {
+            if (fetched.getUuid() != null) {
+                existingByUuid.putIfAbsent(fetched.getUuid(), fetched);
+            }
+            if (fetched.getStorageKey() != null) {
+                existingByStorageKey.putIfAbsent(fetched.getStorageKey(), fetched);
+            }
+            if (fetched.getPath() != null) {
+                existingByPath.putIfAbsent(fetched.getPath(), fetched);
+            }
+        }
     }
 
     private ProductVariantEntity toProductVariantEntity(ProductVariant variant) {

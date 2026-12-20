@@ -7,8 +7,6 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.Instant;
-import java.util.HashSet;
-import java.util.Set;
 
 @Getter
 @Setter
@@ -37,14 +35,6 @@ public class MerchantMemberEntity {
 
     @Column(nullable = false, length = 64)
     private String role;
-
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(
-            name = "merchant_member_authorities",
-            joinColumns = @JoinColumn(name = "member_id")
-    )
-    @Column(name = "authority", nullable = false, length = 64)
-    private Set<String> authorities = new HashSet<>();
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)

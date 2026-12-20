@@ -6,6 +6,8 @@ import com.grab.framework.id.Id;
 public record AcceptMerchantMemberInvitationCommand(
         Id merchantId,
         Id memberId,
-        Id actorUserId
+        String acceptanceToken,
+        Id actorUserId,
+        String actorEmail
 ) implements Command<MerchantMemberResult> {
 }

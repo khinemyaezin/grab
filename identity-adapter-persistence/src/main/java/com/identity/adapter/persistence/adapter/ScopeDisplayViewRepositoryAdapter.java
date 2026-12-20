@@ -13,18 +13,29 @@ public class ScopeDisplayViewRepositoryAdapter implements ScopeDisplayViewReposi
     private final PersistenceExecutor executor;
 
     @Override
-    public void update(Id scopeId, String name) {
+    public void update(String scopeKey, Id scopeId, String title, String subtitle, Long sourceRevision) {
         String scopeIdValue = scopeId.getValue();
         executor.command("ScopeDisplay", () -> {
-            ScopeDisplayEntity entity = displays.findByScopeId(scopeIdValue).orElse(null);
+            ScopeDisplayEntity entity = displays.findByScopeKeyAndScopeId(scopeKey, scopeIdValue).orElse(null);
             if (entity == null) {
                 ScopeDisplayEntity newEntity = new ScopeDisplayEntity();
+                newEntity.setScopeKey(scopeKey);
                 newEntity.setScopeId(scopeIdValue);
-                newEntity.setTitle(name);
+                newEntity.setTitle(title);
+                newEntity.setSubtitle(subtitle);
+                newEntity.setSourceRevision(sourceRevision);
                 displays.saveAndFlush(newEntity);
                 return;
             }
-            entity.setTitle(name);
+            Long existingRevision = entity.getSourceRevision();
+            if (existingRevision != null && sourceRevision != null && sourceRevision < existingRevision) {
+                return;
+            }
+            entity.setTitle(title);
+            entity.setSubtitle(subtitle);
+            if (sourceRevision != null) {
+                entity.setSourceRevision(sourceRevision);
+            }
             displays.saveAndFlush(entity);
         });
     }

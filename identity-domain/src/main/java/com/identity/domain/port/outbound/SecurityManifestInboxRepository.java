@@ -1,6 +1,6 @@
 package com.identity.domain.port.outbound;
 
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.SecurityManifest;
 import com.identity.domain.security.SecurityManifestReceipt;
 
 import java.util.Optional;

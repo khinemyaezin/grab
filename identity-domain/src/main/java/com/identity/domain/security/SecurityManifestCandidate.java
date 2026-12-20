@@ -1,6 +1,6 @@
 package com.identity.domain.security;
 
-import com.grab.framework.security.SecurityManifest;
+import com.grab.security.core.SecurityManifest;
 
 import java.time.Instant;
 import java.util.Objects;

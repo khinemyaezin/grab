@@ -1,14 +1,22 @@
 package com.inventory.adapter.persistence.config;
 
 import com.grab.framework.event.DomainEventProducer;
-import com.grab.framework.outbox.JsonOutboxEventSerializer;
-import com.grab.framework.outbox.OutboxEventDispatcher;
-import com.grab.framework.outbox.OutboxEventSerializer;
-import com.grab.framework.outbox.OutboxRelay;
+import com.grab.framework.inbox.ProcessedEventRepository;
+import com.grab.security.core.SecurityManifestPublicationPort;
+import com.grab.security.core.SecurityManifestPublicationQueryPort;
 import com.grab.framework.support.PersistenceExecutor;
-import com.grab.outbox.infrastructure.jpa.JpaOutboxStore;
-import com.grab.outbox.infrastructure.OutboxRelays;
-import com.grab.outbox.infrastructure.OutboxStore;
+import com.grab.outbox.infrastructure.inbox.jpa.JpaProcessedEventRepository;
+import com.inventory.adapter.persistence.adapter.*;
+import com.inventory.adapter.persistence.adapter.InventorySecurityManifestEventFactory;
+import com.inventory.adapter.persistence.adapter.InventorySecurityManifestPublicationAdapter;
+import com.inventory.adapter.persistence.adapter.InventorySecurityManifestPublicationQueryAdapter;
+import com.inventory.adapter.persistence.adapter.ProductVariantViewQueryAdapter;
+import com.inventory.adapter.persistence.entity.BinEntity;
+import com.inventory.adapter.persistence.entity.InventoryItemEntity;
+import com.inventory.adapter.persistence.entity.InventorySecurityManifestPublicationEntity;
+import com.inventory.adapter.persistence.entity.LocationEntity;
+import com.inventory.adapter.persistence.entity.ZoneEntity;
+import com.inventory.adapter.persistence.mapper.ProductVariantProjectionMapper;
 import com.inventory.adapter.persistence.mapper.jpa.*;
 import com.inventory.adapter.persistence.mapper.jpa.impl.BinJpaAssemblerImpl;
 import com.inventory.adapter.persistence.mapper.jpa.impl.ChannelFulfillmentRouteJpaAssemblerImpl;
@@ -17,33 +25,19 @@ import com.inventory.adapter.persistence.mapper.jpa.impl.InventoryReservationJpa
 import com.inventory.adapter.persistence.mapper.jpa.impl.LocationJpaAssemblerImpl;
 import com.inventory.adapter.persistence.mapper.jpa.impl.StockMovementJpaAssemblerImpl;
 import com.inventory.adapter.persistence.mapper.jpa.impl.ZoneJpaAssemblerImpl;
-import com.inventory.adapter.persistence.adapter.ProductVariantViewQueryAdapter;
-import com.inventory.adapter.persistence.repository.jpa.ProductVariantViewJpaRepository;
-import com.inventory.application.port.outbound.ProductVariantViewQueryPort;
-import com.inventory.application.port.outbound.ProductVariantProjectionRepository;
-import com.inventory.adapter.persistence.mapper.ProductVariantProjectionMapper;
+import com.inventory.adapter.persistence.outbox.InventoryProcessedEvent;
+import com.inventory.adapter.persistence.outbox.InventoryWorkflowStepReceiptEntity;
+import com.grab.workflow.infrastructure.participant.JpaWorkflowStepReceiptStore;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptCleaner;
+import io.workflow.domain.participant.receipt.WorkflowStepReceiptRepository;
 import com.inventory.adapter.persistence.repository.jpa.BinJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.ChannelFulfillmentRouteJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.InventoryItemJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.InventoryReservationJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.LocationJpaRepository;
+import com.inventory.adapter.persistence.repository.jpa.ProductVariantViewJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.StockMovementJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.ZoneJpaRepository;
-import com.inventory.adapter.persistence.outbox.InventoryOutboxEvent;
-import com.inventory.adapter.persistence.outbox.InventoryOutboxEventProcessor;
-import com.inventory.adapter.persistence.outbox.InventoryOutboxEventProducer;
-import com.inventory.domain.port.outbound.BinRepository;
-import com.inventory.domain.port.outbound.ChannelFulfillmentRouteRepository;
-import com.inventory.domain.port.outbound.InventoryRepository;
-import com.inventory.domain.port.outbound.InventoryReservationRepository;
-import com.inventory.domain.port.outbound.LocationRepository;
-import com.inventory.domain.port.outbound.StockMovementRepository;
-import com.inventory.domain.port.outbound.ZoneRepository;
-import com.inventory.adapter.persistence.adapter.*;
-import com.inventory.adapter.persistence.entity.BinEntity;
-import com.inventory.adapter.persistence.entity.InventoryItemEntity;
-import com.inventory.adapter.persistence.entity.LocationEntity;
-import com.inventory.adapter.persistence.entity.ZoneEntity;
 import com.inventory.adapter.persistence.specification.jpa.BinSearchSpecification;
 import com.inventory.adapter.persistence.specification.jpa.InventorySearchSpecification;
 import com.inventory.adapter.persistence.specification.jpa.InventorySummarySpecification;
@@ -53,19 +47,28 @@ import com.inventory.application.port.outbound.BinQueryPort;
 import com.inventory.application.port.outbound.InventoryQueryPort;
 import com.inventory.application.port.outbound.InventoryReservationQueryPort;
 import com.inventory.application.port.outbound.LocationQueryPort;
+import com.inventory.application.port.outbound.ProductVariantProjectionRepository;
+import com.inventory.application.port.outbound.ProductVariantViewQueryPort;
 import com.inventory.application.port.outbound.StockMovementQueryPort;
 import com.inventory.application.port.outbound.ZoneQueryPort;
-import com.inventory.adapter.persistence.workflow.InventoryWorkflowStepRunner;
+import com.inventory.domain.port.outbound.BinRepository;
+import com.inventory.domain.port.outbound.ChannelFulfillmentRouteRepository;
+import com.inventory.domain.port.outbound.InventoryRepository;
+import com.inventory.domain.port.outbound.InventoryReservationRepository;
+import com.inventory.domain.port.outbound.LocationRepository;
+import com.inventory.domain.port.outbound.StockMovementRepository;
+import com.inventory.domain.port.outbound.ZoneRepository;
+import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.JpaContext;
-import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Duration;
+import java.util.function.UnaryOperator;
 
 @Configuration
 public class InventoryPersistenceConfig {
@@ -79,74 +82,35 @@ public class InventoryPersistenceConfig {
         return new ProductVariantProjectionRepositoryAdapter(repository, mapper, executor);
     }
 
-    @Bean("inventoryOutboxEventSerializer")
-    public OutboxEventSerializer inventoryOutboxEventSerializer() {
-        return new JsonOutboxEventSerializer();
-    }
-
-    @Bean("inventoryOutboxEventDispatcher")
-    public OutboxEventDispatcher inventoryOutboxEventDispatcher(ApplicationEventPublisher applicationEventPublisher) {
-        return applicationEventPublisher::publishEvent;
-    }
-
-    @Bean("inventoryOutboxRelay")
-    public OutboxRelay<Long> inventoryOutboxRelay(
-            @Value("${inventory.outbox.hot-queue.enabled:true}") boolean enabled,
-            @Value("${inventory.outbox.hot-queue.workers:2}") int workers,
-            @Value("${inventory.outbox.hot-queue.capacity:1000}") int capacity,
-            @Value("${inventory.outbox.hot-queue.drain-timeout-ms:5000}") long drainTimeoutMs
+    @Bean("inventoryProcessedEventRepository")
+    public ProcessedEventRepository inventoryProcessedEventRepository(
+            JpaContext context,
+            @Qualifier("inventoryInboxDecorator") ObjectProvider<UnaryOperator<ProcessedEventRepository>> decorator
     ) {
-        return OutboxRelays.moduleRelay("inventory", enabled, workers, capacity, drainTimeoutMs);
+        EntityManager entityManager = context.getEntityManagerByManagedType(InventoryProcessedEvent.class);
+        ProcessedEventRepository repository = new JpaProcessedEventRepository<>(entityManager, InventoryProcessedEvent.class, InventoryProcessedEvent::of);
+        UnaryOperator<ProcessedEventRepository> observe = decorator.getIfAvailable(UnaryOperator::identity);
+        return observe.apply(repository);
     }
 
-    @Bean("inventoryDomainEventProducer")
-    public DomainEventProducer inventoryDomainEventProducer(
-            @Qualifier("inventoryOutboxStore") OutboxStore<InventoryOutboxEvent, Long> outboxStore,
-            @Qualifier("inventoryOutboxEventSerializer") OutboxEventSerializer serializer,
-            @Qualifier("inventoryOutboxRelay") OutboxRelay<Long> relay
-    ) {
-        return new InventoryOutboxEventProducer(outboxStore, serializer, relay);
-    }
-
-    @Bean("inventoryOutboxStore")
-    public OutboxStore<InventoryOutboxEvent, Long> inventoryOutboxStore(JpaContext context) {
-        return new JpaOutboxStore<>(
-                context.getEntityManagerByManagedType(InventoryOutboxEvent.class),
-                InventoryOutboxEvent.class
+    @Bean("inventoryWorkflowStepReceiptRepository")
+    public WorkflowStepReceiptRepository inventoryWorkflowStepReceiptRepository(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(InventoryWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                InventoryWorkflowStepReceiptEntity.class,
+                InventoryWorkflowStepReceiptEntity::from
         );
     }
 
-    @Bean
-    public InventoryOutboxEventProcessor inventoryOutboxEventProcessor(
-            @Qualifier("inventoryOutboxStore") OutboxStore<InventoryOutboxEvent, Long> outboxStore,
-            @Qualifier("inventoryOutboxEventSerializer") OutboxEventSerializer serializer,
-            @Qualifier("inventoryOutboxEventDispatcher") OutboxEventDispatcher dispatcher,
-            @Qualifier("inventoryTransactionManager") PlatformTransactionManager transactionManager,
-            @Value("${inventory.outbox.batch-size:20}") int batchSize,
-            @Value("${inventory.outbox.retry-delay-ms:30000}") long retryDelayMs,
-            @Value("${inventory.outbox.claim-timeout-ms:120000}") long claimTimeoutMs,
-            @Value("${inventory.outbox.retention-ms:604800000}") long retentionMs,
-            @Qualifier("inventoryOutboxRelay") OutboxRelay<Long> relay
-    ) {
-        return new InventoryOutboxEventProcessor(
-                outboxStore,
-                serializer,
-                dispatcher,
-                transactionManager,
-                batchSize,
-                Duration.ofMillis(retryDelayMs),
-                Duration.ofMillis(claimTimeoutMs),
-                Duration.ofMillis(retentionMs),
-                relay
+    @Bean("inventoryWorkflowStepReceiptCleaner")
+    public WorkflowStepReceiptCleaner inventoryWorkflowStepReceiptCleaner(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(InventoryWorkflowStepReceiptEntity.class);
+        return new JpaWorkflowStepReceiptStore<>(
+                entityManager,
+                InventoryWorkflowStepReceiptEntity.class,
+                InventoryWorkflowStepReceiptEntity::from
         );
-    }
-
-    @Bean
-    public InventoryWorkflowStepRunner inventoryWorkflowSignalEmitter(
-            @Qualifier("inventoryDomainEventProducer") DomainEventProducer producer,
-            @Qualifier("inventoryTransactionManager") PlatformTransactionManager transactionManager
-    ) {
-        return new InventoryWorkflowStepRunner(producer, transactionManager);
     }
 
 
@@ -233,7 +197,7 @@ public class InventoryPersistenceConfig {
     @Bean
     public InventoryRepository inventoryRepository(InventoryItemJpaRepository jpaRepository,
                                                    InventoryJpaAssembler mapper,
-                                                   @Qualifier("inventoryDomainEventProducer") DomainEventProducer domainEventProducer,
+                                                   @Qualifier("inventoryInProcessDomainEventPublisher") DomainEventProducer domainEventProducer,
                                                    @Qualifier("inventoryPersistenceExecutor") PersistenceExecutor executor) {
         return new InventoryRepositoryAdapter(
                 jpaRepository,
@@ -253,7 +217,7 @@ public class InventoryPersistenceConfig {
     @Bean
     public LocationRepository locationRepository(LocationJpaRepository jpaRepository,
                                                  LocationJpaAssembler mapper,
-                                                 @Qualifier("inventoryDomainEventProducer") DomainEventProducer domainEventProducer,
+                                                 @Qualifier("inventoryInProcessDomainEventPublisher") DomainEventProducer domainEventProducer,
                                                  @Qualifier("inventoryPersistenceExecutor") PersistenceExecutor executor) {
         return new LocationRepositoryAdapter(jpaRepository, mapper, domainEventProducer, executor);
     }
@@ -263,7 +227,7 @@ public class InventoryPersistenceConfig {
             ChannelFulfillmentRouteJpaRepository jpaRepository,
             LocationJpaRepository locationJpaRepository,
             ChannelFulfillmentRouteJpaAssembler mapper,
-            @Qualifier("inventoryDomainEventProducer") DomainEventProducer domainEventProducer,
+            @Qualifier("inventoryInProcessDomainEventPublisher") DomainEventProducer domainEventProducer,
             @Qualifier("inventoryPersistenceExecutor") PersistenceExecutor executor
     ) {
         return new ChannelFulfillmentRouteRepositoryAdapter(
@@ -278,7 +242,7 @@ public class InventoryPersistenceConfig {
     @Bean
     public ZoneRepository zoneRepository(ZoneJpaRepository jpaRepository,
                                          ZoneJpaAssembler mapper,
-                                         @Qualifier("inventoryDomainEventProducer") DomainEventProducer domainEventProducer,
+                                         @Qualifier("inventoryInProcessDomainEventPublisher") DomainEventProducer domainEventProducer,
                                          @Qualifier("inventoryPersistenceExecutor") PersistenceExecutor executor) {
         return new ZoneRepositoryAdapter(jpaRepository, mapper, domainEventProducer, executor);
     }
@@ -286,7 +250,7 @@ public class InventoryPersistenceConfig {
     @Bean
     public BinRepository binRepository(BinJpaRepository jpaRepository,
                                        BinJpaAssembler mapper,
-                                       @Qualifier("inventoryDomainEventProducer") DomainEventProducer domainEventProducer,
+                                       @Qualifier("inventoryInProcessDomainEventPublisher") DomainEventProducer domainEventProducer,
                                        @Qualifier("inventoryPersistenceExecutor") PersistenceExecutor executor) {
         return new BinRepositoryAdapter(jpaRepository, mapper, domainEventProducer, executor);
     }
@@ -379,5 +343,25 @@ public class InventoryPersistenceConfig {
     public StockMovementQueryPort stockMovementQueryPort(StockMovementJpaRepository jpaRepository,
                                                              @Qualifier("inventoryPersistenceExecutor") PersistenceExecutor executor){
         return new StockMovementQueryAdapter(jpaRepository, executor);
+    }
+
+    @Bean("inventorySecurityManifestPublicationQueryPort")
+    public SecurityManifestPublicationQueryPort inventorySecurityManifestPublicationQueryPort(JpaContext context) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(InventorySecurityManifestPublicationEntity.class);
+        return new InventorySecurityManifestPublicationQueryAdapter(entityManager);
+    }
+
+    @Bean("inventorySecurityManifestPublicationPort")
+    public SecurityManifestPublicationPort inventorySecurityManifestPublicationPort(
+            JpaContext context,
+            @Qualifier("inventoryDomainEventProducer") DomainEventProducer outbox,
+            InventorySecurityManifestEventFactory eventFactory,
+            @Value("${security.manifest.republish.fixed-delay-ms:300000}") long intervalMs) {
+        return new InventorySecurityManifestPublicationAdapter(
+                context,
+                outbox,
+                eventFactory,
+                Duration.ofMillis(intervalMs)
+        );
     }
 }

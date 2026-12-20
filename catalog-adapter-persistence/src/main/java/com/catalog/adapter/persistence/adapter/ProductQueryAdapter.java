@@ -60,6 +60,11 @@ public class ProductQueryAdapter implements ProductQueryPort {
     }
 
     @Override
+    public Optional<ProductView> findById(String productId) {
+        return executor.query("Product", () -> productSearchSpecification.findById(productId));
+    }
+
+    @Override
     public Optional<ProductView> findByIdAndMerchantId(String productId, String merchantId) {
         return executor.query("Product", () ->
                 productSearchSpecification.findByIdAndMerchantId(productId, merchantId));
@@ -90,5 +95,10 @@ public class ProductQueryAdapter implements ProductQueryPort {
                                 .filter(variant -> variantId.equals(variant.getUuid()))
                                 .findFirst()
                                 .map(ProductDetailEntityMapper::toVariant)));
+    }
+
+    @Override
+    public boolean isSkuTaken(String merchantId, String sku, String excludeVariantId) {
+        return executor.query("Product", () -> productJpaRepo.isSkuTaken(merchantId, sku, excludeVariantId));
     }
 }

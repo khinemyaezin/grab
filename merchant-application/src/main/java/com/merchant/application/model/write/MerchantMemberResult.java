@@ -9,6 +9,7 @@ public record MerchantMemberResult(
         String memberId,
         String merchantId,
         String userId,
+        String email,
         String role,
         String status,
         String invitedBy,
@@ -33,14 +34,19 @@ public record MerchantMemberResult(
             Instant updatedAt,
             long version
     ) {
-        this(memberId, merchantId, userId, role, status, invitedBy, invitationExpiresAt, joinedAt, createdAt, updatedAt, version, null, null);
+        this(memberId, merchantId, userId, null, role, status, invitedBy, invitationExpiresAt, joinedAt, createdAt, updatedAt, version, null, null);
     }
 
     public static MerchantMemberResult from(MerchantMember member) {
+        return from(member, null);
+    }
+
+    public static MerchantMemberResult from(MerchantMember member, String email) {
         return new MerchantMemberResult(
                 member.getId().getValue(),
                 member.getMerchantId().getValue(),
                 member.getUserId().getValue(),
+                email,
                 member.getRole().name(),
                 member.getStatus().name(),
                 member.getInvitedBy() == null ? null : member.getInvitedBy().getValue(),
@@ -55,10 +61,15 @@ public record MerchantMemberResult(
     }
 
     public static MerchantMemberResult from(MerchantMemberView view) {
+        return from(view, view.email());
+    }
+
+    public static MerchantMemberResult from(MerchantMemberView view, String resolvedEmail) {
         return new MerchantMemberResult(
                 view.memberId(),
                 view.merchantId(),
                 view.userId(),
+                resolvedEmail,
                 view.role(),
                 view.status(),
                 view.invitedBy(),

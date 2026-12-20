@@ -31,6 +31,12 @@ public class MerchantAccountRepositoryAdapter implements MerchantAccountReposito
     }
 
     @Override
+    public Optional<MerchantAccount> findByIdForUpdate(Id id) {
+        return executor.command("MerchantAccount", () ->
+                merchants.findByUuidForUpdate(id.getValue()).map(assembler::toDomain));
+    }
+
+    @Override
     public List<MerchantAccount> findByApplicantUserId(Id applicantUserId) {
         return executor.query("MerchantAccount", () ->
                 merchants
