@@ -39,7 +39,7 @@ class C2cMerchantOnboardingServicesTest {
         when(repo.findById(merchantId)).thenReturn(Optional.of(draft));
 
         UpdateMerchantProfileService service =
-                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy(repo));
+                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy());
 
         assertThatThrownBy(() -> service.execute(new UpdateMerchantProfileCommand(
                 merchantId, applicantId,
@@ -64,7 +64,7 @@ class C2cMerchantOnboardingServicesTest {
         when(repo.findById(merchantId)).thenReturn(Optional.of(draft));
 
         UpdateMerchantProfileService service =
-                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy(repo));
+                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy());
 
         assertThatThrownBy(() -> service.execute(new UpdateMerchantProfileCommand(
                 merchantId, applicantId,
@@ -90,7 +90,7 @@ class C2cMerchantOnboardingServicesTest {
         when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         UpdateMerchantProfileService service =
-                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy(repo));
+                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy());
 
         MerchantAccountResult result = service.execute(new UpdateMerchantProfileCommand(
                 merchantId, applicantId,

@@ -6,8 +6,13 @@ import com.merchant.domain.enums.MerchantType;
 import com.merchant.domain.event.MerchantApprovedEvent;
 import com.merchant.domain.event.MerchantApplicationStartedEvent;
 import com.merchant.domain.event.MerchantProfileUpdatedEvent;
+import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
-import com.merchant.domain.valueobject.*;
+import com.merchant.domain.valueobject.BusinessRegistration;
+import com.merchant.domain.valueobject.ContactInformation;
+import com.merchant.domain.valueobject.LifecycleReason;
+import com.merchant.domain.valueobject.MerchantName;
+import com.merchant.domain.valueobject.RegisteredAddress;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -19,12 +24,42 @@ class MerchantAccountTest {
     private final Instant now = Instant.parse("2026-06-28T00:00:00Z");
 
     @Test
+    void startDraft_shouldRejectFirstPartyRetailer() {
+        assertThatThrownBy(() -> draft(MerchantType.FIRST_PARTY_RETAILER))
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource())
+                        .isInstanceOf(MerchantDomainError.InvalidField.class));
+    }
+
+    @Test
     void startDraft_shouldCreateDraftWithoutCreatingOtherResources() {
-        MerchantAccount merchant = draft(MerchantType.FIRST_PARTY_RETAILER);
+        MerchantAccount merchant = draft(MerchantType.THIRD_PARTY);
 
         assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.DRAFT);
         assertThat(merchant.getRegistration()).isNull();
         assertThat(merchant.getEvents().getFirst()).isInstanceOf(MerchantApplicationStartedEvent.class);
+    }
+
+    @Test
+    void updateProfile_shouldRequireBusinessRegistrationForThirdParty() {
+        MerchantAccount merchant = draft(MerchantType.THIRD_PARTY);
+
+        assertThatThrownBy(() -> merchant.updateProfile(
+                new MerchantName("Legal Name", "Display Name"), null, contact(), null, now
+        ))
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource())
+                        .isInstanceOf(MerchantDomainError.InvalidField.class));
+    }
+
+    @Test
+    void resolveProfileName_shouldPreserveExistingDisplayNameWhenBlank() {
+        MerchantAccount merchant = draft(MerchantType.THIRD_PARTY);
+
+        MerchantName resolved = merchant.resolveProfileName("Legal Co", "   ");
+
+        assertThat(resolved.legalName()).isEqualTo("Legal Co");
+        assertThat(resolved.displayName()).isEqualTo("Display Name");
     }
 
     @Test
@@ -39,7 +74,7 @@ class MerchantAccountTest {
 
     @Test
     void approve_draftMerchant_shouldRejectTransition() {
-        assertThatThrownBy(() -> draft(MerchantType.FIRST_PARTY_RETAILER).approve(user("reviewer-1"), now))
+        assertThatThrownBy(() -> draft(MerchantType.THIRD_PARTY).approve(user("reviewer-1"), now))
                 .isInstanceOf(MerchantDomainException.class);
     }
 
@@ -58,9 +93,9 @@ class MerchantAccountTest {
 
     @Test
     void updateProfile_emitsMerchantProfileUpdatedEvent() {
-        MerchantAccount merchant = draft(MerchantType.FIRST_PARTY_RETAILER);
+        MerchantAccount merchant = draft(MerchantType.THIRD_PARTY);
 
-        merchant.updateProfile(new MerchantName(null, "Updated Shop"), null, contact(), null, now.plusSeconds(5));
+        merchant.updateProfile(new MerchantName(null, "Updated Shop"), registration(), contact(), null, now.plusSeconds(5));
 
         MerchantProfileUpdatedEvent event = (MerchantProfileUpdatedEvent) merchant.getEvents().getLast();
         assertThat(event.aggregateVersion()).isEqualTo(1L);
@@ -92,12 +127,11 @@ class MerchantAccountTest {
     @Test
     void c2cSeller_submitWithoutAddress_shouldFailIncompleteProfile() {
         MerchantAccount c2c = draft(MerchantType.C2C_SELLER);
-        c2c.updateProfile(new MerchantName("Alex Tan", "Alex Closet"), null, contact(), null, now);
 
-        assertThatThrownBy(() -> c2c.submit(user("applicant-1"), now))
+        assertThatThrownBy(() -> c2c.updateProfile(new MerchantName("Alex Tan", "Alex Closet"), null, contact(), null, now))
                 .isInstanceOf(MerchantDomainException.class)
-                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource().code())
-                        .isEqualTo("mer.domain.profile_incomplete"));
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource())
+                        .isInstanceOf(MerchantDomainError.InvalidField.class));
     }
 
     @Test
@@ -164,7 +198,7 @@ class MerchantAccountTest {
     }
 
     private MerchantAccount pendingMerchant() {
-        MerchantAccount merchant = draft(MerchantType.FIRST_PARTY_RETAILER);
+        MerchantAccount merchant = draft(MerchantType.THIRD_PARTY);
         merchant.updateProfile(
                 new MerchantName("Legal Name", "Display Name"), registration(), contact(), address(), now
         );

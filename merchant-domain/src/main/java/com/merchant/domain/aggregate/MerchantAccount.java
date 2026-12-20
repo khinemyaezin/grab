@@ -4,10 +4,22 @@ import com.grab.framework.domain.AggregateRoot;
 import com.grab.framework.id.Id;
 import com.merchant.domain.enums.MerchantStatus;
 import com.merchant.domain.enums.MerchantType;
-import com.merchant.domain.event.*;
+import com.merchant.domain.event.MerchantApplicationStartedEvent;
+import com.merchant.domain.event.MerchantApplicationSubmittedEvent;
+import com.merchant.domain.event.MerchantApprovedEvent;
+import com.merchant.domain.event.MerchantChangesRequestedEvent;
+import com.merchant.domain.event.MerchantClosedEvent;
+import com.merchant.domain.event.MerchantProfileUpdatedEvent;
+import com.merchant.domain.event.MerchantReactivatedEvent;
+import com.merchant.domain.event.MerchantRejectedEvent;
+import com.merchant.domain.event.MerchantSuspendedEvent;
 import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
-import com.merchant.domain.valueobject.*;
+import com.merchant.domain.valueobject.BusinessRegistration;
+import com.merchant.domain.valueobject.ContactInformation;
+import com.merchant.domain.valueobject.LifecycleReason;
+import com.merchant.domain.valueobject.MerchantName;
+import com.merchant.domain.valueobject.RegisteredAddress;
 import lombok.Getter;
 
 import java.time.Instant;
@@ -73,9 +85,14 @@ public class MerchantAccount extends AggregateRoot<Id> {
             String displayName,
             Instant now
     ) {
+        if (type == null || !type.supportsSellerOnboarding()) {
+            MerchantDomainError error = new MerchantDomainError.InvalidField("businessType");
+            throw new MerchantDomainException(error, "Merchant type is not supported for seller onboarding");
+        }
         MerchantName merchantName = new MerchantName(null, displayName);
         MerchantAccount merchant = new MerchantAccount(
-                id, applicantUserId,
+                id,
+                applicantUserId,
                 type,
                 primaryMarketCountryCode,
                 merchantName,
@@ -90,15 +107,20 @@ public class MerchantAccount extends AggregateRoot<Id> {
                 now,
                 0
         );
-        merchant.addEvent(new MerchantApplicationStartedEvent(
-                id.getValue(),
-                merchantName.displayName(),
-                applicantUserId.getValue(),
-                MerchantStatus.DRAFT.name(),
-                applicantUserId.getValue(),
+        String merchantIdValue = id.getValue();
+        String applicantIdValue = applicantUserId.getValue();
+        String resolvedDisplayName = merchantName.displayName();
+        String draftStatus = MerchantStatus.DRAFT.name();
+        MerchantApplicationStartedEvent startedEvent = new MerchantApplicationStartedEvent(
+                merchantIdValue,
+                resolvedDisplayName,
+                applicantIdValue,
+                draftStatus,
+                applicantIdValue,
                 1,
                 now
-        ));
+        );
+        merchant.addEvent(startedEvent);
         return merchant;
     }
 
@@ -110,17 +132,38 @@ public class MerchantAccount extends AggregateRoot<Id> {
             Instant now
     ) {
         requireStatus(MerchantStatus.DRAFT, MerchantStatus.CHANGES_REQUESTED);
-        this.name = Objects.requireNonNull(name, "merchant name is required");
+        Objects.requireNonNull(name, "merchant name is required");
+        Objects.requireNonNull(contact, "contact is required");
+        if (type.requiresBusinessRegistration() && registration == null) {
+            MerchantDomainError error = new MerchantDomainError.InvalidField("businessRegistration");
+            throw new MerchantDomainException(error, "Business registration is required for business merchants");
+        }
+        if (type.requiresRegisteredAddress() && registeredAddress == null) {
+            MerchantDomainError error = new MerchantDomainError.InvalidField("registeredAddress");
+            throw new MerchantDomainException(error, "Registered address is required for casual C2C sellers");
+        }
+        this.name = name;
         this.registration = registration;
-        this.contact = Objects.requireNonNull(contact, "contact is required");
+        this.contact = contact;
         this.registeredAddress = registeredAddress;
         this.lifecycleReason = null;
         this.updatedAt = now;
-        addEvent(new MerchantProfileUpdatedEvent(
-            getId().getValue(), 
-            this.name.displayName(), 
-            version + 1, 
-            now));
+        Id merchantId = getId();
+        String merchantIdValue = merchantId.getValue();
+        String updatedDisplayName = this.name.displayName();
+        MerchantProfileUpdatedEvent updatedEvent = new MerchantProfileUpdatedEvent(
+                merchantIdValue,
+                updatedDisplayName,
+                version + 1,
+                now
+        );
+        addEvent(updatedEvent);
+    }
+
+    public MerchantName resolveProfileName(String legalName, String candidateDisplayName) {
+        String existingDisplayName = name.displayName();
+        String resolvedDisplayName = MerchantName.resolveDisplayName(candidateDisplayName, existingDisplayName);
+        return new MerchantName(legalName, resolvedDisplayName);
     }
 
     public void submit(Id actorId, Instant now) {

@@ -9,13 +9,21 @@ public record MerchantName(String legalName, String displayName) {
         displayName = normalizeRequired(displayName, "displayName");
     }
 
+    public static String resolveDisplayName(String candidateDisplayName, String existingDisplayName) {
+        if (candidateDisplayName == null || candidateDisplayName.isBlank()) {
+            return existingDisplayName;
+        }
+        return candidateDisplayName.trim();
+    }
+
     private static String normalizeOptional(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
     private static String normalizeRequired(String value, String field) {
         if (value == null || value.isBlank()) {
-            throw new MerchantDomainException(new MerchantDomainError.InvalidField(field), field + " is required");
+            MerchantDomainError error = new MerchantDomainError.InvalidField(field);
+            throw new MerchantDomainException(error, field + " is required");
         }
         return value.trim();
     }

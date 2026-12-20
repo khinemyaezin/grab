@@ -2,6 +2,7 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record UpdateMerchantProfileRequest(
@@ -9,7 +10,7 @@ public record UpdateMerchantProfileRequest(
         String legalName,
         @Size(max = 255)
         String displayName,
-        @Size(min = 2, max = 2)
+        @Pattern(regexp = "^(\\s*[A-Za-z]{2}\\s*)?$", message = "Registration country code must be a 2-letter ISO code")
         String registrationCountryCode,
         @Size(max = 255)
         String registrationNumber,
@@ -27,6 +28,6 @@ public record UpdateMerchantProfileRequest(
         String addressRegion,
         @Size(max = 32)
         String addressPostalCode,
-        @Size(min = 2, max = 2)
+        @Pattern(regexp = "^(\\s*[A-Za-z]{2}\\s*)?$", message = "Address country code must be a 2-letter ISO code")
         String addressCountryCode
 ) {}

@@ -87,8 +87,8 @@ import org.springframework.context.annotation.Configuration;
 public class MerchantUseCaseConfig {
 
     @Bean
-    public MerchantRegistrationPolicy merchantRegistrationPolicy(MerchantAccountRepository merchants) {
-        return new MerchantRegistrationPolicy(merchants);
+    public MerchantRegistrationPolicy merchantRegistrationPolicy() {
+        return new MerchantRegistrationPolicy();
     }
 
     @Bean

@@ -9,6 +9,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.util.Locale;
+import java.util.Optional;
+
 @Component
 public class PrimaryMarketRegionHttpAdapter implements PrimaryMarketRegionPort {
 
@@ -30,12 +33,13 @@ public class PrimaryMarketRegionHttpAdapter implements PrimaryMarketRegionPort {
         if (countryCode == null || countryCode.isBlank()) {
             return false;
         }
-        return executor.callOptional(SERVICE_NAME, () ->
-                        channelWebClient.get()
-                                .uri("/internal/v1/regions/by-country/{countryCode}", countryCode)
-                                .retrieve()
-                                .bodyToMono(RegionHttpResponse.class))
-                .map(region -> "ACTIVE".equalsIgnoreCase(region.status()))
-                .orElse(false);
+        String trimmed = countryCode.trim();
+        String normalizedCountryCode = trimmed.toUpperCase(Locale.ROOT);
+        Optional<RegionHttpResponse> region = executor.callOptional(SERVICE_NAME, () ->
+                channelWebClient.get()
+                        .uri("/internal/v1/regions/by-country/{countryCode}", normalizedCountryCode)
+                        .retrieve()
+                        .bodyToMono(RegionHttpResponse.class));
+        return region.map(response -> "ACTIVE".equalsIgnoreCase(response.status())).orElse(false);
     }
 }
