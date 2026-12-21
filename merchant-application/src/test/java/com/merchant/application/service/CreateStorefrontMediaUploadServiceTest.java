@@ -92,13 +92,29 @@ class CreateStorefrontMediaUploadServiceTest {
                 ));
 
         CreateStorefrontMediaUploadCommand command = new CreateStorefrontMediaUploadCommand(
-                merchantId, storefrontId, StorefrontMediaType.LOGO, "logo.png", "image/png", 1024L
+                merchantId, storefrontId, "logo", "logo.png", "image/png", 1024L
         );
 
         StorefrontMediaUploadResult result = service.execute(command);
 
         assertThat(result.storageKey()).isEqualTo(expectedKey.value());
         assertThat(result.method()).isEqualTo("PUT");
+    }
+
+    @Test
+    void execute_withUnsupportedMediaType_shouldReject() {
+        Id merchantId = new CommonId("merchant-1");
+        Id storefrontId = new CommonId("sf-1");
+        Storefront storefront = Storefront.createDefaultActive(
+                storefrontId, merchantId, new StorefrontName("Shop"), new StorefrontSlug("shop"), NOW);
+        when(storefronts.findById(storefrontId)).thenReturn(Optional.of(storefront));
+
+        CreateStorefrontMediaUploadCommand command = new CreateStorefrontMediaUploadCommand(
+                merchantId, storefrontId, "AVATAR", "avatar.png", "image/png", 1024L
+        );
+
+        assertThatThrownBy(() -> service.execute(command))
+                .isInstanceOf(MerchantDomainException.class);
     }
 
     @Test
@@ -110,7 +126,7 @@ class CreateStorefrontMediaUploadServiceTest {
         when(storefronts.findById(storefrontId)).thenReturn(Optional.of(storefront));
 
         CreateStorefrontMediaUploadCommand command = new CreateStorefrontMediaUploadCommand(
-                merchantId, storefrontId, StorefrontMediaType.LOGO, "huge.png", "image/png", 3L * 1024L * 1024L
+                merchantId, storefrontId, "LOGO", "huge.png", "image/png", 3L * 1024L * 1024L
         );
 
         assertThatThrownBy(() -> service.execute(command))
@@ -126,7 +142,7 @@ class CreateStorefrontMediaUploadServiceTest {
         when(storefronts.findById(storefrontId)).thenReturn(Optional.of(storefront));
 
         CreateStorefrontMediaUploadCommand command = new CreateStorefrontMediaUploadCommand(
-                merchantId, storefrontId, StorefrontMediaType.BANNER, "bad.svg", "image/svg+xml", 1024L
+                merchantId, storefrontId, "BANNER", "bad.svg", "image/svg+xml", 1024L
         );
 
         assertThatThrownBy(() -> service.execute(command))

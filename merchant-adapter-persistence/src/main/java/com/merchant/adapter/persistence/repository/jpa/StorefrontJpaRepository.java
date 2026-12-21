@@ -2,10 +2,12 @@ package com.merchant.adapter.persistence.repository.jpa;
 
 import com.merchant.adapter.persistence.entity.StorefrontEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -41,6 +43,19 @@ public interface StorefrontJpaRepository extends JpaRepository<StorefrontEntity,
     boolean existsActiveSlugCooldownExcludingUuid(
             @Param("slug") String slug,
             @Param("excludingUuid") String excludingUuid,
+            @Param("now") Instant now
+    );
+
+    @Modifying(flushAutomatically = true, clearAutomatically = false)
+    @Query("""
+            delete from StorefrontSlugCooldownEntity cooldown
+            where cooldown.slug in :slugs
+              and cooldown.storefrontUuid <> :ownerUuid
+              and cooldown.expiresAt <= :now
+            """)
+    int deleteExpiredCooldownsForSlugsExcludingOwner(
+            @Param("slugs") Collection<String> slugs,
+            @Param("ownerUuid") String ownerUuid,
             @Param("now") Instant now
     );
 }

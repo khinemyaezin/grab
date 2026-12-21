@@ -16,21 +16,16 @@ public class StorefrontModelAssembler
 
     @Override
     public EntityModel<StorefrontResponse> toModel(StorefrontResponse storefront) {
-        return assemble(storefront, true, true);
+        return assemble(storefront, true);
     }
 
-    public EntityModel<StorefrontResponse> toModel(StorefrontResponse storefront, boolean canWrite) {
-        return assemble(storefront, true, canWrite);
-    }
-
-    public EntityModel<StorefrontResponse> toCommandModel(StorefrontResponse storefront, boolean canWrite) {
-        return assemble(storefront, false, canWrite);
+    public EntityModel<StorefrontResponse> toCommandModel(StorefrontResponse storefront) {
+        return assemble(storefront, false);
     }
 
     private EntityModel<StorefrontResponse> assemble(
             StorefrontResponse storefront,
-            boolean canonicalRead,
-            boolean canWrite
+            boolean canonicalRead
     ) {
         if (storefront == null) {
             return null;
@@ -44,9 +39,6 @@ public class StorefrontModelAssembler
         Link retrieval = SellerStorefrontApiLinks.getStorefront(merchantId, storefrontId);
         model.add(canonicalRead ? retrieval.withSelfRel() : retrieval);
         model.add(SellerStorefrontApiLinks.listStorefronts(merchantId));
-        if (!canWrite) {
-            return model;
-        }
         model.add(SellerStorefrontApiLinks.createStorefront(merchantId));
         String status = storefront.status();
         if ("CLOSED".equalsIgnoreCase(status)) {
@@ -68,11 +60,10 @@ public class StorefrontModelAssembler
 
     public CollectionModel<EntityModel<StorefrontResponse>> listStorefrontsModel(
             List<StorefrontResponse> responses,
-            String merchantId,
-            boolean canWrite
+            String merchantId
     ) {
         List<EntityModel<StorefrontResponse>> items = responses.stream()
-                .map(item -> toModel(item, canWrite))
+                .map(this::toModel)
                 .toList();
         Link collection = SellerStorefrontApiLinks.listStorefronts(merchantId).expand();
         CollectionModel<EntityModel<StorefrontResponse>> model = CollectionModel.of(
@@ -80,9 +71,7 @@ public class StorefrontModelAssembler
                 collection.withSelfRel(),
                 collection
         );
-        if (canWrite) {
-            model.add(SellerStorefrontApiLinks.createStorefront(merchantId));
-        }
+        model.add(SellerStorefrontApiLinks.createStorefront(merchantId));
         return model;
     }
 }

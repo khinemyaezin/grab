@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +23,13 @@ public interface ChannelRegionJpaRepository extends JpaRepository<ChannelRegionE
             and binding.defaultRegion = true
             """)
     Optional<String> findDefaultRegionId(@Param("salesChannelId") String salesChannelId);
+
+    @Query("""
+            select binding from ChannelRegionEntity binding
+            where binding.id.salesChannelId in :salesChannelIds and binding.enabled = true
+            and binding.defaultRegion = true
+            """)
+    List<ChannelRegionEntity> findDefaultRegionBindings(@Param("salesChannelIds") Collection<String> salesChannelIds);
 
     boolean existsByIdSalesChannelIdAndIdRegionIdAndEnabledTrue(String salesChannelId, String regionId);
 }

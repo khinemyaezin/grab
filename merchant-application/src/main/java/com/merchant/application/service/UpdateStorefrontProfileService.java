@@ -47,6 +47,9 @@ public class UpdateStorefrontProfileService implements UpdateStorefrontProfileUs
         ownershipPolicy.requireOwned(storefront, merchantId);
         storefront.requireEditable();
 
+        StorefrontName name = command.name() == null
+                ? storefront.getName()
+                : new StorefrontName(command.name());
         StorefrontSlug slug = resolveSlug(command.slug(), storefront);
         slugPolicy.requireNotReserved(slug);
 
@@ -58,6 +61,9 @@ public class UpdateStorefrontProfileService implements UpdateStorefrontProfileUs
         );
 
         StorefrontBranding previousBranding = storefront.getBranding();
+        StorefrontBio resolvedBio = command.bio() == null
+                ? previousBranding.bio()
+                : StorefrontBio.ofNullable(command.bio());
         StorefrontMediaAsset resolvedLogo = resolveMediaAsset(
                 command.logoStorageKey(),
                 previousBranding.logo(),
@@ -73,16 +79,13 @@ public class UpdateStorefrontProfileService implements UpdateStorefrontProfileUs
                 StorefrontMediaType.BANNER
         );
         StorefrontBranding nextBranding = new StorefrontBranding(
-                StorefrontBio.ofNullable(command.bio()),
+                resolvedBio,
                 resolvedLogo,
                 resolvedBanner
         );
 
-        storefront.updateBranding(new StorefrontName(command.name()), slug, nextBranding, now);
+        storefront.updateBranding(name, slug, nextBranding, now);
         Storefront saved = storefronts.save(storefront);
-
-        deleteReplacedMedia(previousBranding.logo(), resolvedLogo);
-        deleteReplacedMedia(previousBranding.banner(), resolvedBanner);
 
         return StorefrontResult.from(saved, resolveSalesChannelId(saved.getId()));
     }
@@ -100,7 +103,10 @@ public class UpdateStorefrontProfileService implements UpdateStorefrontProfileUs
             Id storefrontId,
             StorefrontMediaType mediaType
     ) {
-        if (requestedKey == null || requestedKey.isBlank()) {
+        if (requestedKey == null) {
+            return currentAsset;
+        }
+        if (requestedKey.isBlank()) {
             return null;
         }
         StorefrontMediaKey candidateKey = new StorefrontMediaKey(requestedKey);
@@ -110,16 +116,6 @@ public class UpdateStorefrontProfileService implements UpdateStorefrontProfileUs
         mediaPolicy.requireOwnedMediaKey(candidateKey, merchantId, storefrontId, mediaType);
         mediaPolicy.requireObjectUploaded(candidateKey, mediaStorage.objectExists(candidateKey));
         return new StorefrontMediaAsset(candidateKey, mediaStorage.resolvePublicUrl(candidateKey));
-    }
-
-    private void deleteReplacedMedia(StorefrontMediaAsset previousAsset, StorefrontMediaAsset nextAsset) {
-        if (previousAsset == null) {
-            return;
-        }
-        if (nextAsset != null && previousAsset.storageKey().equals(nextAsset.storageKey())) {
-            return;
-        }
-        mediaStorage.deleteBestEffort(previousAsset.storageKey());
     }
 
     private Storefront requireStorefront(Id storefrontId) {

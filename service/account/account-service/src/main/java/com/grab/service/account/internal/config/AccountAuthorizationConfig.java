@@ -31,7 +31,8 @@ public class AccountAuthorizationConfig {
     public InternalHttpPublicRoutes accountPublicRoutes() {
         return InternalHttpPublicRoutes.of(
                 "/internal/v1/identity/account-auth/**",
-                "/internal/v1/identity/registrations/**"
+                "/internal/v1/identity/registrations/**",
+                "/internal/v1/storefronts/by-slug/**"
         );
     }
 }

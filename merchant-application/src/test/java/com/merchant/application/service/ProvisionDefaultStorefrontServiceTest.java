@@ -128,6 +128,26 @@ class ProvisionDefaultStorefrontServiceTest {
     }
 
     @Test
+    void execute_reportsSlugCollisionWhenCandidateInActiveCooldown() {
+        MerchantAccount merchant = activeMerchant("mer-2", "Urban Wear");
+        Id merchantId = merchant.getId();
+        when(merchants.findById(merchantId)).thenReturn(Optional.of(merchant));
+        when(storefronts.findDefaultByMerchantId(merchantId)).thenReturn(Optional.empty());
+        when(storefronts.existsSlug(new StorefrontSlug("urban-wear"), null)).thenReturn(false);
+        when(storefronts.existsActiveSlugCooldownForOtherStorefront(new StorefrontSlug("urban-wear"), null, now))
+                .thenReturn(true);
+
+        ProvisionDefaultStorefrontCommand command =
+                new ProvisionDefaultStorefrontCommand(merchantId, "THIRD_PARTY", 0, null, now);
+        ProvisionDefaultStorefrontResult result = service.execute(command);
+
+        assertThat(result.slugCollision()).isTrue();
+        assertThat(result.created()).isFalse();
+        assertThat(result.slug()).isEqualTo("urban-wear");
+        verify(storefronts, never()).save(any());
+    }
+
+    @Test
     void execute_usesSuffixOnRetryAttempt() {
         MerchantAccount merchant = activeMerchant("mer-2", "Urban Wear");
         Id merchantId = merchant.getId();

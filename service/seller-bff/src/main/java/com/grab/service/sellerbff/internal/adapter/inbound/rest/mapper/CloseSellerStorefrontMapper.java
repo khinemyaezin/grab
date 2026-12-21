@@ -7,9 +7,8 @@ import com.grab.service.sellerbff.internal.config.CentralMapperConfig;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.Named;
 
-@Mapper(config = CentralMapperConfig.class)
+@Mapper(config = CentralMapperConfig.class, uses = StorefrontPublicPathMapper.class)
 public abstract class CloseSellerStorefrontMapper {
 
     @Mapping(target = "merchantId", source = "merchantId")
@@ -27,12 +26,4 @@ public abstract class CloseSellerStorefrontMapper {
     @Mapping(target = "currencyCode", ignore = true)
     @Mapping(target = "publicPath", source = "slug", qualifiedByName = "toPublicPath")
     public abstract StorefrontResponse toResponse(StorefrontOutboundResult result);
-
-    @Named("toPublicPath")
-    protected String toPublicPath(String slug) {
-        if (slug == null || slug.isBlank()) {
-            return null;
-        }
-        return "/s/" + slug;
-    }
 }

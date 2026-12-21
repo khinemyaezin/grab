@@ -12,6 +12,7 @@ import com.merchant.domain.aggregate.StorefrontChannelBrand;
 import com.merchant.domain.enums.MerchantStatus;
 import com.merchant.domain.enums.MerchantType;
 import com.merchant.domain.enums.StorefrontStatus;
+import com.merchant.domain.event.StorefrontBrandingUpdatedEvent;
 import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.policy.StorefrontMediaPolicy;
@@ -22,6 +23,7 @@ import com.merchant.domain.port.outbound.StorefrontChannelBrandRepository;
 import com.merchant.domain.port.outbound.StorefrontRepository;
 import com.merchant.domain.valueobject.LifecycleReason;
 import com.merchant.domain.valueobject.MerchantName;
+import com.merchant.domain.valueobject.StorefrontBio;
 import com.merchant.domain.valueobject.StorefrontBranding;
 import com.merchant.domain.valueobject.StorefrontMediaAsset;
 import com.merchant.domain.valueobject.StorefrontMediaKey;
@@ -42,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -130,7 +133,103 @@ class UpdateStorefrontProfileServiceTest {
         assertThat(result.bio()).isEqualTo("Streetwear essentials");
         assertThat(result.logoUrl()).isEqualTo("https://cdn.example.com/new.png");
         assertThat(result.salesChannelId()).isEqualTo("ch-1");
-        verify(mediaStorage).deleteBestEffort(oldLogoKey);
+        StorefrontBrandingUpdatedEvent emitted = (StorefrontBrandingUpdatedEvent) storefront.getEvents().getLast();
+        assertThat(emitted.replacedMediaKeys()).containsExactly(oldLogoKey);
+        verify(mediaStorage, never()).delete(any());
+    }
+
+    @Test
+    void execute_withOmittedFields_shouldPreserveExistingNameBioAndMedia() {
+        MerchantAccount merchant = activeMerchant();
+        StorefrontMediaKey existingLogoKey = StorefrontMediaKey.forAsset(
+                merchantId, storefrontId, StorefrontMediaType.LOGO, new CommonId("logo-1"), ".png");
+        StorefrontMediaKey existingBannerKey = StorefrontMediaKey.forAsset(
+                merchantId, storefrontId, StorefrontMediaType.BANNER, new CommonId("banner-1"), ".webp");
+        StorefrontBranding currentBranding = new StorefrontBranding(
+                new StorefrontBio("Original bio"),
+                new StorefrontMediaAsset(existingLogoKey, "https://cdn.example.com/logo.png"),
+                new StorefrontMediaAsset(existingBannerKey, "https://cdn.example.com/banner.webp")
+        );
+        Storefront storefront = new Storefront(
+                storefrontId,
+                merchantId,
+                new StorefrontName("Urban Wear"),
+                new StorefrontSlug("urban-wear"),
+                currentBranding,
+                StorefrontStatus.ACTIVE,
+                true,
+                null,
+                List.of(),
+                NOW,
+                NOW,
+                1
+        );
+        when(merchants.findById(merchantId)).thenReturn(Optional.of(merchant));
+        when(storefronts.findById(storefrontId)).thenReturn(Optional.of(storefront));
+        when(storefronts.existsSlug(new StorefrontSlug("urban-wear"), storefrontId)).thenReturn(false);
+        when(storefronts.existsActiveSlugCooldownForOtherStorefront(eq(new StorefrontSlug("urban-wear")), eq(storefrontId), any()))
+                .thenReturn(false);
+        when(storefronts.save(storefront)).thenReturn(storefront);
+        when(channelBrands.findByStorefrontId(storefrontId)).thenReturn(Optional.empty());
+
+        UpdateStorefrontProfileCommand command = new UpdateStorefrontProfileCommand(
+                storefrontId, merchantId, null, null, null, null, null
+        );
+
+        StorefrontResult result = service.execute(command);
+
+        assertThat(result.name()).isEqualTo("Urban Wear");
+        assertThat(result.bio()).isEqualTo("Original bio");
+        assertThat(result.logoStorageKey()).isEqualTo(existingLogoKey.value());
+        assertThat(result.bannerStorageKey()).isEqualTo(existingBannerKey.value());
+        StorefrontBrandingUpdatedEvent emitted = (StorefrontBrandingUpdatedEvent) storefront.getEvents().getLast();
+        assertThat(emitted.replacedMediaKeys()).isEmpty();
+        verify(mediaStorage, never()).delete(any());
+    }
+
+    @Test
+    void execute_withBlankMediaKeysAndBio_shouldClearAndDeleteReplacedMedia() {
+        MerchantAccount merchant = activeMerchant();
+        StorefrontMediaKey existingLogoKey = StorefrontMediaKey.forAsset(
+                merchantId, storefrontId, StorefrontMediaType.LOGO, new CommonId("logo-1"), ".png");
+        StorefrontBranding currentBranding = new StorefrontBranding(
+                new StorefrontBio("Original bio"),
+                new StorefrontMediaAsset(existingLogoKey, "https://cdn.example.com/logo.png"),
+                null
+        );
+        Storefront storefront = new Storefront(
+                storefrontId,
+                merchantId,
+                new StorefrontName("Urban Wear"),
+                new StorefrontSlug("urban-wear"),
+                currentBranding,
+                StorefrontStatus.ACTIVE,
+                true,
+                null,
+                List.of(),
+                NOW,
+                NOW,
+                1
+        );
+        when(merchants.findById(merchantId)).thenReturn(Optional.of(merchant));
+        when(storefronts.findById(storefrontId)).thenReturn(Optional.of(storefront));
+        when(storefronts.existsSlug(new StorefrontSlug("urban-wear"), storefrontId)).thenReturn(false);
+        when(storefronts.existsActiveSlugCooldownForOtherStorefront(eq(new StorefrontSlug("urban-wear")), eq(storefrontId), any()))
+                .thenReturn(false);
+        when(storefronts.save(storefront)).thenReturn(storefront);
+        when(channelBrands.findByStorefrontId(storefrontId)).thenReturn(Optional.empty());
+
+        UpdateStorefrontProfileCommand command = new UpdateStorefrontProfileCommand(
+                storefrontId, merchantId, "Urban Wear", "urban-wear", "", "", null
+        );
+
+        StorefrontResult result = service.execute(command);
+
+        assertThat(result.bio()).isNull();
+        assertThat(result.logoStorageKey()).isNull();
+        StorefrontBrandingUpdatedEvent emitted = (StorefrontBrandingUpdatedEvent) storefront.getEvents().getLast();
+        assertThat(emitted.replacedMediaKeys()).containsExactly(existingLogoKey);
+        verify(mediaStorage, never()).delete(any());
     }
 
     @Test

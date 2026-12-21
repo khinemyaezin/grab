@@ -53,7 +53,8 @@ public class GetSellerStorefrontQueryHandler
         try {
             return merchantOutboundPort.findMerchantById(merchantId, null);
         } catch (RuntimeException exception) {
-            log.warn("Failed to enrich storefront with merchant summary merchantId={}", merchantId, exception);
+            log.debug("Skipped merchant summary enrichment for storefront merchantId={}: {}",
+                    merchantId, exception.getMessage());
             return Optional.empty();
         }
     }

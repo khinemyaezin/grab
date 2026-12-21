@@ -31,6 +31,7 @@ import com.merchant.domain.event.StorefrontBrandingUpdatedEvent;
 import com.merchant.domain.event.StorefrontCreatedEvent;
 import com.merchant.domain.event.StorefrontStatusChangedEvent;
 import com.merchant.domain.valueobject.StorefrontBranding;
+import com.merchant.domain.valueobject.StorefrontMediaKey;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -143,6 +144,9 @@ public class MerchantLifecycleEventPublisher {
     public void storefrontBrandingUpdated(StorefrontBrandingUpdatedEvent event) {
         String storefrontId = event.storefrontId().getValue();
         StorefrontBranding branding = event.branding();
+        List<String> replacedMediaKeys = event.replacedMediaKeys().stream()
+                .map(StorefrontMediaKey::value)
+                .toList();
         StorefrontBrandingUpdatedIntegrationEvent integration = new StorefrontBrandingUpdatedIntegrationEvent(
                 storefrontId,
                 event.merchantId().getValue(),
@@ -153,6 +157,7 @@ public class MerchantLifecycleEventPublisher {
                 branding.bioValue(),
                 branding.logoUrlValue(),
                 branding.bannerUrlValue(),
+                replacedMediaKeys,
                 event.aggregateVersion(),
                 event.occurredAt()
         );

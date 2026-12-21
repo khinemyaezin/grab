@@ -7,6 +7,7 @@ import com.saleschannel.application.port.inbound.CheckSalesChannelUsableUseCase;
 import com.saleschannel.application.port.inbound.CreatePublishableKeyUseCase;
 import com.saleschannel.application.port.inbound.EnsureMarketplaceChannelUseCase;
 import com.saleschannel.application.port.inbound.FindDefaultSalesChannelRegionUseCase;
+import com.saleschannel.application.port.inbound.FindDefaultSalesChannelRegionsUseCase;
 import com.saleschannel.application.port.inbound.FindSalesChannelSliceUseCase;
 import com.saleschannel.application.port.inbound.FindWebsiteChannelByMerchantUseCase;
 import com.saleschannel.application.port.inbound.GetSalesChannelUseCase;
@@ -30,6 +31,7 @@ import com.saleschannel.application.service.CheckSalesChannelUsableService;
 import com.saleschannel.application.service.CreatePublishableKeyService;
 import com.saleschannel.application.service.EnsureMarketplaceChannelService;
 import com.saleschannel.application.service.FindDefaultSalesChannelRegionService;
+import com.saleschannel.application.service.FindDefaultSalesChannelRegionsService;
 import com.saleschannel.application.service.FindSalesChannelSliceService;
 import com.saleschannel.application.service.FindWebsiteChannelByMerchantService;
 import com.saleschannel.application.service.GetSalesChannelService;
@@ -142,6 +144,13 @@ public class SalesChannelUseCaseConfig {
             ChannelRegionLookupPort channelRegionLookupPort
     ) {
         return new FindDefaultSalesChannelRegionService(channelRegionLookupPort);
+    }
+
+    @Bean
+    public FindDefaultSalesChannelRegionsUseCase findDefaultSalesChannelRegionsUseCase(
+            ChannelRegionLookupPort channelRegionLookupPort
+    ) {
+        return new FindDefaultSalesChannelRegionsService(channelRegionLookupPort);
     }
 
     @Bean

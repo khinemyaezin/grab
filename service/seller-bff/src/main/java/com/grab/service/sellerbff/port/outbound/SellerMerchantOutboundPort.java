@@ -2,6 +2,7 @@ package com.grab.service.sellerbff.port.outbound;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -136,7 +137,7 @@ public interface SellerMerchantOutboundPort {
     record StorefrontMediaUploadOutboundResult(
             String url,
             String method,
-            java.util.Map<String, String> requiredHeaders,
+            Map<String, String> requiredHeaders,
             String storageKey,
             Instant expiresAt
     ) {}

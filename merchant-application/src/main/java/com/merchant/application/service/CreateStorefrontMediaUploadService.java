@@ -14,6 +14,7 @@ import com.merchant.domain.policy.StorefrontMediaPolicy;
 import com.merchant.domain.policy.StorefrontOwnershipPolicy;
 import com.merchant.domain.port.outbound.StorefrontRepository;
 import com.merchant.domain.valueobject.StorefrontMediaKey;
+import com.merchant.domain.valueobject.StorefrontMediaType;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
@@ -36,8 +37,9 @@ public class CreateStorefrontMediaUploadService implements CreateStorefrontMedia
         ownershipPolicy.requireOwned(storefront, merchantId);
         storefront.requireEditable();
 
+        StorefrontMediaType mediaType = mediaPolicy.parseMediaType(command.mediaType());
         mediaPolicy.requireValidUpload(
-                command.mediaType(),
+                mediaType,
                 command.filename(),
                 command.contentType(),
                 command.sizeBytes()
@@ -46,7 +48,7 @@ public class CreateStorefrontMediaUploadService implements CreateStorefrontMedia
         StorefrontMediaKey storageKey = StorefrontMediaKey.forAsset(
                 merchantId,
                 storefront.getId(),
-                command.mediaType(),
+                mediaType,
                 ids.generateId(),
                 mediaPolicy.sanitizedExtension(command.filename(), command.contentType())
         );

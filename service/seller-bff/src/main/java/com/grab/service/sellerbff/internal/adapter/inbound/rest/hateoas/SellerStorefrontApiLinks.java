@@ -12,47 +12,47 @@ public final class SellerStorefrontApiLinks {
     }
 
     public static Link getStorefront(String merchantId, String storefrontId) {
-        return linkTo(methodOn(SellerStorefrontController.class).getStorefront(merchantId, storefrontId, null))
+        return linkTo(methodOn(SellerStorefrontController.class).getStorefront(merchantId, storefrontId))
                 .withRel("get-storefront");
     }
 
     public static Link listStorefronts(String merchantId) {
-        return linkTo(methodOn(SellerStorefrontController.class).listStorefronts(merchantId, null))
+        return linkTo(methodOn(SellerStorefrontController.class).listStorefronts(merchantId))
                 .withRel("list-storefronts");
     }
 
     public static Link createStorefront(String merchantId) {
-        return linkTo(methodOn(SellerStorefrontController.class).createStorefront(merchantId, null, null))
+        return linkTo(methodOn(SellerStorefrontController.class).createStorefront(merchantId, null))
                 .withRel("create-storefront");
     }
 
     public static Link updateStorefront(String merchantId, String storefrontId) {
-        return linkTo(methodOn(SellerStorefrontController.class).updateStorefront(merchantId, storefrontId, null, null))
+        return linkTo(methodOn(SellerStorefrontController.class).updateStorefront(merchantId, storefrontId, null))
                 .withRel("update-storefront");
     }
 
     public static Link createMediaUpload(String merchantId, String storefrontId) {
-        return linkTo(methodOn(SellerStorefrontController.class).createMediaUpload(merchantId, storefrontId, null, null))
+        return linkTo(methodOn(SellerStorefrontController.class).createMediaUpload(merchantId, storefrontId, null))
                 .withRel("create-storefront-media-upload");
     }
 
     public static Link activateStorefront(String merchantId, String storefrontId) {
-        return linkTo(methodOn(SellerStorefrontController.class).activateStorefront(merchantId, storefrontId, null))
+        return linkTo(methodOn(SellerStorefrontController.class).activateStorefront(merchantId, storefrontId))
                 .withRel("activate-storefront");
     }
 
     public static Link suspendStorefront(String merchantId, String storefrontId) {
-        return linkTo(methodOn(SellerStorefrontController.class).suspendStorefront(merchantId, storefrontId, null, null))
+        return linkTo(methodOn(SellerStorefrontController.class).suspendStorefront(merchantId, storefrontId, null))
                 .withRel("suspend-storefront");
     }
 
     public static Link reactivateStorefront(String merchantId, String storefrontId) {
-        return linkTo(methodOn(SellerStorefrontController.class).reactivateStorefront(merchantId, storefrontId, null))
+        return linkTo(methodOn(SellerStorefrontController.class).reactivateStorefront(merchantId, storefrontId))
                 .withRel("reactivate-storefront");
     }
 
     public static Link closeStorefront(String merchantId, String storefrontId) {
-        return linkTo(methodOn(SellerStorefrontController.class).closeStorefront(merchantId, storefrontId, null, null))
+        return linkTo(methodOn(SellerStorefrontController.class).closeStorefront(merchantId, storefrontId, null))
                 .withRel("close-storefront");
     }
 }

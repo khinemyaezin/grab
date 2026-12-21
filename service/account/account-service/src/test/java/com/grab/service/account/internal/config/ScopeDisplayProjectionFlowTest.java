@@ -111,6 +111,7 @@ class ScopeDisplayProjectionFlowTest {
                     new StorefrontSlug("downtown"),
                     new StorefrontSlug("downtown-flagship"),
                     StorefrontBranding.empty(),
+                    List.of(),
                     2L,
                     t2
             ));

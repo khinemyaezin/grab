@@ -13,7 +13,7 @@ public interface StorefrontMediaStoragePort {
 
     String resolvePublicUrl(StorefrontMediaKey key);
 
-    void deleteBestEffort(StorefrontMediaKey key);
+    void delete(StorefrontMediaKey key);
 
     record PresignedMediaUpload(
             String url,
