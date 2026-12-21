@@ -1,4 +1,4 @@
-package com.merchant.domain.service;
+package com.merchant.domain.policy;
 
 import com.grab.framework.id.Id;
 import com.merchant.domain.enums.MerchantType;

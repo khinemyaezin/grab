@@ -11,6 +11,14 @@ public interface IdentityAccessInvitationPort {
 
     InvitationEntry cancelInvitation(CancelInvitationRequest request);
 
+    default InvitationEntry resendInvitation(ResendInvitationRequest request) {
+        throw new UnsupportedOperationException("Resend invitation is not supported");
+    }
+
+    default InvitationEntry declineInvitation(DeclineInvitationRequest request) {
+        throw new UnsupportedOperationException("Decline invitation is not supported");
+    }
+
     List<InvitationEntry> listPendingByInviteeEmail(String inviteeEmail, String scopeKey);
 
     List<InvitationEntry> listPendingByScope(String scopeKey, String scopeId);
@@ -43,6 +51,22 @@ public interface IdentityAccessInvitationPort {
             String actorScopeKey,
             String actorScopeId,
             Set<String> actorRoleCodes
+    ) {
+    }
+
+    record ResendInvitationRequest(
+            String invitationId,
+            Instant expiresAt,
+            String actorScopeKey,
+            String actorScopeId,
+            Set<String> actorRoleCodes
+    ) {
+    }
+
+    record DeclineInvitationRequest(
+            String invitationId,
+            String userId,
+            String userEmail
     ) {
     }
 

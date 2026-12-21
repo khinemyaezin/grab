@@ -13,8 +13,8 @@ import com.merchant.domain.enums.MerchantStatus;
 import com.merchant.domain.enums.MerchantType;
 import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
+import com.merchant.domain.policy.MerchantRegistrationPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
-import com.merchant.domain.service.MerchantRegistrationPolicy;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

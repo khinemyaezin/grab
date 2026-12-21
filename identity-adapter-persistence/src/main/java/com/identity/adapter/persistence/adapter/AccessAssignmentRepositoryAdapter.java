@@ -99,6 +99,17 @@ public class AccessAssignmentRepositoryAdapter implements AccessAssignmentReposi
     }
 
     @Override
+    public List<AccessAssignment> findActiveByScopeAndRole(AccessScope scope, String roleCode) {
+        String scopeKey = scope.key().value();
+        String scopeId = scope.scopeId();
+        return executor.query("AccessAssignment", () -> assignments
+                .findActiveByScopeAndRole(scopeKey, scopeId, roleCode)
+                .stream()
+                .map(assembler::toDomain)
+                .toList());
+    }
+
+    @Override
     public void detachInactiveByRoleId(Id roleId) {
         String roleUuid = roleId.getValue();
         executor.command("AccessAssignment", () -> {

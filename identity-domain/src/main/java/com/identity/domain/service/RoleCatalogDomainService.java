@@ -78,6 +78,16 @@ public final class RoleCatalogDomainService {
         }
     }
 
+    public void requireMutableCustomRole(String normalizedRoleCode, AccessScope scope, Optional<Role> existingGlobal) {
+        if (isSystemRoleConflict(normalizedRoleCode, scope, existingGlobal)) {
+            IdentityDomainError error = new IdentityDomainError.SystemRoleModificationForbidden(normalizedRoleCode);
+            throw new IdentityDomainValidationException(
+                    error,
+                    "System roles can only be changed through a release migration"
+            );
+        }
+    }
+
     public boolean isSystemRoleConflict(String normalizedRoleCode, AccessScope scope, Optional<Role> existingGlobal) {
         if (scope == null) {
             return false;

@@ -30,13 +30,9 @@ public class GetBusinessMerchantApplicationService implements GetBusinessMerchan
     }
 
     private GetBusinessMerchantApplicationResult toResult(MerchantAccountView merchant) {
-        boolean completedBasicInfo = isPresent(merchant.displayName())
-                && isPresent(merchant.primaryMarketCountryCode());
-        boolean completedContactInfo = isPresent(merchant.legalName())
-                && isPresent(merchant.contactEmail())
-                && isPresent(merchant.contactPhone());
-        boolean completedBusinessRegistration = isPresent(merchant.registrationCountryCode())
-                && isPresent(merchant.registrationNumber());
+        boolean completedBasicInfo = merchant.completedBasicInfo();
+        boolean completedContactInfo = merchant.completedContactInfo();
+        boolean completedBusinessRegistration = merchant.completedBusinessRegistration();
         return new GetBusinessMerchantApplicationResult(
                 merchant.merchantId(),
                 merchant.applicantUserId(),
@@ -54,9 +50,5 @@ public class GetBusinessMerchantApplicationService implements GetBusinessMerchan
                 completedBasicInfo,
                 completedBusinessRegistration
         );
-    }
-
-    private static boolean isPresent(String value) {
-        return value != null && !value.isBlank();
     }
 }

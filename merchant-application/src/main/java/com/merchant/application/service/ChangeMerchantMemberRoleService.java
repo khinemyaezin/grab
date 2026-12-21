@@ -46,13 +46,13 @@ public class ChangeMerchantMemberRoleService implements ChangeMerchantMemberRole
                 .orElseThrow(() -> notFound(merchantId));
         merchant.requireReadyForTeamManagement();
 
-        Optional<MerchantMember> actorMember = members.findByMerchantIdAndUserId(merchantId, command.actorId());
-        teamGovernance.authorizeRoleChange(merchant, command.actorId(), actorMember);
-
         Id memberId = command.memberId();
         MerchantMember member = members.findById(memberId)
                 .orElseThrow(() -> memberNotFound(memberId));
         member.requireBelongsTo(merchantId);
+
+        Optional<MerchantMember> actorMember = members.findByMerchantIdAndUserId(merchantId, command.actorId());
+        teamGovernance.authorizeRoleChange(merchant, command.actorId(), actorMember, member);
 
         MerchantRole resolvedRole = resolveRole(command.newRole(), merchantId);
         long activeAdminCount = members.countActiveAdmins(merchantId);

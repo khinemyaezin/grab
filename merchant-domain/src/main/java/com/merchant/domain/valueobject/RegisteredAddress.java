@@ -25,6 +25,30 @@ public record RegisteredAddress(
         countryCode = countryCode.trim().toUpperCase(Locale.ROOT);
     }
 
+    public static RegisteredAddress fromNullable(
+            String line1,
+            String line2,
+            String city,
+            String region,
+            String postalCode,
+            String countryCode
+    ) {
+        boolean allBlank = isBlank(line1)
+                && isBlank(line2)
+                && isBlank(city)
+                && isBlank(region)
+                && isBlank(postalCode)
+                && isBlank(countryCode);
+        if (allBlank) {
+            return null;
+        }
+        return new RegisteredAddress(line1, line2, city, region, postalCode, countryCode);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
     private static String required(String value, String field) {
         if (value == null || value.isBlank()) throw invalid(field);
         return value.trim();

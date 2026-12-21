@@ -19,7 +19,17 @@ public record BusinessRegistration(
         registrationNumber = registrationNumber.trim().toUpperCase(Locale.ROOT);
     }
 
+    public static BusinessRegistration fromNullable(String countryCode, String registrationNumber) {
+        boolean countryBlank = countryCode == null || countryCode.isBlank();
+        boolean numberBlank = registrationNumber == null || registrationNumber.isBlank();
+        if (countryBlank && numberBlank) {
+            return null;
+        }
+        return new BusinessRegistration(countryCode, registrationNumber);
+    }
+
     private static MerchantDomainException invalid(String field) {
-        return new MerchantDomainException(new MerchantDomainError.InvalidField(field), field + " is invalid");
+        MerchantDomainError error = new MerchantDomainError.InvalidField(field);
+        return new MerchantDomainException(error, field + " is invalid");
     }
 }

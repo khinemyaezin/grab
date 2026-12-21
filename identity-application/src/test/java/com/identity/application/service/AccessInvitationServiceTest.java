@@ -116,7 +116,6 @@ class AccessInvitationServiceTest {
                 tokenService,
                 ids,
                 users,
-                sessions,
                 roleCatalogService,
                 invitationDomainService
         );
