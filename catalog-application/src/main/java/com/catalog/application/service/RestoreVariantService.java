@@ -73,7 +73,8 @@ public class RestoreVariantService implements RestoreVariantUseCase {
                 existing.getVariations().stream().toList(),
                 previousManageInventory,
                 existing.getMediaIds(),
-                existing.getThumbnailMediaId()
+                existing.getThumbnailMediaId(),
+                existing.getVersion()
         );
 
         boolean ok = product.updateVariant(existing, restored);

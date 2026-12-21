@@ -33,7 +33,7 @@ class GetCategoryLeafNodesByNameServiceTest {
     @Test
     void handle_mapsLeafNodesFromQueryRepository() {
         when(categoryQueryRepository.findLeafNodesByName("elect")).thenReturn(List.of(
-                new CategoryView("cat-4", "Android Phones", "cat-2", true, true, true)
+                new CategoryView("cat-4", "Android Phones", "cat-2", true, true, true, true)
         ));
 
         CategoryLeavesResult result = service.execute(new GetCategoryLeafNodesByNameQuery("elect"));

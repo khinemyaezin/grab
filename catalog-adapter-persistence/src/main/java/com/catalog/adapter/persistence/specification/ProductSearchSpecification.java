@@ -1,5 +1,7 @@
 package com.catalog.adapter.persistence.specification;
 
+import com.catalog.domain.exception.CatalogDomainError;
+import com.catalog.domain.exception.CatalogDomainValidationException;
 import com.catalog.domain.valueobject.ProductStatus;
 import com.catalog.adapter.persistence.entity.CatalogMerchantAvailabilityEntity;
 import com.catalog.adapter.persistence.entity.MediaEntity;
@@ -165,9 +167,15 @@ public class ProductSearchSpecification {
                 cb.coalesce(media.get(MediaEntity_.CONTENT_TYPE), media.get(MediaEntity_.TYPE)),
                 media.get(MediaEntity_.RANK)
         ));
+        Subquery<Integer> minRankSubquery = query.subquery(Integer.class);
+        Root<ProductEntity> minProduct = minRankSubquery.from(ProductEntity.class);
+        Join<ProductEntity, MediaEntity> minMedia = minProduct.join(ProductEntity_.MEDIA_ENTITIES);
+        minRankSubquery.select(cb.min(minMedia.get(MediaEntity_.RANK)));
+        minRankSubquery.where(cb.equal(minProduct.get(ProductEntity_.ID), product.get(ProductEntity_.ID)));
+
         query.where(
                 product.get(ProductEntity_.UUID).in(productIds),
-                cb.equal(media.get(MediaEntity_.RANK), 0)
+                cb.equal(media.get(MediaEntity_.RANK), minRankSubquery)
         );
 
         return entityManager.createQuery(query).getResultList();
@@ -273,10 +281,8 @@ public class ProductSearchSpecification {
         }
 
         if (StringUtils.hasLength(criteria.productStatus())) {
-            predicates.add(cb.equal(
-                    product.get(ProductEntity_.STATUS),
-                    ProductStatus.valueOf(criteria.productStatus().toUpperCase())
-            ));
+            ProductStatus parsedStatus = parseProductStatus(criteria.productStatus());
+            predicates.add(cb.equal(product.get(ProductEntity_.STATUS), parsedStatus));
         }
 
         if (StringUtils.hasLength(criteria.variantStatus())) {
@@ -284,6 +290,18 @@ public class ProductSearchSpecification {
         }
 
         return predicates;
+    }
+
+    private ProductStatus parseProductStatus(String rawStatus) {
+        String normalized = rawStatus.trim().toUpperCase();
+        try {
+            return ProductStatus.valueOf(normalized);
+        } catch (IllegalArgumentException ex) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.InvalidProductStatusFilter(rawStatus),
+                    "Invalid product status filter: " + rawStatus
+            );
+        }
     }
 
     private Predicate hasVariantSkuLike(

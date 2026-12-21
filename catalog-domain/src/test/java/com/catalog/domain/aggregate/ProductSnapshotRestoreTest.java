@@ -48,7 +48,8 @@ class ProductSnapshotRestoreTest {
                 vars1,
                 false,
                 Set.of(new CommonId("m-1")),
-                new CommonId("m-1")
+                new CommonId("m-1"),
+                0L
         );
         ProductVariant initialVar2 = ProductVariant.create(droppedVariantId, "SKU-2", vars2, true);
 
@@ -62,7 +63,8 @@ class ProductSnapshotRestoreTest {
                 "old-product",
                 List.of(oldDesc),
                 List.of(oldMedia),
-                List.of(initialVar1, initialVar2)
+                List.of(initialVar1, initialVar2),
+                0L
         );
 
         ProductMetadata beforeMetadata = product.metadata();
@@ -76,7 +78,8 @@ class ProductSnapshotRestoreTest {
                 vars1,
                 false,
                 Set.of(new CommonId("m-1")),
-                new CommonId("m-1")
+                new CommonId("m-1"),
+                0L
         );
         ProductVariant snapshotVar2 = ProductVariant.create(droppedVariantId, "SKU-2", vars2, true);
         List<ProductVariant> beforeVariants = List.of(snapshotVar1, snapshotVar2);

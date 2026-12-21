@@ -24,6 +24,7 @@ public final class SellerProductQueries {
     ) implements Query<Optional<ProductOutboundResult>> {}
 
     public record GetSellerProductBySlugQuery(
+            Id merchantId,
             String slug
     ) implements Query<Optional<ProductOutboundResult>> {}
 

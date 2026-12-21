@@ -6,5 +6,8 @@ public record AssertVariantUpdatableQuery(
         String merchantId,
         String productId,
         String variantId,
-        String targetSku
-) implements Query<AssertVariantUpdatableResult> {}
+        String targetSku,
+        Long expectedProductVersion,
+        Long expectedVariantVersion
+) implements Query<AssertVariantUpdatableResult> {
+}

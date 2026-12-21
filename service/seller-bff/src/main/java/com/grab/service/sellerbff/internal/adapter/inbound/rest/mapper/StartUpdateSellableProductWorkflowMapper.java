@@ -30,6 +30,7 @@ public abstract class StartUpdateSellableProductWorkflowMapper {
     @Mapping(target = "merchantId", source = "merchantId")
     @Mapping(target = "actorId", source = "actorId")
     @Mapping(target = "productId", source = "request.productId")
+    @Mapping(target = "expectedProductVersion", source = "request.expectedProductVersion")
     @Mapping(target = "product", source = "request.product")
     @Mapping(target = "pricingLines", source = "request.pricingLines")
     @Mapping(target = "inventoryLines", source = "request.inventoryLines")

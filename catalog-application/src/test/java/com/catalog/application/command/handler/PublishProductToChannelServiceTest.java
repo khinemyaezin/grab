@@ -153,7 +153,8 @@ class PublishProductToChannelServiceTest {
                 "shirt",
                 List.of(),
                 List.of(),
-                List.of(ProductVariant.create(new CommonId("var-1"), "SKU-1", List.of()))
+                List.of(ProductVariant.create(new CommonId("var-1"), "SKU-1", List.of())),
+                0L
         );
     }
 }

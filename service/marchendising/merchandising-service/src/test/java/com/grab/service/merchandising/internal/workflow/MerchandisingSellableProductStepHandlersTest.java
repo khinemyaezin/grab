@@ -468,7 +468,7 @@ class MerchandisingSellableProductStepHandlersTest {
                 injectIdMapper(new AssertVariantUpdatableWorkflowMapperImpl())
         );
         AssertVariantUpdatableStepResult asserted = assertHandler.invoke(
-                new AssertVariantUpdatableStepRequest(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW"),
+                new AssertVariantUpdatableStepRequest(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW", null, null),
                 forwardCall
         );
         assertThat(asserted.currentSku()).isEqualTo("SKU-OLD");
@@ -482,7 +482,7 @@ class MerchandisingSellableProductStepHandlersTest {
                 injectIdMapper(new RestoreVariantWorkflowMapperImpl())
         );
         UpdateVariantStepResult updated = updateHandler.invoke(
-                new UpdateVariantStepRequest(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW", true),
+                new UpdateVariantStepRequest(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW", true, null, null),
                 forwardCall
         );
         assertThat(updated.previousSku()).isEqualTo("SKU-OLD");
@@ -564,7 +564,7 @@ class MerchandisingSellableProductStepHandlersTest {
                 injectIdMapper(new AssertProductUpdatableWorkflowMapperImpl())
         );
         AssertProductUpdatableStepResult assertedProduct = assertProductStepHandler.invoke(
-                new AssertProductUpdatableStepRequest(MERCHANT_ID, "prod-1", "cat-1", "ACTIVE"),
+                new AssertProductUpdatableStepRequest(MERCHANT_ID, "prod-1", "cat-1", "ACTIVE", null),
                 forwardCall
         );
         assertThat(assertProductStepHandler.descriptor().operation().name())
@@ -623,6 +623,7 @@ class MerchandisingSellableProductStepHandlersTest {
                 new UpdateProductStepRequest(
                         MERCHANT_ID,
                         "prod-1",
+                        null,
                         new UpdateSellableProductInput.ProductInput(
                                 "New Name",
                                 "cat-new",

@@ -4,5 +4,7 @@ public record AssertProductUpdatableStepRequest(
         String merchantId,
         String productId,
         String categoryId,
-        String targetStatus
-) {}
+        String targetStatus,
+        Long expectedProductVersion
+) {
+}

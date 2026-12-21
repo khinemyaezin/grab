@@ -3,6 +3,8 @@ package com.catalog.application.service;
 import com.catalog.application.port.inbound.UpdateProductUseCase;
 
 import com.catalog.domain.aggregate.*;
+import com.catalog.domain.exception.CatalogDomainError;
+import com.catalog.domain.exception.CatalogDomainValidationException;
 import com.catalog.domain.port.outbound.CategoryRepository;
 import com.catalog.domain.port.outbound.ProductRepository;
 import com.catalog.domain.service.SkuGenerator;
@@ -47,15 +49,20 @@ public class UpdateProductService implements UpdateProductUseCase {
         log.debug("Handling UpdateProductCommand for productId={}", command.productId());
 
         Product product = findProductOrElseThrow(command.productId(), command.merchantId());
+        if (command.expectedProductVersion() != null && command.expectedProductVersion() != product.getVersion()) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.ConcurrentModification("Product", product.getId().getValue()),
+                    "Product was modified concurrently."
+            );
+        }
         Category category = findCategoryOrElseThrow(command.categoryId());
+        CatalogPolicyValidator.validateCategoryPolicy(category);
 
         ProductBeforeSnapshot beforeSnapshot = captureBeforeSnapshot(product);
         ProductMetadata next = getProductMetadata(command, product, category);
 
         product.updateMetadata(next);
         List<String> pendingRemovedVariantIds = applyVariantSync(product, command);
-
-        CatalogPolicyValidator.validateCategoryPolicy(category);
 
         productRepository.save(product);
 
@@ -210,7 +217,8 @@ public class UpdateProductService implements UpdateProductUseCase {
                     new ArrayList<>(existingVariant.getVariations()),
                     Boolean.TRUE.equals(overrideVariant.manageInventory()),
                     existingVariant.getMediaIds(),
-                    existingVariant.getThumbnailMediaId()
+                    existingVariant.getThumbnailMediaId(),
+                    existingVariant.getVersion()
             );
         }
 
@@ -311,7 +319,8 @@ public class UpdateProductService implements UpdateProductUseCase {
                     new ArrayList<>(existing.getVariations()),
                     Boolean.TRUE.equals(override == null ? null : override.manageInventory()),
                     existing.getMediaIds(),
-                    existing.getThumbnailMediaId()
+                    existing.getThumbnailMediaId(),
+                    existing.getVersion()
             );
         }
         return createStandaloneVariant(command);
@@ -441,10 +450,12 @@ public class UpdateProductService implements UpdateProductUseCase {
             ProductVariant targetVariant = targetVariants.get(i);
             if (matchedByVariation.containsKey(i)) {
                 ProductVariant existing = matchedByVariation.get(i);
+                validateCrossProductSkuAvailability(product.getMerchantId(), targetVariant.getSku(), existing.getId().getValue());
                 updateVariant(product, existing, targetVariant);
                 finalTargetVariantIds.add(existing.getId());
             } else if (matchedBySku.containsKey(i)) {
                 ProductVariant existing = matchedBySku.get(i);
+                validateCrossProductSkuAvailability(product.getMerchantId(), targetVariant.getSku(), existing.getId().getValue());
                 ProductVariant syncedVariant = new ProductVariant(
                         existing.getId(),
                         targetVariant.getSku(),
@@ -452,16 +463,26 @@ public class UpdateProductService implements UpdateProductUseCase {
                         new ArrayList<>(targetVariant.getVariations()),
                         targetVariant.isManageInventory(),
                         existing.getMediaIds(),
-                        existing.getThumbnailMediaId()
+                        existing.getThumbnailMediaId(),
+                        existing.getVersion()
                 );
                 updateVariant(product, existing, syncedVariant);
                 finalTargetVariantIds.add(existing.getId());
             } else {
+                validateCrossProductSkuAvailability(product.getMerchantId(), targetVariant.getSku(), null);
                 product.addVariant(targetVariant);
                 finalTargetVariantIds.add(targetVariant.getId());
             }
         }
         return finalTargetVariantIds;
+    }
+
+    private void validateCrossProductSkuAvailability(Id merchantId, String sku, String excludeVariantUuid) {
+        if (productRepository.isSkuTaken(merchantId, sku, excludeVariantUuid)) {
+            throw new CatalogServiceException(
+                    new CatalogServiceError.SkuAlreadyExists(sku)
+            );
+        }
     }
 
     private void updateVariant(Product product, ProductVariant existing, ProductVariant target) {
@@ -540,13 +561,10 @@ public class UpdateProductService implements UpdateProductUseCase {
 
     private String resolveSlug(UpdateProductCommand command, Product product) {
         boolean slugProvided = command.slug() != null && !command.slug().isBlank();
-        boolean nameProvided = command.name() != null && !command.name().isBlank();
-
-        if (!slugProvided && !nameProvided) {
+        if (!slugProvided) {
             return product.getSlug();
         }
-
-        String name = nameProvided ? command.name() : product.getName();
+        String name = hasText(command.name()) ? command.name() : product.getName();
         return uniqueSlugResolver.resolve(command.merchantId(), command.slug(), name, product.getId().getValue());
     }
 

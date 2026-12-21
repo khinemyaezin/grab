@@ -14,6 +14,7 @@ public class Category extends AggregateRoot<Id> {
     private final boolean active;
     private final boolean listingAllowed;
     private final boolean c2cAllowed;
+    private final boolean leaf;
 
     public Category(
             Id id,
@@ -21,7 +22,8 @@ public class Category extends AggregateRoot<Id> {
             Id parentId,
             boolean active,
             boolean listingAllowed,
-            boolean c2cAllowed
+            boolean c2cAllowed,
+            boolean leaf
     ) {
         super(id);
         this.name = Objects.requireNonNull(name);
@@ -29,10 +31,11 @@ public class Category extends AggregateRoot<Id> {
         this.active = active;
         this.listingAllowed = listingAllowed;
         this.c2cAllowed = c2cAllowed;
+        this.leaf = leaf;
     }
 
     public static Category createRoot(Id id, String name) {
-        return new Category(id, name, null, true, true, true);
+        return new Category(id, name, null, true, true, true, true);
     }
 
     public static Category createRoot(
@@ -42,12 +45,12 @@ public class Category extends AggregateRoot<Id> {
             boolean listingAllowed,
             boolean c2cAllowed
     ) {
-        return new Category(id, name, null, active, listingAllowed, c2cAllowed);
+        return new Category(id, name, null, active, listingAllowed, c2cAllowed, true);
     }
 
     public static Category createChild(Id id, String name, Category parent) {
         Objects.requireNonNull(parent, "Parent category must not be null");
-        return new Category(id, name, parent.getId(), true, true, true);
+        return new Category(id, name, parent.getId(), true, true, true, true);
     }
 
     public static Category createChild(
@@ -59,7 +62,7 @@ public class Category extends AggregateRoot<Id> {
             boolean c2cAllowed
     ) {
         Objects.requireNonNull(parent, "Parent category must not be null");
-        return new Category(id, name, parent.getId(), active, listingAllowed, c2cAllowed);
+        return new Category(id, name, parent.getId(), active, listingAllowed, c2cAllowed, true);
     }
 
     public Optional<Id> getParentId() {
@@ -69,5 +72,4 @@ public class Category extends AggregateRoot<Id> {
     public boolean isRoot() {
         return parentId == null;
     }
-
 }

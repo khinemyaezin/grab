@@ -10,6 +10,7 @@ import com.catalog.application.port.inbound.AssertProductUpdatableUseCase;
 import com.catalog.application.port.outbound.CategoryQueryPort;
 import com.catalog.application.port.outbound.ProductQueryPort;
 import com.catalog.domain.exception.CatalogDomainError;
+import com.catalog.domain.exception.CatalogDomainValidationException;
 import com.catalog.domain.valueobject.ProductStatus;
 
 import java.util.ArrayList;
@@ -41,6 +42,13 @@ public class AssertProductUpdatableService implements AssertProductUpdatableUseC
                         new CatalogServiceError.ProductNotFound(productId)
                 ));
 
+        if (query.expectedProductVersion() != null && query.expectedProductVersion() != product.version()) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.ConcurrentModification("Product", productId),
+                    "Product was modified concurrently."
+            );
+        }
+
         validateCategory(query.categoryId());
         ProductStatus currentStatus = product.status();
         validateTargetStatus(currentStatus, query.targetStatus());
@@ -61,6 +69,12 @@ public class AssertProductUpdatableService implements AssertProductUpdatableUseC
         CategoryView category = categories.getFirst();
         if (!category.active() || !category.listingAllowed()) {
             throw new CatalogServiceException(new CatalogServiceError.CategoryListingProhibited(categoryId));
+        }
+        if (!category.leaf()) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.CategoryNotLeaf(categoryId),
+                    "Category must be a leaf category."
+            );
         }
     }
 

@@ -18,7 +18,8 @@ public final class VariantSkuResolver {
             return bySku;
         }
         for (ResolvedVariant variant : variants) {
-            String sku = variant.sku();
+            String rawSku = variant.sku();
+            String sku = rawSku == null ? null : rawSku.trim();
             String variantId = variant.variantId();
             bySku.put(sku, variantId);
         }
@@ -26,9 +27,10 @@ public final class VariantSkuResolver {
     }
 
     public static String requireVariantId(Map<String, String> variantIdsBySku, String sku) {
-        String variantId = variantIdsBySku.get(sku);
+        String normalizedSku = sku == null ? null : sku.trim();
+        String variantId = variantIdsBySku.get(normalizedSku);
         if (variantId == null || variantId.isBlank()) {
-            throw new WorkflowMappingException("Resolved variantId not found for SKU: " + sku);
+            throw new WorkflowMappingException("Resolved variantId not found for SKU: " + normalizedSku);
         }
         return variantId;
     }

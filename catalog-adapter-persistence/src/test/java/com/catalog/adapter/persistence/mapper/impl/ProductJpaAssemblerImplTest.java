@@ -68,6 +68,7 @@ class ProductJpaAssemblerImplTest {
     void buildFullEntityGraph_mergesDescriptionsByUuid_andPreservesExistingDatabaseIds() {
         Product product = Product.create(
                 id("p1"),
+                id("merchant-1"),
                 "T-Shirt",
                 id("clothing"),
                 null,
@@ -114,6 +115,7 @@ class ProductJpaAssemblerImplTest {
     void buildFullEntityGraph_mergesMediaByPath_andReusesExistingRowInsteadOfCreatingDuplicate() {
         Product product = Product.create(
                 id("p1"),
+                id("merchant-1"),
                 "Camera",
                 id("electronics"),
                 null,
@@ -173,6 +175,7 @@ class ProductJpaAssemblerImplTest {
 
         Product product = Product.create(
                 id("p1"),
+                id("merchant-1"),
                 "Camera",
                 id("electronics"),
                 null,
@@ -376,7 +379,7 @@ class ProductJpaAssemblerImplTest {
     }
 
     private Product createProduct(String productId, String name) {
-        return Product.create(id(productId), name, id("clothing"));
+        return Product.create(id(productId), id("merchant-1"), name, id("clothing"));
     }
 
     private ProductDescriptionEntity descriptionRow(Long id, String uuid, String name, String title, String description) {

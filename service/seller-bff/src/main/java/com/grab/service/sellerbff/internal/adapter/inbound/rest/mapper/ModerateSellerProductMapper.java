@@ -11,10 +11,18 @@ import org.mapstruct.Mapping;
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class ModerateSellerProductMapper {
 
+    @Mapping(target = "merchantId", source = "merchantId")
     @Mapping(target = "productId", source = "productId")
     @Mapping(target = "action", source = "action")
     @Mapping(target = "reason", source = "reason")
-    public abstract ModerateSellerProductCommand toCommand(String productId, String action, String reason);
+    @Mapping(target = "targetStatus", source = "targetStatus")
+    public abstract ModerateSellerProductCommand toCommand(
+            String merchantId,
+            String productId,
+            String action,
+            String reason,
+            String targetStatus
+    );
 
     public abstract ProductModerationResponse toResponse(ProductModerationOutboundResult result);
 }

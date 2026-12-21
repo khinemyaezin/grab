@@ -21,6 +21,7 @@ public abstract class UpdateProductStatusHttpMapper {
     @Mapping(target = "category", ignore = true)
     @Mapping(target = "condition", ignore = true)
     @Mapping(target = "slug", ignore = true)
+    @Mapping(target = "version", constant = "0L")
     @Mapping(target = "descriptions", expression = "java(java.util.List.of())")
     @Mapping(target = "medias", expression = "java(java.util.List.of())")
     @Mapping(target = "variants", expression = "java(java.util.List.of())")

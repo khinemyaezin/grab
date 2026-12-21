@@ -66,6 +66,8 @@ class UpdateProductVariantWorkflowHarnessTest {
                 ACTOR_ID,
                 "prod-100",
                 "var-100",
+                null,
+                null,
                 "SKU-1-NEW",
                 true,
                 new UpdateProductVariantInput.PriceInput(
@@ -83,7 +85,9 @@ class UpdateProductVariantWorkflowHarnessTest {
                         "CREATE",
                         new InventorySyncLineInput.CreateInventoryInput(15, 2, 5, 10, 100),
                         null
-                ))
+                )),
+                List.of(),
+                List.of()
         );
 
         StartWorkflowCommand startCommand = new StartWorkflowCommand(
@@ -169,6 +173,8 @@ class UpdateProductVariantWorkflowHarnessTest {
                 ACTOR_ID,
                 "prod-100",
                 "var-100",
+                null,
+                null,
                 "SKU-1-NEW",
                 true,
                 new UpdateProductVariantInput.PriceInput(
@@ -196,7 +202,9 @@ class UpdateProductVariantWorkflowHarnessTest {
                                 null,
                                 new InventorySyncLineInput.AdjustInventoryInput(20, "FOUND")
                         )
-                )
+                ),
+                List.of(),
+                List.of()
         );
 
         StartWorkflowCommand startCommand = new StartWorkflowCommand(
@@ -272,9 +280,13 @@ class UpdateProductVariantWorkflowHarnessTest {
                 ACTOR_ID,
                 "prod-100",
                 "var-100",
+                null,
+                null,
                 "SKU-TAKEN",
                 false,
                 null,
+                List.of(),
+                List.of(),
                 List.of()
         );
         StartWorkflowCommand startCommand = new StartWorkflowCommand(
@@ -305,9 +317,13 @@ class UpdateProductVariantWorkflowHarnessTest {
                 ACTOR_ID,
                 "prod-100",
                 "var-100",
+                null,
+                null,
                 "SKU-1-NEW",
                 true,
                 null,
+                List.of(),
+                List.of(),
                 List.of()
         );
         StartWorkflowCommand startCommand = new StartWorkflowCommand(
@@ -343,6 +359,63 @@ class UpdateProductVariantWorkflowHarnessTest {
     }
 
     @Test
+    void failsPreFlightWhenPublishingVariantOnUnpublishableProduct() {
+        String executionId = "exec-var-fail-unpublishable";
+        UpdateProductVariantInput input = new UpdateProductVariantInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                "prod-100",
+                "var-100",
+                null,
+                null,
+                "SKU-1",
+                false,
+                null,
+                List.of(),
+                List.of("ch-web"),
+                List.of()
+        );
+        StartWorkflowCommand startCommand = new StartWorkflowCommand(
+                UpdateProductVariantStepDescriptors.WORKFLOW_NAME,
+                UpdateProductVariantStepDescriptors.WORKFLOW_VERSION,
+                UpdateProductVariantStepDescriptors.PAYLOAD_VERSION,
+                MERCHANT_ID,
+                "idem-var-fail-pub",
+                input,
+                executionId
+        );
+        harness.runtime().start(startCommand, NOW);
+
+        List<WorkflowDispatch> wave0 = newDispatches(0);
+        WorkflowDispatch assertPublishable = findByOp(
+                wave0,
+                SharedSellableProductStepDescriptors.OP_ASSERT_PRODUCT_PUBLISHABLE
+        );
+        WorkflowDispatch assertVariant = findByOp(
+                wave0,
+                UpdateProductVariantStepDescriptors.OP_ASSERT_VARIANT_UPDATABLE
+        );
+        WorkflowDispatch assertChannels = findByOp(
+                wave0,
+                SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS
+        );
+
+        failNonRetryable(executionId, assertPublishable, "Product is not eligible for publication: prod-100");
+        succeed(executionId, assertVariant, new AssertVariantUpdatableStepResult(
+                "prod-100",
+                "var-100",
+                "SKU-1",
+                false,
+                List.of()
+        ));
+        succeed(executionId, assertChannels, WorkflowUnit.INSTANCE);
+
+        WorkflowExecutionState finalState = loadState(executionId);
+        assertThat(finalState.status()).isEqualTo(ExecutionStatus.COMPENSATED);
+        assertThat(harness.infrastructure().publishedDispatches()).hasSize(3);
+    }
+
+    @Test
     void compensatesWave2AndWave1WhenAdjustPivotFailsInWave3() {
         String executionId = "exec-var-compensate-w3";
         UpdateProductVariantInput input = new UpdateProductVariantInput(
@@ -350,6 +423,8 @@ class UpdateProductVariantWorkflowHarnessTest {
                 ACTOR_ID,
                 "prod-100",
                 "var-100",
+                null,
+                null,
                 "SKU-1-NEW",
                 true,
                 new UpdateProductVariantInput.PriceInput(
@@ -377,7 +452,9 @@ class UpdateProductVariantWorkflowHarnessTest {
                                 null,
                                 new InventorySyncLineInput.AdjustInventoryInput(20, "FOUND")
                         )
-                )
+                ),
+                List.of(),
+                List.of()
         );
 
         StartWorkflowCommand startCommand = new StartWorkflowCommand(
@@ -477,6 +554,8 @@ class UpdateProductVariantWorkflowHarnessTest {
                 ACTOR_ID,
                 "prod-100",
                 "var-100",
+                null,
+                null,
                 "SKU-1",
                 true,
                 new UpdateProductVariantInput.PriceInput(
@@ -487,6 +566,8 @@ class UpdateProductVariantWorkflowHarnessTest {
                         2,
                         List.of(new PriceRuleInput("region", "US", "EQ", 1))
                 ),
+                List.of(),
+                List.of(),
                 List.of()
         );
         assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, badPriceRange))
@@ -498,6 +579,8 @@ class UpdateProductVariantWorkflowHarnessTest {
                 ACTOR_ID,
                 "prod-100",
                 "var-100",
+                null,
+                null,
                 "SKU-1",
                 true,
                 null,
@@ -508,7 +591,9 @@ class UpdateProductVariantWorkflowHarnessTest {
                         "UNKNOWN_OP",
                         null,
                         null
-                ))
+                )),
+                List.of(),
+                List.of()
         );
         assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, unsupportedOp))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -519,6 +604,8 @@ class UpdateProductVariantWorkflowHarnessTest {
                 ACTOR_ID,
                 "prod-100",
                 "var-100",
+                null,
+                null,
                 "SKU-1",
                 true,
                 null,
@@ -539,7 +626,9 @@ class UpdateProductVariantWorkflowHarnessTest {
                                 null,
                                 new InventorySyncLineInput.AdjustInventoryInput(10, "CORRECTION")
                         )
-                )
+                ),
+                List.of(),
+                List.of()
         );
         assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, duplicateAdjust))
                 .isInstanceOf(IllegalArgumentException.class)

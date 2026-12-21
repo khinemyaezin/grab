@@ -23,7 +23,8 @@ public class UpdateSellerProductCommandHandler
                 command.name(),
                 command.categoryId(),
                 command.condition(),
-                command.slug()
+                command.slug(),
+                command.expectedProductVersion()
         );
         return outboundPort.updateProduct(command.merchantId(), command.productId(), record);
     }

@@ -5,5 +5,8 @@ public record UpdateVariantStepRequest(
         String productId,
         String variantId,
         String sku,
-        Boolean manageInventory
-) {}
+        Boolean manageInventory,
+        Long expectedProductVersion,
+        Long expectedVariantVersion
+) {
+}

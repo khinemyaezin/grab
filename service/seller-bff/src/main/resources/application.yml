@@ -48,7 +48,7 @@ security:
   api:
     cors: ${SECURITY_API_CORS:*}
     cors-allowed-methods: ${SECURITY_API_CORS_ALLOWED_METHODS:GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS}
-    cors-allowed-headers: ${SECURITY_API_CORS_ALLOWED_HEADERS:Content-Type,Authorization,X-CSRF-TOKEN}
+    cors-allowed-headers: ${SECURITY_API_CORS_ALLOWED_HEADERS:Content-Type,Authorization,X-CSRF-TOKEN,Cache-Control,Last-Event-ID}
 grab:
   http:
     clients:

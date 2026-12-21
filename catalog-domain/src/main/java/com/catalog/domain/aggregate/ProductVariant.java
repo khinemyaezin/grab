@@ -2,24 +2,27 @@ package com.catalog.domain.aggregate;
 
 import com.catalog.domain.valueobject.ProductVariantStatus;
 import com.catalog.domain.valueobject.ProductVariation;
+import com.catalog.domain.valueobject.Sku;
 import com.grab.framework.domain.Entity;
 import com.grab.framework.id.Id;
 import lombok.Getter;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
-/**
- * A variant has a set of variations.
- * {Variant 1 , [ Color, Size ]}
- */
 @Getter
 public class ProductVariant extends Entity<Id> {
-    private final String sku;
-    private final Set<ProductVariation> variations ;
+    private final Sku skuValue;
+    private final Set<ProductVariation> variations;
     private final boolean manageInventory;
     private ProductVariantStatus status;
     private final LinkedHashSet<Id> mediaIds = new LinkedHashSet<>();
     private Id thumbnailMediaId;
+    private final long version;
 
     public ProductVariant(
             Id id,
@@ -28,17 +31,20 @@ public class ProductVariant extends Entity<Id> {
             List<ProductVariation> variations,
             boolean manageInventory,
             Collection<Id> mediaIds,
-            Id thumbnailMediaId
+            Id thumbnailMediaId,
+            long version
     ) {
         super(id);
-        this.sku = sku;
+        this.skuValue = Sku.of(sku);
         this.status = status;
-        this.variations = new LinkedHashSet<>(variations == null ? List.of() : variations);
+        List<ProductVariation> safeVariations = variations == null ? List.of() : variations;
+        this.variations = new LinkedHashSet<>(safeVariations);
         this.manageInventory = manageInventory;
         if (mediaIds != null) {
             this.mediaIds.addAll(mediaIds);
         }
         this.thumbnailMediaId = thumbnailMediaId;
+        this.version = version;
     }
 
     public static ProductVariant create(Id id, String sku, List<ProductVariation> variations) {
@@ -46,7 +52,15 @@ public class ProductVariant extends Entity<Id> {
     }
 
     public static ProductVariant create(Id id, String sku, List<ProductVariation> variations, boolean manageInventory) {
-        return new ProductVariant(id, sku, ProductVariantStatus.ACTIVE, variations, manageInventory, List.of(), null);
+        return new ProductVariant(id, sku, ProductVariantStatus.ACTIVE, variations, manageInventory, List.of(), null, 0L);
+    }
+
+    public String getSku() {
+        return skuValue.value();
+    }
+
+    public String normalizedSku() {
+        return skuValue.normalized();
     }
 
     public Set<Id> getMediaIds() {
@@ -86,8 +100,12 @@ public class ProductVariant extends Entity<Id> {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
         ProductVariant that = (ProductVariant) o;
         return Objects.equals(getId(), that.getId());
     }
@@ -100,8 +118,8 @@ public class ProductVariant extends Entity<Id> {
     @Override
     public String toString() {
         String optionName = variations.stream()
-                .map( v-> v.getOptionId().getValue())
-                .reduce("",(a,b)-> a+b);
-        return this.getId() + " : " + this.sku + " : " + optionName + " [" + status + "]";
+                .map(v -> v.getOptionId().getValue())
+                .reduce("", (a, b) -> a + b);
+        return this.getId() + " : " + this.skuValue.value() + " : " + optionName + " [" + status + "]";
     }
 }

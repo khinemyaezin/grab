@@ -34,7 +34,8 @@ public final class SellerProductCommands {
             String name,
             Id categoryId,
             String condition,
-            String slug
+            String slug,
+            Long expectedProductVersion
     ) implements Command<ProductOutboundResult> {}
 
     public record DeleteSellerProductCommand(
@@ -84,9 +85,11 @@ public final class SellerProductCommands {
     ) implements Command<SetVariantMediaOutboundResult> {}
 
     public record ModerateSellerProductCommand(
+            Id merchantId,
             Id productId,
             String action,
-            String reason
+            String reason,
+            String targetStatus
     ) implements Command<ProductModerationOutboundResult> {}
 
     public record DeleteSellerVariantCommand(

@@ -199,9 +199,11 @@ public class CatalogProductHttpAdapter {
     }
 
     @GetMapping("/by-slug/{slug}")
-    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY)
-    public ResponseEntity<CatalogProductHttpResponse> findProductBySlug(@PathVariable String slug) {
-        GetProductBySlugQuery query = getProductBySlugMapper.toQuery(slug);
+    @RequireScope(allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY, scopeId = "merchantId")
+    public ResponseEntity<CatalogProductHttpResponse> findProductBySlug(
+            @PathVariable String slug,
+            @RequestParam String merchantId) {
+        GetProductBySlugQuery query = getProductBySlugMapper.toQuery(merchantId, slug);
         if (query == null) {
             return ResponseEntity.notFound().build();
         }
@@ -260,7 +262,8 @@ public class CatalogProductHttpAdapter {
 
     @PostMapping("/{productId}/moderate")
     @RequireScope(
-            allowedScopes = ScopeHierarchyGraph.ROOT_SCOPE_KEY,
+            allowedScopes = MerchantScopeManifest.ACCOUNT_SCOPE_KEY,
+            scopeId = "request.merchantId",
             resourceType = ProductScopeTargetResolver.RESOURCE_TYPE,
             resourceId = "productId"
     )

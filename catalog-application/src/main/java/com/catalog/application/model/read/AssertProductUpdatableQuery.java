@@ -6,5 +6,7 @@ public record AssertProductUpdatableQuery(
         String merchantId,
         String productId,
         String categoryId,
-        String targetStatus
-) implements Query<AssertProductUpdatableResult> {}
+        String targetStatus,
+        Long expectedProductVersion
+) implements Query<AssertProductUpdatableResult> {
+}

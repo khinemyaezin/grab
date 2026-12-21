@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -40,7 +41,6 @@ final class CreateSellableProductValidator {
         requireNonBlank(product.name(), "product.name");
         requireNonBlank(product.categoryId(), "product.categoryId");
         requireNonBlank(product.condition(), "product.condition");
-        requireNonBlank(product.slug(), "product.slug");
 
         Map<String, Boolean> variantInventoryFlags = validateVariants(product.variants());
         validateVariantTypes(input.variantTypes());
@@ -61,10 +61,11 @@ final class CreateSellableProductValidator {
             if (variant == null) {
                 throw new IllegalArgumentException("product.variants must not contain null entries");
             }
-            String sku = requireNonBlank(variant.sku(), "product.variants[].sku");
+            String sku = requireNonBlank(variant.sku(), "product.variants[].sku").trim();
+            String normalizedSku = sku.toLowerCase(Locale.ROOT);
             Boolean manageInventory = variant.manageInventory();
             boolean tracked = !Boolean.FALSE.equals(manageInventory);
-            Boolean previous = variantInventoryFlags.put(sku, tracked);
+            Boolean previous = variantInventoryFlags.put(normalizedSku, tracked);
             if (previous != null) {
                 throw new IllegalArgumentException("Duplicate variant SKU: " + sku);
             }
@@ -122,8 +123,8 @@ final class CreateSellableProductValidator {
             if (line == null) {
                 throw new IllegalArgumentException("pricingLines must not contain null entries");
             }
-            String sku = requireNonBlank(line.sku(), "pricingLines[].sku");
-            if (!variantInventoryFlags.containsKey(sku)) {
+            String sku = requireNonBlank(line.sku(), "pricingLines[].sku").trim();
+            if (!variantInventoryFlags.containsKey(sku.toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("Pricing line references unknown variant SKU: " + sku);
             }
             requireNonBlank(line.currencyCode(), "pricingLines[].currencyCode");
@@ -173,8 +174,9 @@ final class CreateSellableProductValidator {
             if (line == null) {
                 throw new IllegalArgumentException("inventoryLines must not contain null entries");
             }
-            String sku = requireNonBlank(line.sku(), "inventoryLines[].sku");
-            Boolean tracked = variantInventoryFlags.get(sku);
+            String sku = requireNonBlank(line.sku(), "inventoryLines[].sku").trim();
+            String normalizedSku = sku.toLowerCase(Locale.ROOT);
+            Boolean tracked = variantInventoryFlags.get(normalizedSku);
             if (tracked == null) {
                 throw new IllegalArgumentException("Inventory line references unknown variant SKU: " + sku);
             }
@@ -182,7 +184,7 @@ final class CreateSellableProductValidator {
                 throw new IllegalArgumentException("Inventory line targets unmanaged variant SKU: " + sku);
             }
             String locationId = requireNonBlank(line.locationId(), "inventoryLines[].locationId");
-            String pairKey = sku + "::" + locationId;
+            String pairKey = normalizedSku + "::" + locationId;
             boolean added = seenPairs.add(pairKey);
             if (!added) {
                 throw new IllegalArgumentException("Duplicate inventory line for SKU and location: " + pairKey);
@@ -210,12 +212,13 @@ final class CreateSellableProductValidator {
             if (line == null) {
                 throw new IllegalArgumentException("publicationLines must not contain null entries");
             }
-            String sku = requireNonBlank(line.sku(), "publicationLines[].sku");
-            if (!variantInventoryFlags.containsKey(sku)) {
+            String sku = requireNonBlank(line.sku(), "publicationLines[].sku").trim();
+            String normalizedSku = sku.toLowerCase(Locale.ROOT);
+            if (!variantInventoryFlags.containsKey(normalizedSku)) {
                 throw new IllegalArgumentException("Publication line references unknown variant SKU: " + sku);
             }
             String salesChannelId = requireNonBlank(line.salesChannelId(), "publicationLines[].salesChannelId");
-            String pairKey = sku + "::" + salesChannelId;
+            String pairKey = normalizedSku + "::" + salesChannelId;
             boolean added = seenPairs.add(pairKey);
             if (!added) {
                 throw new IllegalArgumentException("Duplicate publication line for SKU and salesChannel: " + pairKey);

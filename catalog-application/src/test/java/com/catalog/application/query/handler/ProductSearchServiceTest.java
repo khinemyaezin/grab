@@ -55,7 +55,7 @@ class ProductSearchServiceTest {
         when(productQueryRepository.search(any(ProductSearchCriteria.class), any()))
                 .thenReturn(new PageImpl<>(List.of(withHero, withoutMedia), pageable, 2));
         when(categoryRepository.findViewByIds(List.of("cat-1")))
-                .thenReturn(List.of(new CategoryView("cat-1", "Apparel", null, true, true, true)));
+                .thenReturn(List.of(new CategoryView("cat-1", "Apparel", null, true, true, true, true)));
         when(productQueryRepository.findHeroMediasByProductIds(List.of("prod-1", "prod-2")))
                 .thenReturn(List.of(new ProductHeroMediaView(
                         "prod-1",
@@ -91,7 +91,7 @@ class ProductSearchServiceTest {
         when(productQueryRepository.search(any(ProductSearchCriteria.class), any()))
                 .thenReturn(new PageImpl<>(List.of(product), pageable, 1));
         when(categoryRepository.findViewByIds(List.of("cat-1")))
-                .thenReturn(List.of(new CategoryView("cat-1", "Apparel", null, true, true, true)));
+                .thenReturn(List.of(new CategoryView("cat-1", "Apparel", null, true, true, true, true)));
         when(productQueryRepository.findHeroMediasByProductIds(List.of("prod-1")))
                 .thenReturn(List.of());
         when(productQueryRepository.findPublicationsByProductIds(List.of("prod-1")))

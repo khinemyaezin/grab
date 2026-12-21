@@ -40,12 +40,10 @@ public class ProductModelAssembler implements RepresentationModelAssembler<Produ
             } else {
                 model.add(SellerProductApiLinks.deleteProduct(productId));
             }
-            if ("DRAFT".equalsIgnoreCase(status)) {
+            if ("DRAFT".equalsIgnoreCase(status) || "SUSPENDED".equalsIgnoreCase(status)) {
                 model.add(SellerProductApiLinks.publishProduct(productId));
             } else if ("ACTIVE".equalsIgnoreCase(status)) {
                 model.add(SellerProductApiLinks.suspendProduct(productId));
-            } else if ("SUSPENDED".equalsIgnoreCase(status)) {
-                model.add(SellerProductApiLinks.restoreProduct(productId));
             }
         }
         if (response.slug() != null) {

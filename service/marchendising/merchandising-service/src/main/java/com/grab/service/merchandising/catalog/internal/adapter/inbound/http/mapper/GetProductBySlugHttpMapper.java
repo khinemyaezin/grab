@@ -12,17 +12,23 @@ import org.mapstruct.Mapping;
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class GetProductBySlugHttpMapper {
 
-    public GetProductBySlugQuery toQuery(String slug) {
-        return slug != null ? new GetProductBySlugQuery(slug) : null;
+    public GetProductBySlugQuery toQuery(String merchantId, String slug) {
+        if (merchantId == null || slug == null) {
+            return null;
+        }
+        return new GetProductBySlugQuery(merchantId, slug);
     }
 
     @Mapping(target = "categoryName", ignore = true)
     @Mapping(target = "category", expression = "java(toCategory(result.categoryId()))")
+    @Mapping(target = "version", constant = "0L")
     public abstract CatalogProductHttpResponse toResponse(GetProductBySlugResult result);
 
     @Mapping(target = "variantId", source = "id")
     @Mapping(target = "productId", ignore = true)
     @Mapping(target = "productName", ignore = true)
+    @Mapping(target = "productVersion", constant = "0L")
+    @Mapping(target = "version", constant = "0L")
     @Mapping(target = "matrixKey", ignore = true)
     @Mapping(target = "publications", expression = "java(java.util.List.of())")
     protected abstract CatalogVariantHttpResponse toVariantResponse(GetProductBySlugResult.Variant variant);

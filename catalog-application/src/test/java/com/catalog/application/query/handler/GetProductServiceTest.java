@@ -153,6 +153,7 @@ class GetProductServiceTest {
                         null,
                         null,
                         false,
+                        0L,
                         List.of(),
                         List.of(
                                 new ProductDetailView.MediaView(
@@ -175,6 +176,7 @@ class GetProductServiceTest {
                                 "STANDALONE",
                                 "ACTIVE",
                                 true,
+                                0L,
                                 List.of("media-1"),
                                 "media-1",
                                 List.of(new ProductDetailView.VariationView(
@@ -231,6 +233,7 @@ class GetProductServiceTest {
                         null,
                         null,
                         false,
+                        0L,
                         List.of(new ProductDetailView.DescriptionView(
                                 "desc-1",
                                 "overview",
@@ -243,6 +246,7 @@ class GetProductServiceTest {
                                 "STANDALONE",
                                 "ACTIVE",
                                 true,
+                                0L,
                                 List.of(),
                                 null,
                                 List.of(new ProductDetailView.VariationView(
@@ -318,6 +322,7 @@ class GetProductServiceTest {
                 null,
                 null,
                 false,
+                0L,
                 List.of(),
                 List.of(),
                 List.of(new ProductDetailView.VariantView(
@@ -325,6 +330,7 @@ class GetProductServiceTest {
                         sku,
                         "ACTIVE",
                         true,
+                        0L,
                         List.of(),
                         null,
                         variations

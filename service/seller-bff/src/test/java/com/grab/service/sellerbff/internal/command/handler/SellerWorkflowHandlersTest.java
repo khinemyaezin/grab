@@ -200,6 +200,7 @@ class SellerWorkflowHandlersTest {
                 "merchant-1",
                 "actor-1",
                 "prod-11",
+                null,
                 new UpdateSellableProductInput.ProductInput("Cap", "cat-1", "NEW", "cap", "ACTIVE", null),
                 List.of(),
                 List.of(),
@@ -229,9 +230,13 @@ class SellerWorkflowHandlersTest {
                 "actor-1",
                 "prod-11",
                 "var-11",
+                null,
+                null,
                 "SKU-11",
                 true,
                 null,
+                List.of(),
+                List.of(),
                 List.of()
         );
         UpdateProductVariantWorkflowResult startedVariant = startVariant.handle(

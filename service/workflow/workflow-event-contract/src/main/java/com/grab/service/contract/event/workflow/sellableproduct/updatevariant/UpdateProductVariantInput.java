@@ -11,10 +11,14 @@ public record UpdateProductVariantInput(
         String actorId,
         String productId,
         String variantId,
+        Long expectedProductVersion,
+        Long expectedVariantVersion,
         String sku,
         Boolean manageInventory,
         PriceInput price,
-        List<InventorySyncLineInput> inventoryLines
+        List<InventorySyncLineInput> inventoryLines,
+        List<String> publishSalesChannelIds,
+        List<String> unpublishSalesChannelIds
 ) {
     public record PriceInput(
             String title,
@@ -23,5 +27,6 @@ public record UpdateProductVariantInput(
             Integer minQuantity,
             Integer maxQuantity,
             List<PriceRuleInput> rules
-    ) {}
+    ) {
+    }
 }

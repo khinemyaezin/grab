@@ -43,9 +43,9 @@ public class InMemoryProductRepositoryTest implements ProductRepository {
     }
 
     @Override
-    public Optional<Product> findBySlug(String slug) {
+    public Optional<Product> findByMerchantIdAndSlug(Id merchantId, String slug) {
         return storage.values().stream()
-                .filter(product -> slug.equals(product.getSlug()))
+                .filter(product -> merchantId.equals(product.getMerchantId()) && slug.equals(product.getSlug()))
                 .findFirst();
     }
 
@@ -80,9 +80,10 @@ public class InMemoryProductRepositoryTest implements ProductRepository {
     }
 
     @Override
-    public Optional<Integer> findMaxSlugSuffix(String baseSlug) {
+    public Optional<Integer> findMaxSlugSuffix(Id merchantId, String baseSlug) {
         String prefix = baseSlug + "-";
         return storage.values().stream()
+                .filter(product -> merchantId.equals(product.getMerchantId()))
                 .map(Product::getSlug)
                 .filter(slug -> slug != null && slug.startsWith(prefix))
                 .map(slug -> slug.substring(prefix.length()))

@@ -36,7 +36,7 @@ public class GetProductBySlugService implements GetProductBySlugUseCase {
     public GetProductBySlugResult execute(GetProductBySlugQuery query) {
         log.debug("Handling GetProductBySlugQuery for slug: {}", query.slug());
 
-        ProductDetailView product = productQueryPort.findDetailBySlug(query.slug())
+        ProductDetailView product = productQueryPort.findDetailByMerchantIdAndSlug(query.merchantId(), query.slug())
                 .orElseThrow(() -> new CatalogServiceException(
                         new CatalogServiceError.ProductNotFoundBySlug(query.slug())
                 ));

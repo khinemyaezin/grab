@@ -116,13 +116,16 @@ public class CatalogProductHttpClientAdapter implements SellerProductCatalogOutb
     }
 
     @Override
-    public Optional<ProductOutboundResult> findProductBySlug(String slug) {
-        if (slug == null || slug.isBlank()) {
+    public Optional<ProductOutboundResult> findProductBySlug(Id merchantId, String slug) {
+        if (merchantId == null || slug == null || slug.isBlank()) {
             return Optional.empty();
         }
         return executor.callOptional(SERVICE_NAME, () ->
                         merchandisingWebClient.get()
-                                .uri("/internal/v1/catalog/products/by-slug/{slug}", slug)
+                                .uri(uriBuilder -> uriBuilder
+                                        .path("/internal/v1/catalog/products/by-slug/{slug}")
+                                        .queryParam("merchantId", merchantId.getValue())
+                                        .build(slug))
                                 .retrieve()
                                 .bodyToMono(CatalogProductHttpResponse.class))
                 .map(mapper::toProductResult);

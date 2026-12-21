@@ -308,7 +308,8 @@ public final class UpdateSellableProductWorkflowProvider
                 input.merchantId(),
                 input.productId(),
                 product.categoryId(),
-                product.status()
+                product.status(),
+                input.expectedProductVersion()
         );
     }
 
@@ -395,7 +396,12 @@ public final class UpdateSellableProductWorkflowProvider
 
     private static UpdateProductStepRequest toUpdateProductRequest(StepContext<UpdateSellableProductInput> ctx) {
         UpdateSellableProductInput input = ctx.input();
-        return new UpdateProductStepRequest(input.merchantId(), input.productId(), input.product());
+        return new UpdateProductStepRequest(
+                input.merchantId(),
+                input.productId(),
+                input.expectedProductVersion(),
+                input.product()
+        );
     }
 
     private static ReplaceMediaStepRequest toReplaceMediaRequest(StepContext<UpdateSellableProductInput> ctx) {
@@ -429,9 +435,10 @@ public final class UpdateSellableProductWorkflowProvider
         Map<String, String> variantIdsBySku = VariantSkuResolver.indexVariantIdsBySku(updated.variants());
         List<UpsertVariantPricesStepRequest.PriceAssignmentLine> mapped = new ArrayList<>();
         for (UpdateSellableProductInput.PricingLineInput line : input.pricingLines()) {
+            String trimmedSku = line.sku().trim();
             String variantId = line.variantId() != null && !line.variantId().isBlank()
                     ? line.variantId()
-                    : VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
+                    : VariantSkuResolver.requireVariantId(variantIdsBySku, trimmedSku);
             List<PriceRuleInput> rawRules = line.rules();
             List<PriceRuleInput> safeRules = rawRules == null
                     ? List.of()
@@ -439,7 +446,7 @@ public final class UpdateSellableProductWorkflowProvider
             UpsertVariantPricesStepRequest.PriceAssignmentLine assignmentLine =
                     new UpsertVariantPricesStepRequest.PriceAssignmentLine(
                             variantId,
-                            line.sku(),
+                            trimmedSku,
                             line.title(),
                             line.currencyCode(),
                             line.amount(),
@@ -464,12 +471,13 @@ public final class UpdateSellableProductWorkflowProvider
             if (line == null || !OP_CREATE.equalsIgnoreCase(line.op())) {
                 continue;
             }
-            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
+            String trimmedSku = line.sku().trim();
+            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, trimmedSku);
             InventorySyncLineInput.CreateInventoryInput create = line.create();
             CreateInventoryItemsStepRequest.InventoryItemLine itemLine =
                     new CreateInventoryItemsStepRequest.InventoryItemLine(
                             variantId,
-                            line.sku(),
+                            trimmedSku,
                             line.locationId(),
                             create.initialQuantity(),
                             create.safetyStock(),

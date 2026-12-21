@@ -58,7 +58,9 @@ class AssertVariantUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 VARIANT_ID,
-                "NEW-SKU"
+                "NEW-SKU",
+                null,
+                null
         );
         AssertVariantUpdatableResult result = service.execute(query);
 
@@ -80,7 +82,9 @@ class AssertVariantUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 VARIANT_ID,
-                "same-sku"
+                "same-sku",
+                null,
+                null
         );
         AssertVariantUpdatableResult result = service.execute(query);
 
@@ -98,7 +102,9 @@ class AssertVariantUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 VARIANT_ID,
-                "NEW-SKU"
+                "NEW-SKU",
+                null,
+                null
         );
 
         assertThatThrownBy(() -> service.execute(query))
@@ -119,7 +125,9 @@ class AssertVariantUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 "missing-var",
-                "NEW-SKU"
+                "NEW-SKU",
+                null,
+                null
         );
 
         assertThatThrownBy(() -> service.execute(query))
@@ -140,7 +148,9 @@ class AssertVariantUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 VARIANT_ID,
-                "NEW-SKU"
+                "NEW-SKU",
+                null,
+                null
         );
 
         assertThatThrownBy(() -> service.execute(query))
@@ -162,7 +172,9 @@ class AssertVariantUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 VARIANT_ID,
-                "TAKEN-SKU"
+                "TAKEN-SKU",
+                null,
+                null
         );
 
         assertThatThrownBy(() -> service.execute(query))
@@ -183,6 +195,7 @@ class AssertVariantUpdatableServiceTest {
                 sku,
                 variantStatus,
                 manageInventory,
+                0L,
                 List.of(),
                 null,
                 List.of()
@@ -196,6 +209,7 @@ class AssertVariantUpdatableServiceTest {
                 "NEW",
                 "cat-1",
                 false,
+                0L,
                 List.of(),
                 List.of(),
                 List.of(variant)

@@ -14,7 +14,9 @@ import java.util.Set;
 
 @Getter
 @Entity
-@Table(name = "product")
+@Table(name = "product", uniqueConstraints = {
+        @UniqueConstraint(name = "uq_product_merchant_slug", columnNames = {"merchant_id", "slug"})
+})
 public class ProductEntity implements Serializable {
     @Setter
     @Id
@@ -66,8 +68,12 @@ public class ProductEntity implements Serializable {
     private ProductStatus status = ProductStatus.DRAFT;
 
     @Setter
-    @Column(name = "slug", unique = true)
+    @Column(name = "slug")
     private String slug;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
 
     @Setter
     @Column(name = "created_at", nullable = false, updatable = false)

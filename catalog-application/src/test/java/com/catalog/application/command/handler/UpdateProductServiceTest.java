@@ -100,7 +100,6 @@ class UpdateProductServiceTest {
         Product existing = Product.create(productId, productId, "Old Name", categoryId);
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(existing));
         when(categoryRepository.find(newCategoryId)).thenReturn(Optional.of(Category.createRoot(newCategoryId, "Category")));
-        when(uniqueSlugResolver.resolve(productId, null, "New Name", PRODUCT_ID)).thenReturn("new-name");
 
         UpdateProductCommand command = new UpdateProductCommand(
                 productId,
@@ -109,6 +108,9 @@ class UpdateProductServiceTest {
                 newCategoryId,
                 null,
                 null,
+                null,
+                null,
+                false,
                 null
         );
         UpdateProductResult result = service.execute(command);
@@ -118,13 +120,13 @@ class UpdateProductServiceTest {
 
         assertThat(saved.getName()).isEqualTo("New Name");
         assertThat(saved.getCategoryId()).isEqualTo(newCategoryId);
-        assertThat(saved.getSlug()).isEqualTo("new-name");
+        assertThat(saved.getSlug()).isEqualTo("old-name");
 
         assertThat(result.productId()).isEqualTo(PRODUCT_ID);
         assertThat(result.name()).isEqualTo("New Name");
         assertThat(result.categoryId()).isEqualTo(NEW_CATEGORY_ID);
         assertThat(result.status()).isEqualTo(ProductStatus.DRAFT.name());
-        assertThat(result.slug()).isEqualTo("new-name");
+        assertThat(result.slug()).isEqualTo("old-name");
         assertThat(result.beforeSnapshot()).isNotNull();
         assertThat(result.beforeSnapshot().name()).isEqualTo("Old Name");
         assertThat(result.beforeSnapshot().categoryId()).isEqualTo(CATEGORY_ID);
@@ -146,7 +148,9 @@ class UpdateProductServiceTest {
                 null,
                 null,
                 null,
-                "ACTIVE"
+                "ACTIVE",
+                false,
+                null
         );
         UpdateProductResult result = service.execute(command);
 
@@ -170,6 +174,9 @@ class UpdateProductServiceTest {
                 categoryId,
                 null,
                 null,
+                null,
+                null,
+                false,
                 null
         );
         UpdateProductResult result = service.execute(command);
@@ -191,6 +198,9 @@ class UpdateProductServiceTest {
                 new CommonId(CATEGORY_ID),
                 null,
                 null,
+                null,
+                null,
+                false,
                 null
         );
 
@@ -220,6 +230,9 @@ class UpdateProductServiceTest {
                 missingCategoryId,
                 null,
                 null,
+                null,
+                null,
+                false,
                 null
         );
 
@@ -347,11 +360,12 @@ class UpdateProductServiceTest {
                 null,
                 new UpdateProductCommand.VariantSync(
                         UpdateProductCommand.VariantSyncIntent.COLLAPSE_TO_STANDALONE,
-                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, "", List.of())),
+                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, "", List.of(), null)),
                         List.of()
                 ),
                 null,
-                true
+                true,
+                null
         );
 
         UpdateProductResult result = service.execute(command);
@@ -401,11 +415,12 @@ class UpdateProductServiceTest {
                 null,
                 new UpdateProductCommand.VariantSync(
                         UpdateProductCommand.VariantSyncIntent.COLLAPSE_TO_STANDALONE,
-                        List.of(new UpdateProductCommand.Variant("SKU-SHARED", "", List.of())),
+                        List.of(new UpdateProductCommand.Variant("SKU-SHARED", "", List.of(), null)),
                         List.of()
                 ),
                 null,
-                true
+                true,
+                null
         );
 
         UpdateProductResult result = service.execute(command);
@@ -442,7 +457,8 @@ class UpdateProductServiceTest {
                 )),
                 false,
                 Set.of(),
-                null
+                null,
+                0L
         ));
         existing.pullEvents();
 
@@ -457,11 +473,12 @@ class UpdateProductServiceTest {
                 null,
                 new UpdateProductCommand.VariantSync(
                         UpdateProductCommand.VariantSyncIntent.COLLAPSE_TO_STANDALONE,
-                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, "", List.of())),
+                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, "", List.of(), null)),
                         List.of()
                 ),
                 null,
-                true
+                true,
+                null
         );
 
         UpdateProductResult result = service.execute(command);
@@ -475,7 +492,6 @@ class UpdateProductServiceTest {
     private void stubProductAndCategory(Id productId, Id categoryId, Product existing) {
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(existing));
         when(categoryRepository.find(categoryId)).thenReturn(Optional.of(Category.createRoot(categoryId, "Category")));
-        when(uniqueSlugResolver.resolve(productId, null, "Old Name", PRODUCT_ID)).thenReturn("old-name");
     }
 
     private Product productWithStandalone(Id productId, Id categoryId, Id variantId, String sku) {
@@ -535,9 +551,12 @@ class UpdateProductServiceTest {
                 null,
                 new UpdateProductCommand.VariantSync(
                         UpdateProductCommand.VariantSyncIntent.FULL_SYNC,
-                        List.of(new UpdateProductCommand.Variant(sku, "", variations)),
+                        List.of(new UpdateProductCommand.Variant(sku, "", variations, null)),
                         variantTypes
-                )
+                ),
+                null,
+                false,
+                null
         );
     }
 }

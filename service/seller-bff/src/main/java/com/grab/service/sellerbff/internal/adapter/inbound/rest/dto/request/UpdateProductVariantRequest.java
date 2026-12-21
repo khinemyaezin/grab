@@ -12,10 +12,14 @@ import java.util.List;
 public record UpdateProductVariantRequest(
         @NotBlank String productId,
         @NotBlank String variantId,
+        Long expectedProductVersion,
+        Long expectedVariantVersion,
         @NotBlank String sku,
         Boolean manageInventory,
         @Valid PricePayload price,
         @Valid List<UpdateSellableProductRequest.InventoryLinePayload> inventoryLines,
+        List<String> publishSalesChannelIds,
+        List<String> unpublishSalesChannelIds,
         String idempotencyKey
 ) {
 
@@ -26,5 +30,6 @@ public record UpdateProductVariantRequest(
             @Min(1) Integer minQuantity,
             @Min(1) Integer maxQuantity,
             @Valid List<CreateSellableProductRequest.PriceRulePayload> rules
-    ) {}
+    ) {
+    }
 }

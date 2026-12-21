@@ -35,9 +35,15 @@ public interface ProductJpaRepo extends EntityRepository<ProductEntity, Long>, J
             "productVariants.productVariations",
             "productVariants.medias"
     })
-    Optional<ProductEntity> findDetailedBySlug(@Param("slug") String slug);
+    Optional<ProductEntity> findDetailedByMerchantIdAndSlug(
+            @Param("merchantId") String merchantId,
+            @Param("slug") String slug
+    );
 
-    Optional<ProductEntity> findBySlug(@Param("slug") String slug);
+    Optional<ProductEntity> findByMerchantIdAndSlug(
+            @Param("merchantId") String merchantId,
+            @Param("slug") String slug
+    );
 
     @Query("SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END FROM ProductEntity p WHERE p.uuid = :uuid")
     boolean existsById(@Param("uuid") String uuid);
@@ -49,7 +55,7 @@ public interface ProductJpaRepo extends EntityRepository<ProductEntity, Long>, J
             SELECT CASE WHEN COUNT(v) > 0 THEN true ELSE false END
             FROM ProductVariantEntity v
             WHERE v.merchantId = :merchantId
-              AND LOWER(v.sku) = LOWER(:sku)
+              AND LOWER(TRIM(v.sku)) = LOWER(TRIM(:sku))
               AND (:excludeVariantUuid IS NULL OR v.uuid <> :excludeVariantUuid)
             """)
     boolean isSkuTaken(@Param("merchantId") String merchantId, @Param("sku") String sku, @Param("excludeVariantUuid") String excludeVariantUuid);
@@ -61,6 +67,6 @@ public interface ProductJpaRepo extends EntityRepository<ProductEntity, Long>, J
             """)
     boolean existsByCategoryIds(@Param("categoryIds") Collection<String> categoryIds);
 
-    @Query("SELECT COALESCE(MAX(CAST(SUBSTRING(p.slug, LENGTH(:baseSlug) + 2) AS INTEGER)), 0) FROM ProductEntity p WHERE p.slug LIKE CONCAT(:baseSlug, '-%')")
-    Optional<Integer> findMaxSlugSuffix(@Param("baseSlug") String baseSlug);
+    @Query("SELECT COALESCE(MAX(CAST(SUBSTRING(p.slug, LENGTH(:baseSlug) + 2) AS INTEGER)), 0) FROM ProductEntity p WHERE p.merchantId = :merchantId AND p.slug LIKE CONCAT(:baseSlug, '-%')")
+    Optional<Integer> findMaxSlugSuffix(@Param("merchantId") String merchantId, @Param("baseSlug") String baseSlug);
 }

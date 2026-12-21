@@ -28,7 +28,7 @@ public interface ProductQueryPort {
 
     Optional<ProductDetailView> findDetailByIdAndMerchantId(String productId, String merchantId);
 
-    Optional<ProductDetailView> findDetailBySlug(String slug);
+    Optional<ProductDetailView> findDetailByMerchantIdAndSlug(String merchantId, String slug);
 
     Optional<ProductDetailView.VariantView> findVariantDetail(
             String productId,

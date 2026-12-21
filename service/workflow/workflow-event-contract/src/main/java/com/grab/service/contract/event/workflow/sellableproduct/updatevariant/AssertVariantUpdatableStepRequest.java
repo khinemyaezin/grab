@@ -4,5 +4,8 @@ public record AssertVariantUpdatableStepRequest(
         String merchantId,
         String productId,
         String variantId,
-        String targetSku
-) {}
+        String targetSku,
+        Long expectedProductVersion,
+        Long expectedVariantVersion
+) {
+}

@@ -13,6 +13,7 @@ public record ProductDetailView(
         String listingCondition,
         String categoryId,
         boolean featured,
+        long version,
         List<DescriptionView> descriptions,
         List<MediaView> medias,
         List<VariantView> variants
@@ -39,6 +40,7 @@ public record ProductDetailView(
             String sku,
             String status,
             boolean manageInventory,
+            long version,
             List<String> mediaIds,
             String thumbnailMediaId,
             List<VariationView> variations

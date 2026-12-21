@@ -250,13 +250,14 @@ public final class CreateSellableProductWorkflowProvider
         List<CreateSellableProductInput.PricingLineInput> inputLines = input.pricingLines();
         List<CreateVariantPriceSetsStepRequest.PricingAssignmentLine> mappedLines = new ArrayList<>();
         for (CreateSellableProductInput.PricingLineInput line : inputLines) {
-            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
+            String trimmedSku = line.sku().trim();
+            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, trimmedSku);
             List<PriceRuleInput> rules = line.rules();
             List<PriceRuleInput> safeRules = rules == null ? List.of() : List.copyOf(rules);
             CreateVariantPriceSetsStepRequest.PricingAssignmentLine assignmentLine =
                     new CreateVariantPriceSetsStepRequest.PricingAssignmentLine(
                             variantId,
-                            line.sku(),
+                            trimmedSku,
                             line.title(),
                             line.currencyCode(),
                             line.amount(),
@@ -280,11 +281,12 @@ public final class CreateSellableProductWorkflowProvider
         List<CreateSellableProductInput.InventoryLineInput> inputLines = input.inventoryLines();
         List<CreateInventoryItemsStepRequest.InventoryItemLine> mappedLines = new ArrayList<>();
         for (CreateSellableProductInput.InventoryLineInput line : inputLines) {
-            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
+            String trimmedSku = line.sku().trim();
+            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, trimmedSku);
             CreateInventoryItemsStepRequest.InventoryItemLine itemLine =
                     new CreateInventoryItemsStepRequest.InventoryItemLine(
                             variantId,
-                            line.sku(),
+                            trimmedSku,
                             line.locationId(),
                             line.initialQuantity(),
                             line.safetyStock(),

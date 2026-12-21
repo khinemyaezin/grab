@@ -78,9 +78,10 @@ public class ProductQueryAdapter implements ProductQueryPort {
     }
 
     @Override
-    public Optional<ProductDetailView> findDetailBySlug(String slug) {
+    public Optional<ProductDetailView> findDetailByMerchantIdAndSlug(String merchantId, String slug) {
         return executor.query("Product", () ->
-                productJpaRepo.findDetailedBySlug(slug).map(ProductDetailEntityMapper::toDetailView));
+                productJpaRepo.findDetailedByMerchantIdAndSlug(merchantId, slug)
+                        .map(ProductDetailEntityMapper::toDetailView));
     }
 
     @Override

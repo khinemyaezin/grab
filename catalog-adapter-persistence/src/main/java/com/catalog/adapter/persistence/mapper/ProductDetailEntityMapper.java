@@ -7,11 +7,14 @@ import com.catalog.adapter.persistence.entity.ProductVariantEntity;
 import com.catalog.adapter.persistence.entity.ProductVariationEntity;
 import com.catalog.application.model.read.ProductDetailView;
 
+import java.util.Comparator;
+
 public final class ProductDetailEntityMapper {
     private ProductDetailEntityMapper() {
     }
 
     public static ProductDetailView toDetailView(ProductEntity entity) {
+        long productVersion = entity.getVersion() == null ? 0L : entity.getVersion();
         return new ProductDetailView(
                 entity.getUuid(),
                 entity.getName(),
@@ -21,18 +24,24 @@ public final class ProductDetailEntityMapper {
                 entity.getListingCondition(),
                 entity.getCategoryId(),
                 entity.isFeatured(),
+                productVersion,
                 entity.getDescriptions().stream().map(ProductDetailEntityMapper::toDescription).toList(),
-                entity.getMedias().stream().map(ProductDetailEntityMapper::toMedia).toList(),
+                entity.getMedias().stream()
+                        .sorted(Comparator.comparingInt(MediaEntity::getRank))
+                        .map(ProductDetailEntityMapper::toMedia)
+                        .toList(),
                 entity.getProductVariants().stream().map(ProductDetailEntityMapper::toVariant).toList()
         );
     }
 
     public static ProductDetailView.VariantView toVariant(ProductVariantEntity variant) {
+        long variantVersion = variant.getVersion() == null ? 0L : variant.getVersion();
         return new ProductDetailView.VariantView(
                 variant.getUuid(),
                 variant.getSku(),
                 variant.getStatus(),
                 variant.isManageInventory(),
+                variantVersion,
                 variant.getMedias().stream().map(MediaEntity::getUuid).toList(),
                 variant.getThumbnailMediaUuid(),
                 variant.getProductVariations().stream().map(ProductDetailEntityMapper::toVariation).toList()
