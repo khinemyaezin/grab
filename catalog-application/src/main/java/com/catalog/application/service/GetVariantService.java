@@ -8,6 +8,7 @@ import com.catalog.application.port.outbound.VariantOptionQueryPort;
 import com.catalog.application.model.read.GetVariantQuery;
 import com.catalog.application.model.read.GetVariantResult;
 import com.catalog.application.model.read.ProductDetailView;
+import com.catalog.application.model.read.ProductPublicationView;
 import com.catalog.application.model.read.VariantOptionView;
 import com.catalog.domain.service.MatrixKeyGenerator;
 import com.catalog.domain.valueobject.ProductVariation;
@@ -78,17 +79,29 @@ public class GetVariantService implements GetVariantUseCase {
                 .toList();
         String matrixKey = matrixKeyGenerator.generateKey(new ArrayList<>(domainVariations));
 
+        List<ProductPublicationView> publications = productQueryPort.findPublicationsByProductIds(List.of(product.id()));
+        List<String> salesChannelIds = publications == null
+                ? List.of()
+                : publications.stream()
+                .filter(p -> variant.id().equals(p.variantId()))
+                .map(ProductPublicationView::salesChannelId)
+                .distinct()
+                .toList();
+
         return new GetVariantResult(
                 product.id(),
                 product.name(),
+                product.version(),
                 variant.id(),
                 variant.sku(),
                 variant.status(),
                 matrixKey,
                 variations,
                 variant.manageInventory(),
+                variant.version(),
                 variant.mediaIds(),
-                variant.thumbnailMediaId()
+                variant.thumbnailMediaId(),
+                salesChannelIds
         );
     }
 

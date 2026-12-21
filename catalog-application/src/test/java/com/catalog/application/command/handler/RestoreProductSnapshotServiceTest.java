@@ -76,7 +76,8 @@ class RestoreProductSnapshotServiceTest {
                 "new-slug",
                 List.of(Description.create(new CommonId("d-new"), "n", "t", "new")),
                 List.of(new ProductMedia(new CommonId("m-new"), "k-new", "url", "image/jpeg", 0)),
-                List.of(existingVar)
+                List.of(existingVar),
+                0L
         );
         when(productRepository.find(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(current));
 
@@ -125,7 +126,8 @@ class RestoreProductSnapshotServiceTest {
                 "old-slug",
                 List.of(Description.create(new CommonId("d-old"), "overview", "Overview", "Old body")),
                 List.of(new ProductMedia(new CommonId("m-old"), "k-old", "https://cdn/old.jpg", "image/jpeg", 0)),
-                List.of(oldVar)
+                List.of(oldVar),
+                0L
         );
         when(productRepository.find(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(current));
 
@@ -155,7 +157,8 @@ class RestoreProductSnapshotServiceTest {
                 "new-slug",
                 List.of(),
                 List.of(),
-                List.of()
+                List.of(),
+                0L
         );
         current.updateMetadata(new ProductMetadata("Concurrent Name", NEW_CAT_ID, ListingCondition.NEW, "new-slug"));
         when(productRepository.find(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(current));

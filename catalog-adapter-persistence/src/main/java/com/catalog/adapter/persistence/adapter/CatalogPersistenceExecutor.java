@@ -2,11 +2,14 @@ package com.catalog.adapter.persistence.adapter;
 
 import com.catalog.adapter.persistence.exception.CatalogInfraError;
 import com.catalog.adapter.persistence.exception.CatalogInfraException;
+import com.catalog.domain.exception.CatalogDomainError;
+import com.catalog.domain.exception.CatalogDomainValidationException;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.framework.support.PersistenceExecutor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -29,6 +32,12 @@ public class CatalogPersistenceExecutor implements PersistenceExecutor {
     public <T> T command(String resource, Supplier<T> operation) {
         try {
             return operation.get();
+        } catch (OptimisticLockingFailureException ex) {
+            log.warn("Optimistic lock conflict for resource={}: {}", resource, rootMessage(ex), ex);
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.ConcurrentModification(resource, ""),
+                    "Concurrent modification detected for " + resource + "."
+            );
         } catch (DataIntegrityViolationException ex) {
             log.warn("Persistence conflict for resource={}: {}", resource, rootMessage(ex), ex);
             throw conflict(resource, ex);

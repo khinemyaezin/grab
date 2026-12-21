@@ -36,7 +36,7 @@ class GetCategoryParentServiceTest {
     void handle_mapsParentFromQueryRepository() {
         when(categoryQueryRepository.exists("cat-2")).thenReturn(true);
         when(categoryQueryRepository.findParent("cat-2")).thenReturn(Optional.of(
-                new CategoryView("cat-1", "Electronics", null, true, true, true)
+                new CategoryView("cat-1", "Electronics", null, true, true, true, false)
         ));
 
         CategoryResult result = service.execute(new GetCategoryParentQuery("cat-2"));

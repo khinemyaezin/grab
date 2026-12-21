@@ -2,6 +2,7 @@ package com.catalog.application.service;
 
 import com.catalog.application.exception.CatalogServiceError;
 import com.catalog.application.exception.CatalogServiceException;
+
 import java.util.Locale;
 import java.util.Set;
 
@@ -11,8 +12,7 @@ public class MediaUploadValidator {
             "image/jpeg",
             "image/png",
             "image/webp",
-            "image/gif",
-            "video/mp4"
+            "image/gif"
     );
 
     private final long maxSizeBytes;
@@ -25,11 +25,14 @@ public class MediaUploadValidator {
         if (filename == null || filename.isBlank()) {
             throw new CatalogServiceException(new CatalogServiceError.InvalidMediaUpload("filename is required"));
         }
-        String normalizedContentType = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+        String normalizedContentType = contentType == null ? "" : contentType.trim().toLowerCase(Locale.ROOT);
         if (!ALLOWED_CONTENT_TYPES.contains(normalizedContentType)) {
             throw new CatalogServiceException(new CatalogServiceError.InvalidMediaUpload("contentType is not allowed"));
         }
-        if (sizeBytes != null && sizeBytes > maxSizeBytes) {
+        if (sizeBytes == null || sizeBytes <= 0) {
+            throw new CatalogServiceException(new CatalogServiceError.InvalidMediaUpload("sizeBytes must be greater than zero"));
+        }
+        if (sizeBytes > maxSizeBytes) {
             throw new CatalogServiceException(new CatalogServiceError.InvalidMediaUpload("file exceeds max size"));
         }
     }

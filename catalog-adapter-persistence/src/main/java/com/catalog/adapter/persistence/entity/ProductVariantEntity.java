@@ -7,9 +7,7 @@ import java.util.*;
 
 @Getter
 @Entity
-@Table(name = "product_variant", uniqueConstraints = {
-        @UniqueConstraint(name = "uq_product_variant_merchant_sku", columnNames = {"merchant_id", "sku"})
-})
+@Table(name = "product_variant")
 public class ProductVariantEntity {
     @Setter
     @Id
@@ -35,6 +33,10 @@ public class ProductVariantEntity {
     @Setter
     @Column(name = "manage_inventory", nullable = false)
     private boolean manageInventory = false;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
 
     @Setter
     @ManyToOne

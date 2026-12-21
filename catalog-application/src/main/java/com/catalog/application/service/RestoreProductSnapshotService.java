@@ -215,7 +215,8 @@ public class RestoreProductSnapshotService implements RestoreProductSnapshotUseC
                         variations,
                         item.manageInventory(),
                         mediaIds,
-                        thumbnailId
+                        thumbnailId,
+                        0L
                 );
                 variants.add(variant);
             }

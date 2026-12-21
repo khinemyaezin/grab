@@ -5,6 +5,7 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.Produc
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.VariantModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateProductRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.ReplaceProductDescriptionsRequest;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.RestoreProductRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.UpdateProductRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.UpdateProductStatusRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.ProductModerationResponse;
@@ -73,9 +74,10 @@ public class SellerProductController {
     }
 
     @GetMapping("/by-slug/{slug}")
-    public ResponseEntity<EntityModel<ProductResponse>> getProductBySlug(@PathVariable String slug,
+    public ResponseEntity<EntityModel<ProductResponse>> getProductBySlug(
+            @PathVariable String slug,
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
-        return productQueryService.getProductBySlug(slug, principal)
+        return productQueryService.getProductBySlug(principal.requiredScopeId(), slug)
                 .map(productModelAssembler::toModel)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
@@ -144,8 +146,10 @@ public class SellerProductController {
 
     @PostMapping("/{productId}/publish")
     public ResponseEntity<EntityModel<ProductModerationResponse>> publishProduct(
-            @PathVariable String productId) {
-        ProductModerationResponse response = productCommandService.moderateProduct(productId, "PUBLISH", null);
+            @PathVariable String productId,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal) {
+        ProductModerationResponse response = productCommandService.moderateProduct(
+                principal.requiredScopeId(), productId, "PUBLISH", null, null);
         EntityModel<ProductModerationResponse> model = EntityModel.of(
                 response,
                 SellerProductApiLinks.getProduct(productId)
@@ -155,8 +159,10 @@ public class SellerProductController {
 
     @PostMapping("/{productId}/suspend")
     public ResponseEntity<EntityModel<ProductModerationResponse>> suspendProduct(
-            @PathVariable String productId) {
-        ProductModerationResponse response = productCommandService.moderateProduct(productId, "SUSPEND", null);
+            @PathVariable String productId,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal) {
+        ProductModerationResponse response = productCommandService.moderateProduct(
+                principal.requiredScopeId(), productId, "SUSPEND", null, null);
         EntityModel<ProductModerationResponse> model = EntityModel.of(
                 response,
                 SellerProductApiLinks.getProduct(productId)
@@ -166,8 +172,12 @@ public class SellerProductController {
 
     @PostMapping("/{productId}/restore")
     public ResponseEntity<EntityModel<ProductModerationResponse>> restoreProduct(
-            @PathVariable String productId) {
-        ProductModerationResponse response = productCommandService.moderateProduct(productId, "RESTORE", null);
+            @PathVariable String productId,
+            @RequestBody(required = false) RestoreProductRequest request,
+            @AuthenticationPrincipal SellerSecurityPrincipal principal) {
+        String targetStatus = request == null ? null : request.targetStatus();
+        ProductModerationResponse response = productCommandService.moderateProduct(
+                principal.requiredScopeId(), productId, "RESTORE", null, targetStatus);
         EntityModel<ProductModerationResponse> model = EntityModel.of(
                 response,
                 SellerProductApiLinks.getProduct(productId)

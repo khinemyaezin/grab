@@ -51,7 +51,8 @@ class ProductPublicationPolicyTest {
                 null,
                 null,
                 null,
-                List.of()
+                List.of(),
+                0L
         );
     }
 

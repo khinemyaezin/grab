@@ -11,6 +11,7 @@ import org.mapstruct.MappingTarget;
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class ProductEntityMapper {
     @Mapping(ignore = true, target = ProductEntity_.ID)
+    @Mapping(ignore = true, target = ProductEntity_.VERSION)
     @Mapping(ignore = true, target = ProductEntity_.MEDIA_ENTITIES)
     @Mapping(ignore = true, target = ProductEntity_.DESCRIPTION_ENTITIES)
     @Mapping(ignore = true, target = ProductEntity_.PRODUCT_VARIANT_ENTITIES)

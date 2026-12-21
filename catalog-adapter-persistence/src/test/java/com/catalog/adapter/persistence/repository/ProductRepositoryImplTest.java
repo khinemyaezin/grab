@@ -156,7 +156,7 @@ class ProductRepositoryImplTest {
     }
 
     private Product createProduct() {
-        Product product = Product.create(id("product-1"), "T-Shirt", id("clothing"));
+        Product product = Product.create(id("product-1"), id("merchant-1"), "T-Shirt", id("clothing"));
 
         ProductVariant variant = ProductVariant.create(
                 id("v1"),

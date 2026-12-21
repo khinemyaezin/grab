@@ -14,35 +14,35 @@ import com.catalog.domain.event.ProductVariantDeletedEvent;
 import com.catalog.domain.event.ProductVariantRestoredEvent;
 import com.catalog.domain.exception.CatalogDomainError;
 import com.catalog.domain.exception.CatalogDomainValidationException;
-import com.catalog.domain.valueobject.*;
+import com.catalog.domain.valueobject.ListingCondition;
+import com.catalog.domain.valueobject.ProductMetadata;
+import com.catalog.domain.valueobject.ProductSlug;
+import com.catalog.domain.valueobject.ProductStatus;
+import com.catalog.domain.valueobject.ProductTitle;
+import com.catalog.domain.valueobject.ProductVariation;
+import com.catalog.domain.valueobject.Sku;
 import com.grab.framework.domain.AggregateRoot;
 import com.grab.framework.domain.Entity;
 import com.grab.framework.id.Id;
 import lombok.Getter;
-import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * A product has list of variants. Variant order can be neglect.
- * {Product -> [ {SKU1, GREEN, SMALL}, {SKU2, GREEN, LARGE} ]}
- */
 public class Product extends AggregateRoot<Id> {
     private final List<ProductVariant> variants = new ArrayList<>();
     private final List<Description> descriptions = new ArrayList<>();
     private final List<ProductMedia> medias = new ArrayList<>();
 
-    @Setter
     @Getter
     private String name;
 
@@ -59,20 +59,13 @@ public class Product extends AggregateRoot<Id> {
     private String slug;
 
     @Getter
-    @Setter
     private boolean featured;
 
     @Getter
     private ListingCondition listingCondition;
 
-    private Product(Id id, Id merchantId, String name, Id categoryId) {
-        super(id);
-        this.merchantId = Objects.requireNonNull(merchantId);
-        this.name = Objects.requireNonNull(name);
-        this.categoryId = Objects.requireNonNull(categoryId);
-        this.status = ProductStatus.DRAFT;
-        this.slug = generateSlug(name);
-    }
+    @Getter
+    private final long version;
 
     public Product(
             Id id,
@@ -84,34 +77,34 @@ public class Product extends AggregateRoot<Id> {
             String slug,
             List<Description> descriptions,
             List<ProductMedia> medias,
-            List<ProductVariant> variants
+            List<ProductVariant> variants,
+            long version
     ) {
         super(id);
         this.merchantId = Objects.requireNonNull(merchantId);
-        this.name = Objects.requireNonNull(name);
+        ProductTitle validatedTitle = ProductTitle.of(name);
+        this.name = validatedTitle.value();
         this.categoryId = Objects.requireNonNull(categoryId);
         this.listingCondition = listingCondition;
         this.status = status == null ? ProductStatus.DRAFT : status;
-        this.slug = slug == null ? generateSlug(name) : slug;
+        ProductSlug resolvedSlug = (slug == null || slug.isBlank())
+                ? ProductSlug.fromTitle(validatedTitle)
+                : ProductSlug.of(slug);
+        this.slug = resolvedSlug.value();
         if (descriptions != null) {
             this.descriptions.addAll(descriptions);
         }
         if (medias != null) {
-            this.medias.addAll(medias);
+            this.medias.addAll(normalizeMediaRanks(medias));
         }
         if (variants != null) {
             this.variants.addAll(variants);
         }
+        this.version = version;
     }
 
     public static Product create(Id id, Id merchantId, String name, Id categoryId) {
-        return new Product(id, merchantId, name, categoryId);
-    }
-
-    /** @deprecated compatibility for pre-merchant callers; new code must supply the owner. */
-    @Deprecated
-    public static Product create(Id id, String name, Id categoryId) {
-        return create(id, id, name, categoryId);
+        return create(id, merchantId, name, categoryId, null, null, List.of(), List.of());
     }
 
     public static Product create(
@@ -124,32 +117,19 @@ public class Product extends AggregateRoot<Id> {
             List<Description> descriptions,
             List<ProductMedia> medias
     ) {
-        Product product = new Product(id, merchantId, name, categoryId);
-        product.listingCondition = condition;
-        if (slug != null && !slug.isBlank()) {
-            product.slug = slug;
-        }
-        if (descriptions != null) {
-            product.descriptions.addAll(descriptions);
-        }
-        if (medias != null) {
-            product.medias.addAll(medias);
-        }
-        return product;
-    }
-
-    /** @deprecated compatibility for pre-merchant callers; new code must supply the owner. */
-    @Deprecated
-    public static Product create(
-            Id id,
-            String name,
-            Id categoryId,
-            ListingCondition condition,
-            String slug,
-            List<Description> descriptions,
-            List<ProductMedia> medias
-    ) {
-        return create(id, id, name, categoryId, condition, slug, descriptions, medias);
+        return new Product(
+                id,
+                merchantId,
+                name,
+                categoryId,
+                condition,
+                ProductStatus.DRAFT,
+                slug,
+                descriptions,
+                medias,
+                List.of(),
+                0L
+        );
     }
 
 
@@ -195,8 +175,12 @@ public class Product extends AggregateRoot<Id> {
     }
 
     public Optional<ProductVariant> findVariantBySku(String sku) {
+        if (sku == null || sku.isBlank()) {
+            return Optional.empty();
+        }
+        Sku candidateSku = Sku.of(sku);
         return variants.stream()
-                .filter(v -> v.getSku().equalsIgnoreCase(sku))
+                .filter(v -> v.getSkuValue().sameAs(candidateSku))
                 .findFirst();
     }
 
@@ -211,20 +195,12 @@ public class Product extends AggregateRoot<Id> {
                 .orElse(false);
     }
 
-    /**
-     * @param variant the variant to be added. Its ID can be null or non-null, but if non-null, it must not conflict with existing variants.
-     * @throws CatalogDomainValidationException if the variant has duplicate SKU or duplicate variation combination with existing variants.
-     */
-    public void addVariant(ProductVariant variant) throws CatalogDomainValidationException{
+    public void addVariant(ProductVariant variant) throws CatalogDomainValidationException {
         addVariant(variant, this.variants.size());
     }
 
-    public void addVariant(ProductVariant variant, int index) throws CatalogDomainValidationException{
-        if (hasDuplicateVariant(variant, index))
-            throw new CatalogDomainValidationException(
-                    new CatalogDomainError.DuplicateSKU(variant.getSku()),
-                    "Duplicate variant with SKU: " + variant.getSku()
-            );
+    public void addVariant(ProductVariant variant, int index) throws CatalogDomainValidationException {
+        ensureNoDuplicateVariant(variant, -1);
         this.variants.add(index, variant);
         super.addEvent(new ProductVariantAddedEvent(
                 this.getId(),
@@ -235,29 +211,33 @@ public class Product extends AggregateRoot<Id> {
         ));
     }
 
-    private boolean hasDuplicateVariant(ProductVariant candidate, int ignoredVariantIndex) {
+    private void ensureNoDuplicateVariant(ProductVariant candidate, int ignoredVariantIndex) {
         for (int i = 0; i < variants.size(); i++) {
             if (ignoredVariantIndex >= 0 && i == ignoredVariantIndex) {
                 continue;
             }
             ProductVariant existing = variants.get(i);
-            boolean duplicateSku = existing.getSku().equalsIgnoreCase(candidate.getSku());
-            boolean duplicateCombination = Objects.equals(existing.getVariations(), candidate.getVariations());
-            if (duplicateSku || duplicateCombination) {
-                return true;
+            if (existing.getSkuValue().sameAs(candidate.getSkuValue())) {
+                throw new CatalogDomainValidationException(
+                        new CatalogDomainError.DuplicateSKU(candidate.getSku()),
+                        "Duplicate variant with SKU: " + candidate.getSku()
+                );
+            }
+            if (Objects.equals(existing.getVariations(), candidate.getVariations())) {
+                throw new CatalogDomainValidationException(
+                        new CatalogDomainError.DuplicateVariantCombination(),
+                        "Duplicate variant option combination."
+                );
             }
         }
-        return false;
     }
 
     public boolean updateVariant(ProductVariant existing, ProductVariant newVariant) {
         int index = variants.indexOf(existing);
-        if(index == -1)
+        if (index == -1) {
             return false;
-
-        if (hasDuplicateVariant(newVariant, index))
-            return false;
-
+        }
+        ensureNoDuplicateVariant(newVariant, index);
         variants.set(index, newVariant);
         super.addEvent(new ProductVariantChangeEvent(
                 this.getId(),
@@ -418,18 +398,29 @@ public class Product extends AggregateRoot<Id> {
 
     public void updateMetadata(ProductMetadata next) {
         Objects.requireNonNull(next);
+        ProductTitle validatedTitle = ProductTitle.of(next.name());
+        ProductSlug validatedSlug = (next.slug() == null || next.slug().isBlank())
+                ? ProductSlug.of(this.slug)
+                : ProductSlug.of(next.slug());
+        Id nextCategoryId = Objects.requireNonNull(next.categoryId());
+        ProductMetadata normalizedNext = new ProductMetadata(
+                validatedTitle.value(),
+                nextCategoryId,
+                next.condition(),
+                validatedSlug.value()
+        );
 
-        if (metadata().equals(next)) {
+        if (metadata().equals(normalizedNext)) {
             return;
         }
 
-        if (!Objects.equals(this.categoryId, next.categoryId())) {
-            changeCategory(next.categoryId());
+        if (!Objects.equals(this.categoryId, nextCategoryId)) {
+            changeCategory(nextCategoryId);
         }
 
-        this.name = next.name();
+        this.name = validatedTitle.value();
         this.listingCondition = next.condition();
-        this.slug = next.slug();
+        this.slug = validatedSlug.value();
 
         addEvent(new ProductUpdatedEvent(getId(), this.name, this.categoryId));
     }
@@ -449,9 +440,7 @@ public class Product extends AggregateRoot<Id> {
     }
 
     public void replaceMedias(List<ProductMedia> medias) {
-        List<ProductMedia> normalizedMedias = medias == null
-                ? List.of()
-                : new ArrayList<>(medias);
+        List<ProductMedia> normalizedMedias = normalizeMediaRanks(medias);
 
         if (Objects.equals(this.medias, normalizedMedias)) {
             return;
@@ -462,6 +451,20 @@ public class Product extends AggregateRoot<Id> {
         pruneVariantMediaNotOwnedByProduct();
         super.addEvent(new ProductMediaChangedEvent(this.getId()));
         super.addEvent(new ProductUpdatedEvent(this.getId(), this.name, this.categoryId));
+    }
+
+    private static List<ProductMedia> normalizeMediaRanks(List<ProductMedia> rawMedias) {
+        if (rawMedias == null || rawMedias.isEmpty()) {
+            return List.of();
+        }
+        List<ProductMedia> sorted = new ArrayList<>(rawMedias);
+        sorted.sort(Comparator.comparingInt(ProductMedia::getRank));
+        List<ProductMedia> reindexed = new ArrayList<>(sorted.size());
+        for (int i = 0; i < sorted.size(); i++) {
+            ProductMedia media = sorted.get(i);
+            reindexed.add(media.withRank(i));
+        }
+        return reindexed;
     }
 
     public void applyVariantMedia(Id variantId, Collection<Id> mediaIds, Id thumbnailMediaId) {
@@ -521,7 +524,18 @@ public class Product extends AggregateRoot<Id> {
     }
 
     public void restore() {
-        changeStatus(ProductStatus.DRAFT);
+        restore(ProductStatus.DRAFT);
+    }
+
+    public void restore(ProductStatus targetStatus) {
+        ProductStatus resolvedTarget = targetStatus == null ? ProductStatus.DRAFT : targetStatus;
+        if (resolvedTarget != ProductStatus.DRAFT && resolvedTarget != ProductStatus.ACTIVE) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.InvalidRestoreTargetStatus(resolvedTarget.name()),
+                    "Product can only be restored to DRAFT or ACTIVE."
+            );
+        }
+        changeStatus(resolvedTarget);
         super.addEvent(new ProductRestoredEvent(this.getId()));
     }
 
@@ -549,7 +563,15 @@ public class Product extends AggregateRoot<Id> {
     }
 
     public void ensurePublishable() {
-        if (this.descriptions.isEmpty() || this.medias.isEmpty()) {
+        if (this.name == null || this.name.isBlank() || this.categoryId == null) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.ListingIncomplete(),
+                    "Listing is incomplete."
+            );
+        }
+        boolean hasNonBlankDescription = this.descriptions.stream()
+                .anyMatch(d -> d != null && d.getDescription() != null && !d.getDescription().isBlank());
+        if (!hasNonBlankDescription) {
             throw new CatalogDomainValidationException(
                     new CatalogDomainError.ListingIncomplete(),
                     "Listing is incomplete."
@@ -590,15 +612,6 @@ public class Product extends AggregateRoot<Id> {
                 ),
                 "Cannot delete the last active variant from a product."
         );
-    }
-
-    private static String generateSlug(String name) {
-        if (name == null) {
-            return null;
-        }
-        String s = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
-        s = s.replaceAll("(^-+)|(-+$)", "");
-        return s;
     }
 
     @Override

@@ -45,7 +45,6 @@ final class UpdateSellableProductValidator {
         requireNonBlank(product.name(), "product.name");
         requireNonBlank(product.categoryId(), "product.categoryId");
         requireNonBlank(product.condition(), "product.condition");
-        requireNonBlank(product.slug(), "product.slug");
         validateVariantSync(product.variantSync());
         validatePricingLines(input.pricingLines());
         validateInventoryLines(input.inventoryLines());
@@ -75,9 +74,21 @@ final class UpdateSellableProductValidator {
             return;
         }
         requireBatchLimit(overrides.size(), "product.variantSync.overrides");
+        Set<String> seenSkus = new HashSet<>();
         for (UpdateSellableProductInput.VariantOverrideInput override : overrides) {
             if (override == null) {
                 throw new IllegalArgumentException("product.variantSync.overrides must not contain null entries");
+            }
+            if (override.sku() != null) {
+                String trimmedSku = override.sku().trim();
+                if (trimmedSku.isEmpty()) {
+                    throw new IllegalArgumentException("product.variantSync.overrides[].sku must not be blank");
+                }
+                String normalizedSku = trimmedSku.toLowerCase(Locale.ROOT);
+                boolean added = seenSkus.add(normalizedSku);
+                if (!added) {
+                    throw new IllegalArgumentException("Duplicate variant SKU: " + trimmedSku);
+                }
             }
             validateVariations(override.variations());
         }

@@ -11,6 +11,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.groups.Tuple.tuple;
 
 class ProductTest {
 
@@ -131,7 +132,7 @@ class ProductTest {
     }
 
     @Test
-    void publish_missingMedias_throwsListingIncomplete() {
+    void publish_withoutMedias_succeedsWhenTitleDescriptionCategoryAndActiveVariantExist() {
         Product product = Product.create(
                 new CommonId("product-1"),
                 new CommonId("merchant-1"),
@@ -144,10 +145,64 @@ class ProductTest {
         );
         product.addVariant(variant("v1", "SKU-1", "red"));
 
-        assertThatThrownBy(product::publish)
+        product.publish();
+
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.ACTIVE);
+    }
+
+    @Test
+    void lifecycle_suspendedToActive_and_archivedToActiveOrDraft_succeed() {
+        Product product = productWithStatus(ProductStatus.ACTIVE, variant("v1", "SKU-1", "red"));
+
+        product.suspend("policy hold");
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.SUSPENDED);
+
+        product.publish();
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.ACTIVE);
+
+        product.delete();
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.ARCHIVED);
+
+        product.restore(ProductStatus.ACTIVE);
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.ACTIVE);
+
+        product.delete();
+        product.restore(ProductStatus.DRAFT);
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.DRAFT);
+    }
+
+    @Test
+    void replaceMedias_normalizesRanksContiguouslyFromZero() {
+        Product product = productWithMedia();
+        product.replaceMedias(List.of(
+                new ProductMedia(new CommonId("m-2"), "merchants/m/products/p/2.jpg", "http://minio/2.jpg", "image/jpeg", 5),
+                new ProductMedia(new CommonId("m-1"), "merchants/m/products/p/1.jpg", "http://minio/1.jpg", "image/jpeg", 2)
+        ));
+
+        assertThat(product.getMedias())
+                .extracting(media -> media.getId().getValue(), ProductMedia::getRank)
+                .containsExactly(
+                        tuple("m-1", 0),
+                        tuple("m-2", 1)
+                );
+    }
+
+    @Test
+    void addVariant_trimsSku_and_distinguishesDuplicateCombinationFromDuplicateSku() {
+        Product product = productWithMedia();
+        product.addVariant(variant("v1", "  SKU-1  ", "red"));
+
+        assertThat(product.findVariantById(new CommonId("v1")).orElseThrow().getSku()).isEqualTo("SKU-1");
+
+        assertThatThrownBy(() -> product.addVariant(variant("v2", "sku-1", "blue")))
                 .isInstanceOf(CatalogDomainValidationException.class)
                 .satisfies(exception -> assertThat(((CatalogDomainValidationException) exception).getMessageSource().code())
-                        .isEqualTo("cat.domain.listing_incomplete"));
+                        .isEqualTo("cat.domain.duplicate_sku"));
+
+        assertThatThrownBy(() -> product.addVariant(variant("v3", "SKU-2", "red")))
+                .isInstanceOf(CatalogDomainValidationException.class)
+                .satisfies(exception -> assertThat(((CatalogDomainValidationException) exception).getMessageSource().code())
+                        .isEqualTo("cat.domain.duplicate_variant_combination"));
     }
 
     private static Product productWithMedia() {

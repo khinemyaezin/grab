@@ -18,9 +18,11 @@ public class ModerateSellerProductCommandHandler
     @Override
     public ProductModerationOutboundResult handle(ModerateSellerProductCommand command) {
         ModerateProductRecord record = new ModerateProductRecord(
+                command.merchantId(),
                 command.productId(),
                 command.action(),
-                command.reason()
+                command.reason(),
+                command.targetStatus()
         );
         return catalogOutboundPort.moderateProduct(record);
     }

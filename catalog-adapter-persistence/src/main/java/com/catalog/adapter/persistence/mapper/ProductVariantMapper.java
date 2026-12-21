@@ -22,6 +22,7 @@ public abstract class ProductVariantMapper {
     @Mapping(source = "entity.manageInventory", target = "manageInventory")
     @Mapping(source = "mediaIds", target = "mediaIds")
     @Mapping(source = "thumbnailMediaId", target = "thumbnailMediaId")
+    @Mapping(target = "version", expression = "java(entity.getVersion() == null ? 0L : entity.getVersion())")
     public abstract ProductVariant toDomain(
             ProductVariantEntity entity,
             List<ProductVariation> variations,

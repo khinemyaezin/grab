@@ -125,6 +125,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 MERCHANT_ID,
                 ACTOR_ID,
                 "prod-100",
+                null,
                 new UpdateSellableProductInput.ProductInput(
                         "Service Item",
                         "cat-1",
@@ -188,6 +189,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 MERCHANT_ID,
                 ACTOR_ID,
                 "prod-200",
+                null,
                 new UpdateSellableProductInput.ProductInput(
                         "Mixed Variant Product",
                         "cat-1",
@@ -257,6 +259,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 MERCHANT_ID,
                 ACTOR_ID,
                 "prod-100",
+                null,
                 new UpdateSellableProductInput.ProductInput(
                         "Classic Tee Updated",
                         "cat-1",
@@ -505,6 +508,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 MERCHANT_ID,
                 ACTOR_ID,
                 "prod-100",
+                null,
                 new UpdateSellableProductInput.ProductInput(
                         "Classic Tee",
                         "cat-1",
@@ -528,6 +532,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 MERCHANT_ID,
                 ACTOR_ID,
                 "prod-100",
+                null,
                 validProduct,
                 List.of(),
                 List.of(),
@@ -547,6 +552,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 MERCHANT_ID,
                 ACTOR_ID,
                 "prod-100",
+                null,
                 validProduct,
                 List.of(new UpdateSellableProductInput.PricingLineInput(
                         "SKU-1",
@@ -572,6 +578,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 MERCHANT_ID,
                 ACTOR_ID,
                 "prod-100",
+                null,
                 validProduct,
                 List.of(),
                 List.of(),
@@ -591,6 +598,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 MERCHANT_ID,
                 ACTOR_ID,
                 "prod-100",
+                null,
                 new UpdateSellableProductInput.ProductInput(
                         "Classic Tee Updated",
                         "cat-1",
@@ -819,6 +827,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 MERCHANT_ID,
                 ACTOR_ID,
                 "prod-100",
+                null,
                 new UpdateSellableProductInput.ProductInput(
                         "Classic Tee Updated",
                         "cat-1",

@@ -21,6 +21,13 @@ public class ProductMedia extends Entity<Id> {
         this.rank = rank;
     }
 
+    public ProductMedia withRank(int nextRank) {
+        if (this.rank == nextRank) {
+            return this;
+        }
+        return new ProductMedia(getId(), storageKey, url, contentType, nextRank);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;

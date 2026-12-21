@@ -164,8 +164,14 @@ public class SellerProductCommandService {
         return setVariantMediaMapper.toResponse(result);
     }
 
-    public ProductModerationResponse moderateProduct(String productIdStr, String action, String reason) {
-        ModerateSellerProductCommand command = moderateProductMapper.toCommand(productIdStr, action, reason);
+    public ProductModerationResponse moderateProduct(
+            String merchantIdStr,
+            String productIdStr,
+            String action,
+            String reason,
+            String targetStatus) {
+        ModerateSellerProductCommand command = moderateProductMapper.toCommand(
+                merchantIdStr, productIdStr, action, reason, targetStatus);
         ProductModerationOutboundResult result = commandBus.dispatch(command);
         return moderateProductMapper.toResponse(result);
     }

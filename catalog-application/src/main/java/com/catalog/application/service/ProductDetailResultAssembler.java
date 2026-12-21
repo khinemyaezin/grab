@@ -59,6 +59,7 @@ public class ProductDetailResultAssembler {
                 product.listingCondition(),
                 product.status().name(),
                 product.slug(),
+                product.version(),
                 mapDescriptions(product.descriptions()),
                 productMediaConverter.toGetProductMediasFromViews(product.medias()),
                 variants,
@@ -130,6 +131,7 @@ public class ProductDetailResultAssembler {
                     matrixKey,
                     variations,
                     variant.manageInventory(),
+                    variant.version(),
                     variant.mediaIds(),
                     variant.thumbnailMediaId(),
                     publications

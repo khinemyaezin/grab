@@ -11,6 +11,7 @@ public record CatalogProductHttpResponse(
         String condition,
         String status,
         String slug,
+        long version,
         List<Description> descriptions,
         List<Media> medias,
         List<CatalogVariantHttpResponse> variants,

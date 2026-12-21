@@ -9,6 +9,7 @@ public record GetProductResult(
         String condition,
         String status,
         String slug,
+        long version,
         List<Description> descriptions,
         List<Media> medias,
         List<Variant> variants,
@@ -42,6 +43,7 @@ public record GetProductResult(
             String matrixKey,
             List<Variation> variations,
             boolean manageInventory,
+            long version,
             List<String> mediaIds,
             String thumbnailMediaId,
             List<Publication> publications

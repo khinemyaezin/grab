@@ -14,6 +14,7 @@ public record UpdateSellableProductInput(
         String merchantId,
         String actorId,
         String productId,
+        Long expectedProductVersion,
         ProductInput product,
         List<PricingLineInput> pricingLines,
         List<InventorySyncLineInput> inventoryLines,

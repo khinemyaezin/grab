@@ -21,8 +21,6 @@ import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort
 import com.grab.service.sellerbff.port.outbound.SellerProductCatalogOutboundPort.VariationMatrixOutboundResult;
 import com.grab.framework.cqrs.query.QueryBus;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
-import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -40,8 +38,6 @@ public class SellerProductQueryService {
     private final SearchSellerProductsMapper searchProductsMapper;
     private final GetSellerVariantMapper getVariantMapper;
     private final GenerateVariationMatrixMapper generateVariationMatrixMapper;
-    @Value("${grab.seller-oidc.issuer:}")
-    private String oidcIssuer;
 
     public SellerProductQueryService(
             @Qualifier("sellerQueryBus") QueryBus queryBus,
@@ -64,15 +60,10 @@ public class SellerProductQueryService {
         return result.map(getProductMapper::toResponse);
     }
 
-    public Optional<ProductResponse> getProductBySlug(String slug, SellerSecurityPrincipal principal) {
-        GetSellerProductBySlugQuery query = getProductBySlugMapper.toQuery(slug);
+    public Optional<ProductResponse> getProductBySlug(String merchantIdStr, String slug) {
+        GetSellerProductBySlugQuery query = getProductBySlugMapper.toQuery(merchantIdStr, slug);
         Optional<ProductOutboundResult> result = queryBus.dispatch(query);
-        Optional<ProductResponse> product = result.map(getProductBySlugMapper::toResponse);
-        if (principal != null && oidcIssuer.equals(principal.actor().issuer())) {
-            String scope = principal.requiredScopeId();
-            return product.flatMap(found -> getProduct(scope, found.id()));
-        }
-        return product;
+        return result.map(getProductBySlugMapper::toResponse);
     }
 
     public Page<ProductSummaryResponse> searchProducts(

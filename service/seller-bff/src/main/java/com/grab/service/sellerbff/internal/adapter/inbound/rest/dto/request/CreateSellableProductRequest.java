@@ -25,7 +25,7 @@ public record CreateSellableProductRequest(
             @NotBlank String name,
             @NotBlank String categoryId,
             @NotBlank String condition,
-            @NotBlank String slug,
+            String slug,
             String status,
             @NotEmpty @Valid List<VariantPayload> variants
     ) {}

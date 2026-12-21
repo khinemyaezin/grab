@@ -9,6 +9,7 @@ import com.catalog.application.model.read.ProductDetailView;
 import com.catalog.application.port.outbound.CategoryQueryPort;
 import com.catalog.application.port.outbound.ProductQueryPort;
 import com.catalog.domain.exception.CatalogDomainError;
+import com.catalog.domain.exception.CatalogDomainValidationException;
 import com.catalog.domain.valueobject.ProductStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,12 +47,12 @@ class AssertProductUpdatableServiceTest {
     @Test
     void execute_validDraftToActiveTransition_returnsCurrentStatusAndActiveVariants() {
         ProductDetailView product = productWithStatus(ProductStatus.DRAFT);
-        CategoryView category = new CategoryView(CATEGORY_ID, "Apparel", null, true, true, true);
+        CategoryView category = new CategoryView(CATEGORY_ID, "Apparel", null, true, true, true, true);
         when(productQueryPort.findDetailByIdAndMerchantId(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(product));
         when(categoryQueryPort.findViewByIds(List.of(CATEGORY_ID))).thenReturn(List.of(category));
 
         AssertProductUpdatableResult result = service.execute(
-                new AssertProductUpdatableQuery(MERCHANT_ID, PRODUCT_ID, CATEGORY_ID, "ACTIVE")
+                new AssertProductUpdatableQuery(MERCHANT_ID, PRODUCT_ID, CATEGORY_ID, "ACTIVE", null)
         );
 
         assertThat(result.productId()).isEqualTo(PRODUCT_ID);
@@ -71,7 +72,8 @@ class AssertProductUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 CATEGORY_ID,
-                "ACTIVE"
+                "ACTIVE",
+                null
         );
 
         assertThatThrownBy(() -> service.execute(query))
@@ -92,7 +94,8 @@ class AssertProductUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 CATEGORY_ID,
-                "ACTIVE"
+                "ACTIVE",
+                null
         );
 
         assertThatThrownBy(() -> service.execute(query))
@@ -106,7 +109,7 @@ class AssertProductUpdatableServiceTest {
     @Test
     void execute_listingProhibitedCategory_throwsCategoryListingProhibited() {
         ProductDetailView product = productWithStatus(ProductStatus.DRAFT);
-        CategoryView prohibited = new CategoryView(CATEGORY_ID, "Restricted", null, true, false, false);
+        CategoryView prohibited = new CategoryView(CATEGORY_ID, "Restricted", null, true, false, false, true);
         when(productQueryPort.findDetailByIdAndMerchantId(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(product));
         when(categoryQueryPort.findViewByIds(List.of(CATEGORY_ID))).thenReturn(List.of(prohibited));
 
@@ -114,7 +117,8 @@ class AssertProductUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 CATEGORY_ID,
-                "ACTIVE"
+                "ACTIVE",
+                null
         );
 
         assertThatThrownBy(() -> service.execute(query))
@@ -129,7 +133,7 @@ class AssertProductUpdatableServiceTest {
     @Test
     void execute_illegalStatusTransitionActiveToDraft_throwsInvalidProductStatusTransition() {
         ProductDetailView product = productWithStatus(ProductStatus.ACTIVE);
-        CategoryView category = new CategoryView(CATEGORY_ID, "Apparel", null, true, true, true);
+        CategoryView category = new CategoryView(CATEGORY_ID, "Apparel", null, true, true, true, true);
         when(productQueryPort.findDetailByIdAndMerchantId(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(product));
         when(categoryQueryPort.findViewByIds(List.of(CATEGORY_ID))).thenReturn(List.of(category));
 
@@ -137,7 +141,8 @@ class AssertProductUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 CATEGORY_ID,
-                "DRAFT"
+                "DRAFT",
+                null
         );
 
         assertThatThrownBy(() -> service.execute(query))
@@ -152,7 +157,7 @@ class AssertProductUpdatableServiceTest {
     @Test
     void execute_invalidStatusEnum_throwsInvalidEnumValue() {
         ProductDetailView product = productWithStatus(ProductStatus.DRAFT);
-        CategoryView category = new CategoryView(CATEGORY_ID, "Apparel", null, true, true, true);
+        CategoryView category = new CategoryView(CATEGORY_ID, "Apparel", null, true, true, true, true);
         when(productQueryPort.findDetailByIdAndMerchantId(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(product));
         when(categoryQueryPort.findViewByIds(List.of(CATEGORY_ID))).thenReturn(List.of(category));
 
@@ -160,7 +165,8 @@ class AssertProductUpdatableServiceTest {
                 MERCHANT_ID,
                 PRODUCT_ID,
                 CATEGORY_ID,
-                "UNKNOWN"
+                "UNKNOWN",
+                null
         );
 
         assertThatThrownBy(() -> service.execute(query))
@@ -169,6 +175,46 @@ class AssertProductUpdatableServiceTest {
                     CatalogServiceException catalogEx = (CatalogServiceException) ex;
                     assertThat(catalogEx.getMessageSource()).isInstanceOf(CatalogServiceError.InvalidEnumValue.class);
                 });
+    }
+
+    @Test
+    void execute_nonLeafCategory_throwsCategoryNotLeaf() {
+        ProductDetailView product = productWithStatus(ProductStatus.DRAFT);
+        CategoryView nonLeaf = new CategoryView(CATEGORY_ID, "Clothing", null, true, true, true, false);
+        when(productQueryPort.findDetailByIdAndMerchantId(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(product));
+        when(categoryQueryPort.findViewByIds(List.of(CATEGORY_ID))).thenReturn(List.of(nonLeaf));
+
+        AssertProductUpdatableQuery query = new AssertProductUpdatableQuery(
+                MERCHANT_ID,
+                PRODUCT_ID,
+                CATEGORY_ID,
+                "ACTIVE",
+                null
+        );
+
+        assertThatThrownBy(() -> service.execute(query))
+                .isInstanceOf(CatalogDomainValidationException.class)
+                .satisfies(ex -> assertThat(((CatalogDomainValidationException) ex).getMessageSource())
+                        .isInstanceOf(CatalogDomainError.CategoryNotLeaf.class));
+    }
+
+    @Test
+    void execute_staleProductVersion_throwsConcurrentModification() {
+        ProductDetailView product = productWithStatus(ProductStatus.DRAFT);
+        when(productQueryPort.findDetailByIdAndMerchantId(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(product));
+
+        AssertProductUpdatableQuery query = new AssertProductUpdatableQuery(
+                MERCHANT_ID,
+                PRODUCT_ID,
+                CATEGORY_ID,
+                "ACTIVE",
+                99L
+        );
+
+        assertThatThrownBy(() -> service.execute(query))
+                .isInstanceOf(CatalogDomainValidationException.class)
+                .satisfies(ex -> assertThat(((CatalogDomainValidationException) ex).getMessageSource())
+                        .isInstanceOf(CatalogDomainError.ConcurrentModification.class));
     }
 
     private static ProductDetailView productWithStatus(ProductStatus status) {
@@ -181,12 +227,13 @@ class AssertProductUpdatableServiceTest {
                 "NEW",
                 CATEGORY_ID,
                 false,
+                0L,
                 List.of(),
                 List.of(),
                 List.of(
-                        new ProductDetailView.VariantView("var-1", "SKU-1", "ACTIVE", true, List.of(), null, List.of()),
-                        new ProductDetailView.VariantView("var-2", "SKU-2", "ACTIVE", false, List.of(), null, List.of()),
-                        new ProductDetailView.VariantView("var-del", "SKU-DEL", "DELETED", true, List.of(), null, List.of())
+                        new ProductDetailView.VariantView("var-1", "SKU-1", "ACTIVE", true, 0L, List.of(), null, List.of()),
+                        new ProductDetailView.VariantView("var-2", "SKU-2", "ACTIVE", false, 0L, List.of(), null, List.of()),
+                        new ProductDetailView.VariantView("var-del", "SKU-DEL", "DELETED", true, 0L, List.of(), null, List.of())
                 )
         );
     }

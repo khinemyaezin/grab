@@ -20,6 +20,7 @@ public abstract class UpdateSellerProductMapper {
     @Mapping(target = "categoryId", source = "request.categoryId")
     @Mapping(target = "condition", source = "request.condition")
     @Mapping(target = "slug", source = "request.slug")
+    @Mapping(target = "expectedProductVersion", source = "request.expectedProductVersion")
     public abstract UpdateSellerProductCommand toCommand(String merchantId, String productId, UpdateProductRequest request);
 
     public abstract ProductResponse toResponse(ProductOutboundResult result);

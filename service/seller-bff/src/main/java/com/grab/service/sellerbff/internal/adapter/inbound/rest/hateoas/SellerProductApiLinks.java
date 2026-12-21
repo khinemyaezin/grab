@@ -90,17 +90,17 @@ public final class SellerProductApiLinks {
     }
 
     public static Link publishProduct(String productId) {
-        return linkTo(methodOn(SellerProductController.class).publishProduct(productId))
+        return linkTo(methodOn(SellerProductController.class).publishProduct(productId, null))
                 .withRel("publish-product");
     }
 
     public static Link suspendProduct(String productId) {
-        return linkTo(methodOn(SellerProductController.class).suspendProduct(productId))
+        return linkTo(methodOn(SellerProductController.class).suspendProduct(productId, null))
                 .withRel("suspend-product");
     }
 
     public static Link restoreProduct(String productId) {
-        return linkTo(methodOn(SellerProductController.class).restoreProduct(productId))
+        return linkTo(methodOn(SellerProductController.class).restoreProduct(productId, null, null))
                 .withRel("restore-product");
     }
 

@@ -29,7 +29,8 @@ public interface CategoryJpaRepo extends EntityRepository<CategoryEntity, Long>,
                 p.uuid,
                 c.active,
                 c.listingAllowed,
-                c.c2cAllowed
+                c.c2cAllowed,
+                (c.rgt - c.lft = 1)
             )
             from CategoryEntity c
             left join CategoryEntity p on p.lft < c.lft and p.rgt > c.rgt and p.depth = c.depth - 1

@@ -8,6 +8,9 @@ import com.catalog.application.model.read.ProductDetailView;
 import com.catalog.application.model.read.ProductPublicationView;
 import com.catalog.application.port.inbound.AssertVariantUpdatableUseCase;
 import com.catalog.application.port.outbound.ProductQueryPort;
+import com.catalog.domain.exception.CatalogDomainError;
+import com.catalog.domain.exception.CatalogDomainValidationException;
+import com.catalog.domain.valueobject.Sku;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,9 +38,23 @@ public class AssertVariantUpdatableService implements AssertVariantUpdatableUseC
                         new CatalogServiceError.ProductNotFound(productId)
                 ));
 
+        if (query.expectedProductVersion() != null && query.expectedProductVersion() != product.version()) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.ConcurrentModification("Product", productId),
+                    "Product was modified concurrently."
+            );
+        }
+
         ProductDetailView.VariantView variant = findVariant(product.variants(), variantId);
         if (variant == null) {
             throw new CatalogServiceException(new CatalogServiceError.VariantNotFound(variantId));
+        }
+
+        if (query.expectedVariantVersion() != null && query.expectedVariantVersion() != variant.version()) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.ConcurrentModification("ProductVariant", variantId),
+                    "Product variant was modified concurrently."
+            );
         }
 
         if (!STATUS_ACTIVE.equalsIgnoreCase(variant.status())) {
@@ -46,10 +63,14 @@ public class AssertVariantUpdatableService implements AssertVariantUpdatableUseC
 
         String currentSku = variant.sku();
         String targetSku = query.targetSku();
-        if (targetSku != null && !targetSku.isBlank() && !currentSku.equalsIgnoreCase(targetSku)) {
-            boolean skuTaken = productQueryPort.isSkuTaken(merchantId, targetSku, variantId);
-            if (skuTaken) {
-                throw new CatalogServiceException(new CatalogServiceError.SkuAlreadyExists(targetSku));
+        if (targetSku != null && !targetSku.isBlank()) {
+            Sku normalizedTargetSku = Sku.of(targetSku);
+            Sku normalizedCurrentSku = Sku.of(currentSku);
+            if (!normalizedCurrentSku.sameAs(normalizedTargetSku)) {
+                boolean skuTaken = productQueryPort.isSkuTaken(merchantId, normalizedTargetSku.value(), variantId);
+                if (skuTaken) {
+                    throw new CatalogServiceException(new CatalogServiceError.SkuAlreadyExists(normalizedTargetSku.value()));
+                }
             }
         }
 

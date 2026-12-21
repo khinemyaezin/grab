@@ -20,7 +20,7 @@ public class GetSellerProductBySlugQueryHandler
 
     @Override
     public Optional<ProductOutboundResult> handle(GetSellerProductBySlugQuery query) {
-        return outboundPort.findProductBySlug(query.slug());
+        return outboundPort.findProductBySlug(query.merchantId(), query.slug());
     }
 
     @Override

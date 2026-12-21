@@ -4,5 +4,7 @@ public record UpdateProductHttpRequest(
         String name,
         String categoryId,
         String condition,
-        String slug
-) {}
+        String slug,
+        Long expectedProductVersion
+) {
+}

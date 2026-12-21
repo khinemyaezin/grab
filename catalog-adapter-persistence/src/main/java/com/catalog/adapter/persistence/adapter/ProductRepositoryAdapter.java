@@ -76,9 +76,10 @@ public class ProductRepositoryAdapter implements ProductRepository {
     }
 
     @Override
-    public Optional<Product> findBySlug(String slug) {
-        log.debug("Loading product by slug={}", slug);
-        return executor.query("Product", () -> productJpaRepo.findBySlug(slug)
+    public Optional<Product> findByMerchantIdAndSlug(Id merchantId, String slug) {
+        log.debug("Loading product by merchantId={}, slug={}", merchantId.getValue(), slug);
+        return executor.query("Product", () -> productJpaRepo
+                .findByMerchantIdAndSlug(merchantId.getValue(), slug)
                 .map(productJpaAssembler::toFullDomainGraph));
     }
 
@@ -114,8 +115,8 @@ public class ProductRepositoryAdapter implements ProductRepository {
     }
 
     @Override
-    public Optional<Integer> findMaxSlugSuffix(String baseSlug) {
-        log.debug("Loading max slug suffix for baseSlug={}", baseSlug);
-        return executor.query("Product", () -> productJpaRepo.findMaxSlugSuffix(baseSlug));
+    public Optional<Integer> findMaxSlugSuffix(Id merchantId, String baseSlug) {
+        log.debug("Loading max slug suffix for merchantId={}, baseSlug={}", merchantId.getValue(), baseSlug);
+        return executor.query("Product", () -> productJpaRepo.findMaxSlugSuffix(merchantId.getValue(), baseSlug));
     }
 }

@@ -11,6 +11,7 @@ import java.util.List;
 
 public record UpdateSellableProductRequest(
         @NotBlank String productId,
+        Long expectedProductVersion,
         @NotNull @Valid ProductPayload product,
         @Valid List<PricingLinePayload> pricingLines,
         @Valid List<InventoryLinePayload> inventoryLines,
@@ -25,7 +26,7 @@ public record UpdateSellableProductRequest(
             @NotBlank String name,
             @NotBlank String categoryId,
             @NotBlank String condition,
-            @NotBlank String slug,
+            String slug,
             String status,
             @Valid VariantSyncPayload variantSync
     ) {}

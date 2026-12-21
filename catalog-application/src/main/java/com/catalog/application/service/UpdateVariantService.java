@@ -4,8 +4,11 @@ import com.catalog.application.port.inbound.UpdateVariantUseCase;
 
 import com.catalog.domain.aggregate.Product;
 import com.catalog.domain.aggregate.ProductVariant;
+import com.catalog.domain.exception.CatalogDomainError;
+import com.catalog.domain.exception.CatalogDomainValidationException;
 import com.catalog.domain.port.outbound.ProductRepository;
 import com.catalog.domain.valueobject.ProductVariantStatus;
+import com.catalog.domain.valueobject.Sku;
 import com.grab.framework.id.Id;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
@@ -34,11 +37,24 @@ public class UpdateVariantService implements UpdateVariantUseCase {
         }
 
         Product product = hasProduct.get();
+        if (command.expectedProductVersion() != null && command.expectedProductVersion() != product.getVersion()) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.ConcurrentModification("Product", product.getId().getValue()),
+                    "Product was modified concurrently."
+            );
+        }
 
         ProductVariant existing = product.findVariantById(command.variantId())
                 .orElseThrow(() -> new CatalogServiceException(
                         new CatalogServiceError.VariantNotFound(command.variantId().getValue())
                 ));
+
+        if (command.expectedVariantVersion() != null && command.expectedVariantVersion() != existing.getVersion()) {
+            throw new CatalogDomainValidationException(
+                    new CatalogDomainError.ConcurrentModification("ProductVariant", existing.getId().getValue()),
+                    "Product variant was modified concurrently."
+            );
+        }
 
         if (existing.isDeleted()) {
             throw new CatalogServiceException(
@@ -48,9 +64,10 @@ public class UpdateVariantService implements UpdateVariantUseCase {
 
         String previousSku = existing.getSku();
         boolean previousManageInventory = existing.isManageInventory();
+        Sku targetSku = Sku.of(command.sku());
 
-        if (!previousSku.equalsIgnoreCase(command.sku())) {
-            validateSkuAvailability(command.merchantId(), command.sku(), command.variantId().getValue());
+        if (!existing.getSkuValue().sameAs(targetSku)) {
+            validateSkuAvailability(command.merchantId(), targetSku.value(), command.variantId().getValue());
         }
 
         Boolean requestedManageInventory = command.manageInventory();
@@ -62,12 +79,13 @@ public class UpdateVariantService implements UpdateVariantUseCase {
                 : ProductVariantStatus.DELETED;
         ProductVariant updated = new ProductVariant(
                 existing.getId(),
-                command.sku(),
+                targetSku.value(),
                 status,
                 existing.getVariations().stream().toList(),
                 manageInventory,
                 existing.getMediaIds(),
-                existing.getThumbnailMediaId()
+                existing.getThumbnailMediaId(),
+                existing.getVersion()
         );
 
         boolean ok = product.updateVariant(existing, updated);

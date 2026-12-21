@@ -7,6 +7,7 @@ public record UpdateProductRequest(
         String categoryId,
         String condition,
         String slug,
+        Long expectedProductVersion,
         VariantSync variantSync
 ) {
     public enum VariantSyncIntent {
@@ -19,7 +20,8 @@ public record UpdateProductRequest(
             VariantSyncIntent intent,
             List<Variant> overrides,
             List<VariantType> variantTypes
-    ) {}
+    ) {
+    }
 
     public record Variant(
             String sku,
@@ -27,23 +29,23 @@ public record UpdateProductRequest(
             List<Variation> variations,
             Boolean manageInventory
     ) {
-        public Variant(String sku, String matrixKey, List<Variation> variations) {
-            this(sku, matrixKey, variations, null);
-        }
     }
 
     public record Variation(
             String typeId,
             String optionId
-    ) {}
+    ) {
+    }
 
     public record VariantType(
             String typeId,
             List<VariantOption> options
-    ) {}
+    ) {
+    }
 
     public record VariantOption(
             String optionId,
             String optionName
-    ) {}
+    ) {
+    }
 }

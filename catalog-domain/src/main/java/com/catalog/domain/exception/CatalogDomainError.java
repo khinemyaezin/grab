@@ -19,6 +19,14 @@ public sealed interface CatalogDomainError extends MessageSource permits
         CatalogDomainError.VariantOptionTypeMismatch,
         CatalogDomainError.DuplicateCategoryVariantTypeLink,
         CatalogDomainError.DuplicateSKU,
+        CatalogDomainError.DuplicateVariantCombination,
+        CatalogDomainError.CategoryNotLeaf,
+        CatalogDomainError.InvalidSku,
+        CatalogDomainError.InvalidProductTitle,
+        CatalogDomainError.InvalidProductSlug,
+        CatalogDomainError.InvalidRestoreTargetStatus,
+        CatalogDomainError.InvalidProductStatusFilter,
+        CatalogDomainError.ConcurrentModification,
         CatalogDomainError.DuplicateProductMedia,
         CatalogDomainError.VariantMediaNotOwnedByProduct,
         CatalogDomainError.VariantNotFound,
@@ -335,6 +343,145 @@ public sealed interface CatalogDomainError extends MessageSource permits
         @Override
         public Map<String, Object> args() {
             return Map.of("currentStatus", currentStatus);
+        }
+    }
+
+    record DuplicateVariantCombination() implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.CONFLICT;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.duplicate_variant_combination";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of();
+        }
+    }
+
+    record CategoryNotLeaf(String categoryId) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BUSINESS_RULE;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.category_not_leaf";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("categoryId", categoryId);
+        }
+    }
+
+    record InvalidSku(String sku) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.invalid_sku";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("sku", sku);
+        }
+    }
+
+    record InvalidProductTitle() implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.invalid_product_title";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of();
+        }
+    }
+
+    record InvalidProductSlug(String slug) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.invalid_product_slug";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("slug", slug);
+        }
+    }
+
+    record InvalidRestoreTargetStatus(String targetStatus) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BUSINESS_RULE;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.invalid_restore_target_status";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("targetStatus", targetStatus);
+        }
+    }
+
+    record InvalidProductStatusFilter(String status) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.invalid_product_status_filter";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("status", status);
+        }
+    }
+
+    record ConcurrentModification(String resourceType, String resourceId) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.CONFLICT;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.concurrent_modification";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of(
+                    "resourceType", resourceType,
+                    "resourceId", resourceId
+            );
         }
     }
 }

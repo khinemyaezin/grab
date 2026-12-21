@@ -92,13 +92,16 @@ public class CategoryQueryAdapter implements CategoryQueryPort {
     }
 
     private CategoryView toCategoryView(CategoryEntity entity, String parentId) {
+        boolean leaf = entity.getLft() == null || entity.getRgt() == null
+                || (entity.getRgt() - entity.getLft() == 1);
         return new CategoryView(
                 entity.getUuid(),
                 entity.getName(),
                 parentId,
                 Boolean.TRUE.equals(entity.getActive()),
                 Boolean.TRUE.equals(entity.getListingAllowed()),
-                Boolean.TRUE.equals(entity.getC2cAllowed())
+                Boolean.TRUE.equals(entity.getC2cAllowed()),
+                leaf
         );
     }
 }

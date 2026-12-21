@@ -25,6 +25,7 @@ public class DescriptionSuperEntity implements Serializable {
     @Column(length = 100)
     private String title;
 
+    @Column(columnDefinition = "TEXT")
     private String description;
 
     @Override

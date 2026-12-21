@@ -31,10 +31,14 @@ public abstract class StartUpdateProductVariantWorkflowMapper {
     @Mapping(target = "actorId", source = "actorId")
     @Mapping(target = "productId", source = "request.productId")
     @Mapping(target = "variantId", source = "request.variantId")
+    @Mapping(target = "expectedProductVersion", source = "request.expectedProductVersion")
+    @Mapping(target = "expectedVariantVersion", source = "request.expectedVariantVersion")
     @Mapping(target = "sku", source = "request.sku")
     @Mapping(target = "manageInventory", source = "request.manageInventory")
     @Mapping(target = "price", source = "request.price")
     @Mapping(target = "inventoryLines", source = "request.inventoryLines")
+    @Mapping(target = "publishSalesChannelIds", source = "request.publishSalesChannelIds")
+    @Mapping(target = "unpublishSalesChannelIds", source = "request.unpublishSalesChannelIds")
     protected abstract UpdateProductVariantInput toWorkflowInput(
             String merchantId,
             String actorId,

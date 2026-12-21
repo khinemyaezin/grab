@@ -6,6 +6,7 @@ public record CategoryView(
         String parentId,
         boolean active,
         boolean listingAllowed,
-        boolean c2cAllowed
+        boolean c2cAllowed,
+        boolean leaf
 ) {
 }

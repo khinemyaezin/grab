@@ -15,7 +15,7 @@ public interface ProductRepository {
 
     Optional<Product> find(Id productId, Id merchantId);
 
-    Optional<Product> findBySlug(String slug);
+    Optional<Product> findByMerchantIdAndSlug(Id merchantId, String slug);
 
     boolean isSlugTaken(Id merchantId, String slug, String excludeProductUuid);
 
@@ -23,5 +23,5 @@ public interface ProductRepository {
 
     boolean existsByCategoryIds(Collection<Id> categoryIds);
 
-    Optional<Integer> findMaxSlugSuffix(String baseSlug);
+    Optional<Integer> findMaxSlugSuffix(Id merchantId, String baseSlug);
 }

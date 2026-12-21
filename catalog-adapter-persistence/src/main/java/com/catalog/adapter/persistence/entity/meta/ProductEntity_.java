@@ -25,6 +25,7 @@ public class ProductEntity_ {
     public static volatile SingularAttribute<ProductEntity, String> status;
     public static volatile SingularAttribute<ProductEntity, String> slug;
     public static volatile SingularAttribute<ProductEntity, Boolean> featured;
+    public static volatile SingularAttribute<ProductEntity, Long> version;
     public static volatile SingularAttribute<ProductEntity, Instant> createdAt;
     public static volatile SingularAttribute<ProductEntity, Instant> updatedAt;
 
@@ -40,6 +41,7 @@ public class ProductEntity_ {
     public static final String STATUS = "status";
     public static final String SLUG = "slug";
     public static final String FEATURED = "featured";
+    public static final String VERSION = "version";
     public static final String CREATED_AT = "createdAt";
     public static final String UPDATED_AT = "updatedAt";
 }

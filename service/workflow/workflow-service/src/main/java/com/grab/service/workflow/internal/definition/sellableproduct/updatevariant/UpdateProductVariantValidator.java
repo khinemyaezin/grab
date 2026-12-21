@@ -32,6 +32,36 @@ final class UpdateProductVariantValidator {
         requireNonBlank(input.sku(), "sku");
         validatePrice(input.price());
         validateInventoryLines(input.inventoryLines());
+        validateChannelChanges(input.publishSalesChannelIds(), input.unpublishSalesChannelIds());
+    }
+
+    private static void validateChannelChanges(
+            List<String> publishSalesChannelIds,
+            List<String> unpublishSalesChannelIds
+    ) {
+        Set<String> publishSet = validateChannelList(publishSalesChannelIds, "publishSalesChannelIds");
+        Set<String> unpublishSet = validateChannelList(unpublishSalesChannelIds, "unpublishSalesChannelIds");
+        for (String channelId : publishSet) {
+            if (unpublishSet.contains(channelId)) {
+                throw new IllegalArgumentException("Channel cannot be both published and unpublished: " + channelId);
+            }
+        }
+    }
+
+    private static Set<String> validateChannelList(List<String> channelIds, String fieldName) {
+        if (channelIds == null) {
+            return Set.of();
+        }
+        requireBatchLimit(channelIds.size(), fieldName);
+        Set<String> seen = new HashSet<>();
+        for (String channelId : channelIds) {
+            String trimmed = requireNonBlank(channelId, fieldName + "[]").trim();
+            boolean added = seen.add(trimmed);
+            if (!added) {
+                throw new IllegalArgumentException("Duplicate channel in " + fieldName + ": " + trimmed);
+            }
+        }
+        return seen;
     }
 
     private static void validatePrice(UpdateProductVariantInput.PriceInput price) {

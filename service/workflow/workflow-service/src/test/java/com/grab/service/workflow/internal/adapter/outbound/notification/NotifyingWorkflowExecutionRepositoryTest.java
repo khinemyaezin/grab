@@ -392,6 +392,7 @@ class NotifyingWorkflowExecutionRepositoryTest {
                 "merchant-1",
                 actorId,
                 "prod-1",
+                null,
                 product,
                 List.of(),
                 List.of(),
@@ -408,9 +409,13 @@ class NotifyingWorkflowExecutionRepositoryTest {
                 actorId,
                 "prod-1",
                 "var-1",
+                null,
+                null,
                 "SKU-1",
                 true,
                 null,
+                List.of(),
+                List.of(),
                 List.of()
         );
     }

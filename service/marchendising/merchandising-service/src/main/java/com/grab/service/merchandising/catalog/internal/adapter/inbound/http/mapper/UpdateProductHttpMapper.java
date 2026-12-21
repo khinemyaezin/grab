@@ -23,6 +23,8 @@ public abstract class UpdateProductHttpMapper {
     @Mapping(target = "slug", source = "request.slug")
     @Mapping(target = "variantSync", expression = "java(null)")
     @Mapping(target = "status", expression = "java(null)")
+    @Mapping(target = "deferVariantDeletion", constant = "false")
+    @Mapping(target = "expectedProductVersion", source = "request.expectedProductVersion")
     public abstract UpdateProductCommand toCommand(String merchantId, String productId, UpdateProductHttpRequest request);
 
     public CatalogProductHttpResponse toResponse(UpdateProductResult result) {
@@ -35,10 +37,12 @@ public abstract class UpdateProductHttpMapper {
                         v.variantId(),
                         result.productId(),
                         result.name(),
+                        0L,
                         v.sku(),
                         result.status(),
                         null,
                         false,
+                        0L,
                         List.of(),
                         List.of(),
                         null,
@@ -59,6 +63,7 @@ public abstract class UpdateProductHttpMapper {
                 result.condition(),
                 result.status(),
                 result.slug(),
+                0L,
                 List.of(),
                 List.of(),
                 variants,

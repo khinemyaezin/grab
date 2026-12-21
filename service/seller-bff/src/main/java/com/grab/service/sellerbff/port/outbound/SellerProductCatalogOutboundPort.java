@@ -19,7 +19,7 @@ public interface SellerProductCatalogOutboundPort {
 
     Optional<ProductOutboundResult> findProductById(Id merchantId, Id productId);
 
-    Optional<ProductOutboundResult> findProductBySlug(String slug);
+    Optional<ProductOutboundResult> findProductBySlug(Id merchantId, String slug);
 
     ProductSummaryPageOutboundResult searchProducts(ProductSearchCriteriaRecord criteria);
 
@@ -66,7 +66,8 @@ public interface SellerProductCatalogOutboundPort {
             String name,
             Id categoryId,
             String condition,
-            String slug
+            String slug,
+            Long expectedProductVersion
     ) {}
 
     record ProductSearchCriteriaRecord(
@@ -139,9 +140,11 @@ public interface SellerProductCatalogOutboundPort {
     ) {}
 
     record ModerateProductRecord(
+            Id merchantId,
             Id productId,
             String action,
-            String reason
+            String reason,
+            String targetStatus
     ) {}
 
     record ProductModerationOutboundResult(
@@ -205,6 +208,7 @@ public interface SellerProductCatalogOutboundPort {
             String condition,
             String status,
             String slug,
+            long version,
             List<DescriptionOutboundResult> descriptions,
             List<MediaOutboundResult> medias,
             List<VariantOutboundResult> variants,
@@ -247,10 +251,12 @@ public interface SellerProductCatalogOutboundPort {
             String variantId,
             String productId,
             String productName,
+            long productVersion,
             String sku,
             String status,
             String matrixKey,
             boolean manageInventory,
+            long version,
             List<VariantVariationOutboundResult> variations,
             List<String> mediaIds,
             String thumbnailMediaId,
