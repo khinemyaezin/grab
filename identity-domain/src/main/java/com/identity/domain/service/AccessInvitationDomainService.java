@@ -124,7 +124,39 @@ public final class AccessInvitationDomainService {
         Objects.requireNonNull(actorScope, "actorScope is required");
         Objects.requireNonNull(hierarchy, "hierarchy is required");
         Instant requiredNow = Objects.requireNonNull(now, "now is required");
-        actorScope.requireEncompasses(invitation.getScope(), hierarchy);
+        AccessScope invitationScope = invitation.getScope();
+        actorScope.requireEncompasses(invitationScope, hierarchy);
         invitation.cancel(requiredNow);
+    }
+
+    public void declineInvitation(
+            AccessInvitation invitation,
+            User decliner,
+            Email declinerEmail,
+            Instant now
+    ) {
+        Objects.requireNonNull(invitation, "invitation is required");
+        Objects.requireNonNull(decliner, "decliner is required");
+        Instant requiredNow = Objects.requireNonNull(now, "now is required");
+        Email effectiveEmail = declinerEmail != null ? declinerEmail : decliner.getEmail();
+        Id declinerId = decliner.getId();
+        invitation.decline(declinerId, effectiveEmail, requiredNow);
+    }
+
+    public void resendInvitation(
+            AccessInvitation invitation,
+            AccessScope actorScope,
+            ScopeHierarchy hierarchy,
+            String newTokenHash,
+            Instant newExpiresAt,
+            Instant now
+    ) {
+        Objects.requireNonNull(invitation, "invitation is required");
+        Objects.requireNonNull(actorScope, "actorScope is required");
+        Objects.requireNonNull(hierarchy, "hierarchy is required");
+        Instant requiredNow = Objects.requireNonNull(now, "now is required");
+        AccessScope invitationScope = invitation.getScope();
+        actorScope.requireEncompasses(invitationScope, hierarchy);
+        invitation.resend(newTokenHash, newExpiresAt, requiredNow);
     }
 }

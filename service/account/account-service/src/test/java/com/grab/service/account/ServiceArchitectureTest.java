@@ -98,7 +98,24 @@ class ServiceArchitectureTest {
     void inboundHttpAdaptersAndMappersAndQueryHandlers_mustRespectLayerBoundaries() {
         JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
         DomainServiceArchRules.inboundHttpAdaptersMustNotInjectRepositoriesHandlersOrUseCases().check(classes);
+        DomainServiceArchRules.httpAdaptersMustNotDependOnSqlException().check(classes);
         DomainServiceArchRules.httpMappersMustNotDependOnRepositoriesBusesOrServices().check(classes);
         DomainServiceArchRules.queryHandlersMustNotDependOnRepositories().check(classes);
+    }
+
+    @Test
+    void p1s1HttpAdapters_mustNotMixCommandAndQueryBuses() {
+        JavaClasses p1s1Adapters = ArchUnitSupport.importProductionClasses(PACKAGE)
+                .that(com.tngtech.archunit.base.DescribedPredicate.describe(
+                        "P1-S1 identity HTTP adapters",
+                        javaClass -> {
+                            String name = javaClass.getSimpleName();
+                            return name.startsWith("ScimUser")
+                                    || name.equals("SellerRegistrationHttpAdapter")
+                                    || name.equals("AccountAuthenticationHttpAdapter")
+                                    || name.equals("IdentitySelfAccessHttpAdapter");
+                        }
+                ));
+        DomainServiceArchRules.httpAdaptersMustNotMixCommandAndQueryBuses().check(p1s1Adapters);
     }
 }

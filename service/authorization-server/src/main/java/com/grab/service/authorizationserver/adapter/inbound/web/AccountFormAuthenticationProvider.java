@@ -1,7 +1,9 @@
 package com.grab.service.authorizationserver.adapter.inbound.web;
 
-import com.grab.service.authorizationserver.core.user.IamUser;
-import com.grab.service.authorizationserver.core.user.IamUserRepository;
+import com.grab.service.authorizationserver.application.port.inbound.AuthenticateAccountUseCase;
+import com.grab.service.authorizationserver.application.port.inbound.AuthenticateAccountUseCase.AuthenticatedAccount;
+import com.grab.service.authorizationserver.domain.exception.AuthorizationDomainError;
+import com.grab.service.authorizationserver.domain.exception.AuthorizationDomainException;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -10,27 +12,24 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 @Component
 public class AccountFormAuthenticationProvider implements AuthenticationProvider {
     private static final String LOGIN_VERSION = "ACCOUNT_LOGIN_VERSION_";
     private static final String LEGACY_LOGIN_VERSION = "SELLER_LOGIN_VERSION_";
 
-    private final IamUserRepository users;
-    private final PasswordEncoder passwordEncoder;
+    private final AuthenticateAccountUseCase authenticateAccountUseCase;
     private final MeterRegistry metrics;
 
-    public AccountFormAuthenticationProvider(IamUserRepository users,
-                                           PasswordEncoder passwordEncoder,
-                                           MeterRegistry metrics) {
-        this.users = users;
-        this.passwordEncoder = passwordEncoder;
+    public AccountFormAuthenticationProvider(
+            AuthenticateAccountUseCase authenticateAccountUseCase,
+            MeterRegistry metrics
+    ) {
+        this.authenticateAccountUseCase = authenticateAccountUseCase;
         this.metrics = metrics;
     }
 
@@ -39,32 +38,26 @@ public class AccountFormAuthenticationProvider implements AuthenticationProvider
         String identifier = authentication.getName();
         String password = (String) authentication.getCredentials();
 
-        Optional<IamUser> found = users.findByUsernameOrEmail(identifier);
-        if (found.isEmpty()) {
-            metrics.counter("authorization.oidc.login.denied").increment();
-            throw new BadCredentialsException("Invalid email or password");
-        }
-
-        IamUser user = found.get();
-        if (!user.enabled()) {
-            metrics.counter("authorization.oidc.login.disabled").increment();
-            throw new DisabledException("Account is disabled");
-        }
-
-        if (password == null || !passwordEncoder.matches(password, user.passwordHash())) {
+        AuthenticatedAccount account;
+        try {
+            account = authenticateAccountUseCase.authenticate(identifier, password);
+        } catch (AuthorizationDomainException exception) {
+            if (exception.getMessageSource() instanceof AuthorizationDomainError.AccountDisabled) {
+                metrics.counter("authorization.oidc.login.disabled").increment();
+                throw new DisabledException("Account is disabled");
+            }
             metrics.counter("authorization.oidc.login.denied").increment();
             throw new BadCredentialsException("Invalid email or password");
         }
 
         metrics.counter("authorization.oidc.login.succeeded").increment();
-        String version = LOGIN_VERSION + user.authenticationVersion();
+        String version = LOGIN_VERSION + account.authenticationVersion();
         List<SimpleGrantedAuthority> authorities = new ArrayList<>();
         authorities.add(new SimpleGrantedAuthority(version));
-        for (String auth : user.authorities()) {
+        for (String auth : account.authorities()) {
             authorities.add(new SimpleGrantedAuthority(auth));
         }
-
-        return UsernamePasswordAuthenticationToken.authenticated(user.id(), null, authorities);
+        return UsernamePasswordAuthenticationToken.authenticated(account.iamUserId(), null, authorities);
     }
 
     @Override

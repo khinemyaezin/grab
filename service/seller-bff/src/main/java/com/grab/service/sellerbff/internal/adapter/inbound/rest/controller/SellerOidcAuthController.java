@@ -1,6 +1,8 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.controller;
 
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.SellerAuthUrlResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.SellerCsrfResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.SellerLogoutResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerOidcAuthCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerOidcAuthQueryService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -10,7 +12,6 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.Map;
 import java.util.Objects;
 
 @RestController
@@ -47,9 +47,10 @@ public class SellerOidcAuthController {
     }
 
     @GetMapping("/register-url")
-    public ResponseEntity<EntityModel<Map<String, String>>> registerUrl() {
+    public ResponseEntity<EntityModel<SellerAuthUrlResponse>> registerUrl() {
         URI registerUri = oidcAuthQueryService.getRegisterUri();
-        EntityModel<Map<String, String>> model = EntityModel.of(Map.of("url", registerUri.toString()));
+        SellerAuthUrlResponse dto = new SellerAuthUrlResponse(registerUri.toString());
+        EntityModel<SellerAuthUrlResponse> model = EntityModel.of(dto);
         return ResponseEntity.ok(model);
     }
 
@@ -60,21 +61,24 @@ public class SellerOidcAuthController {
     }
 
     @GetMapping("/logout-url")
-    public ResponseEntity<EntityModel<Map<String, String>>> logoutUrl() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        URI destination = oidcAuthQueryService.resolveLogoutUri(auth);
-        EntityModel<Map<String, String>> model = EntityModel.of(Map.of("url", destination.toString()));
+    public ResponseEntity<EntityModel<SellerAuthUrlResponse>> logoutUrl(Authentication authentication) {
+        URI destination = oidcAuthQueryService.resolveLogoutUri(authentication);
+        SellerAuthUrlResponse dto = new SellerAuthUrlResponse(destination.toString());
+        EntityModel<SellerAuthUrlResponse> model = EntityModel.of(dto);
         return ResponseEntity.ok(model);
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Map<String, String>> logout(HttpServletRequest request, HttpServletResponse response) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        URI destination = oidcAuthQueryService.resolveLogoutUri(auth);
-        oidcAuthCommandService.logout(auth, request, response);
+    public ResponseEntity<EntityModel<SellerLogoutResponse>> logout(
+            Authentication authentication,
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) {
+        SellerLogoutResponse logoutResponse = oidcAuthCommandService.logout(authentication, request, response);
+        EntityModel<SellerLogoutResponse> model = EntityModel.of(logoutResponse);
         return ResponseEntity.ok()
                 .header("Referrer-Policy", "no-referrer")
                 .cacheControl(CacheControl.noStore())
-                .body(Map.of("logoutUrl", destination.toString()));
+                .body(model);
     }
 }

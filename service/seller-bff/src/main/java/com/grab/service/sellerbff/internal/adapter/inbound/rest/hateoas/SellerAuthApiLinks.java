@@ -28,12 +28,12 @@ public final class SellerAuthApiLinks {
                 .withRel("register");
     }
     public Link logout() {
-        return linkTo(methodOn(SellerOidcAuthController.class).logout(null, null))
+        return linkTo(methodOn(SellerOidcAuthController.class).logout(null, null, null))
                 .withRel("logout");
     }
 
     public Link logoutUrl() {
-        return linkTo(methodOn(SellerOidcAuthController.class).logoutUrl())
+        return linkTo(methodOn(SellerOidcAuthController.class).logoutUrl(null))
                 .withRel("logout-url");
     }
 }

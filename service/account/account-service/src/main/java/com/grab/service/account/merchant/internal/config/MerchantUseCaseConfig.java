@@ -71,12 +71,12 @@ import com.merchant.application.service.UpdateMerchantProfileService;
 import com.merchant.application.service.UpdateMerchantRoleService;
 import com.merchant.application.service.UpdateStorefrontProfileService;
 import com.merchant.domain.policy.MerchantApprovalPolicy;
+import com.merchant.domain.policy.MerchantRegistrationPolicy;
 import com.merchant.domain.policy.impl.SystemDefaultMerchantApprovalPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
 import com.merchant.domain.port.outbound.StorefrontRepository;
 import com.merchant.domain.service.MerchantAuthorityDelegationService;
-import com.merchant.domain.service.MerchantRegistrationPolicy;
 import com.merchant.domain.service.MerchantTeamGovernanceService;
 import com.merchant.domain.service.StorefrontProvisioningService;
 import com.merchant.domain.service.StorefrontSlugPolicy;
@@ -87,8 +87,8 @@ import org.springframework.context.annotation.Configuration;
 public class MerchantUseCaseConfig {
 
     @Bean
-    public MerchantRegistrationPolicy merchantRegistrationPolicy(MerchantAccountRepository merchants) {
-        return new MerchantRegistrationPolicy(merchants);
+    public MerchantRegistrationPolicy merchantRegistrationPolicy() {
+        return new MerchantRegistrationPolicy();
     }
 
     @Bean
@@ -230,12 +230,13 @@ public class MerchantUseCaseConfig {
 
     @Bean
     public AcceptMerchantMemberInvitationUseCase acceptMerchantMemberInvitationUseCase(
+            MerchantAccountRepository merchants,
             MerchantMemberRepository members,
             IdentityAccessInvitationPort invitationPort,
             IdGenerator ids,
             MerchantUserDirectoryPort userDirectory
     ) {
-        return new AcceptMerchantMemberInvitationService(members, invitationPort, ids, userDirectory);
+        return new AcceptMerchantMemberInvitationService(merchants, members, invitationPort, ids, userDirectory);
     }
 
     @Bean

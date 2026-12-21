@@ -140,7 +140,6 @@ public class JdbcIamUserRepository implements IamUserRepository {
                 updated
         );
 
-        // Save authorities
         if (user.authorities() != null && !user.authorities().isEmpty()) {
             jdbc.update("DELETE FROM iam_user_authorities WHERE user_id = ?", user.id());
             for (String auth : user.authorities()) {

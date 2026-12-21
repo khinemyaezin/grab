@@ -17,6 +17,7 @@ public sealed interface MerchantDomainError extends MessageSource permits
         MerchantDomainError.InvalidStorefrontTransition,
         MerchantDomainError.StorefrontChannelAlreadyAttached,
         MerchantDomainError.CannotDemoteSoleAdmin,
+        MerchantDomainError.CannotModifyPrimaryOwner,
         MerchantDomainError.DuplicateMerchantMember,
         MerchantDomainError.InvalidMemberStatusTransition,
         MerchantDomainError.InvitationExpired,
@@ -98,6 +99,14 @@ public sealed interface MerchantDomainError extends MessageSource permits
     record CannotDemoteSoleAdmin(String merchantId, String memberId) implements MerchantDomainError {
         public ErrorCategory kind() { return ErrorCategory.BUSINESS_RULE; }
         public String code() { return "mer.domain.member.cannot_demote_sole_admin"; }
+        public Map<String, Object> args() {
+            return Map.of("merchantId", merchantId, "memberId", memberId);
+        }
+    }
+
+    record CannotModifyPrimaryOwner(String merchantId, String memberId) implements MerchantDomainError {
+        public ErrorCategory kind() { return ErrorCategory.FORBIDDEN; }
+        public String code() { return "mer.domain.member.cannot_modify_primary_owner"; }
         public Map<String, Object> args() {
             return Map.of("merchantId", merchantId, "memberId", memberId);
         }

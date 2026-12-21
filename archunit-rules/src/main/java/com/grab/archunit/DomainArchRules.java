@@ -112,6 +112,16 @@ public final class DomainArchRules {
                 .allowEmptyShould(true);
     }
 
+    public static ArchRule aggregatesMustExtendAggregateRootOrEntity() {
+        return ArchRuleDefinition.classes()
+                .that().resideInAPackage("..domain.aggregate..")
+                .and().areTopLevelClasses()
+                .and().areNotInterfaces()
+                .and().areNotEnums()
+                .should().beAssignableTo("com.grab.framework.domain.Entity")
+                .allowEmptyShould(true);
+    }
+
     public static ArchRule aggregatesMustNotHoldPortOrRepositoryFields() {
         ArchCondition<JavaClass> noPortFields = new ArchCondition<>(
                 "not hold repository or outbound port fields"

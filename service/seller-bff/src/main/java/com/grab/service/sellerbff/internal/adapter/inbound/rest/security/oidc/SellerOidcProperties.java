@@ -113,6 +113,17 @@ public record SellerOidcProperties(String issuer, String audience, List<String> 
                 .path(contextPath + SellerOidcRoutes.LOGIN).build().encode().toUriString();
     }
 
+    public String loginErrorUrl(String reason) {
+        return UriComponentsBuilder.fromUri(ui)
+                .replaceQuery(null)
+                .fragment(null)
+                .pathSegment("login", "error")
+                .queryParam("reason", reason)
+                .build()
+                .encode()
+                .toUriString();
+    }
+
     private static void validateBase(String name, String value) {
         URI base = parse(name, value);
         validateUrl(name, base);

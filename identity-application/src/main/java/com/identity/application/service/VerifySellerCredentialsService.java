@@ -12,8 +12,8 @@ import com.identity.domain.exception.IdentityDomainValidationException;
 import com.identity.domain.service.PasswordHasher;
 import com.identity.domain.valueobject.Email;
 import com.identity.domain.valueobject.HashedPassword;
+import com.identity.domain.valueobject.RawPassword;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,7 +34,7 @@ public final class VerifySellerCredentialsService implements VerifySellerCredent
     @Override
     public VerifiedSeller execute(VerifySellerCredentialsQuery query) {
         String supplied = query.password();
-        if (supplied == null || supplied.getBytes(StandardCharsets.UTF_8).length > 72) {
+        if (!RawPassword.isWithinCredentialByteLimit(supplied)) {
             return null;
         }
         Optional<CredentialView> credentials = findCredentials(query.email());

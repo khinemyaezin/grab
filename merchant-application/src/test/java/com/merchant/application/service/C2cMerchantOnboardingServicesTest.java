@@ -13,8 +13,8 @@ import com.merchant.domain.enums.MerchantStatus;
 import com.merchant.domain.enums.MerchantType;
 import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
+import com.merchant.domain.policy.MerchantRegistrationPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
-import com.merchant.domain.service.MerchantRegistrationPolicy;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -39,7 +39,7 @@ class C2cMerchantOnboardingServicesTest {
         when(repo.findById(merchantId)).thenReturn(Optional.of(draft));
 
         UpdateMerchantProfileService service =
-                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy(repo));
+                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy());
 
         assertThatThrownBy(() -> service.execute(new UpdateMerchantProfileCommand(
                 merchantId, applicantId,
@@ -64,7 +64,7 @@ class C2cMerchantOnboardingServicesTest {
         when(repo.findById(merchantId)).thenReturn(Optional.of(draft));
 
         UpdateMerchantProfileService service =
-                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy(repo));
+                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy());
 
         assertThatThrownBy(() -> service.execute(new UpdateMerchantProfileCommand(
                 merchantId, applicantId,
@@ -90,7 +90,7 @@ class C2cMerchantOnboardingServicesTest {
         when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         UpdateMerchantProfileService service =
-                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy(repo));
+                new UpdateMerchantProfileService(repo, new MerchantRegistrationPolicy());
 
         MerchantAccountResult result = service.execute(new UpdateMerchantProfileCommand(
                 merchantId, applicantId,

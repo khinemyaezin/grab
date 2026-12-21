@@ -236,6 +236,45 @@ public final class DomainServiceArchRules {
                 .allowEmptyShould(true);
     }
 
+    public static ArchRule httpAdaptersMustNotDependOnSqlException() {
+        return ArchRuleDefinition.noClasses()
+                .that().resideInAPackage("..internal.adapter.inbound.http..")
+                .should().dependOnClassesThat()
+                .haveFullyQualifiedName("java.sql.SQLException")
+                .allowEmptyShould(true);
+    }
+
+    public static ArchRule httpAdaptersMustNotMixCommandAndQueryBuses() {
+        ArchCondition<JavaClass> singleBusKind = new ArchCondition<>(
+                "not inject both CommandBus and QueryBus"
+        ) {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                boolean hasCommandBus = false;
+                boolean hasQueryBus = false;
+                for (JavaField field : javaClass.getAllFields()) {
+                    String typeName = field.getRawType().getSimpleName();
+                    if ("CommandBus".equals(typeName)) {
+                        hasCommandBus = true;
+                    }
+                    if ("QueryBus".equals(typeName)) {
+                        hasQueryBus = true;
+                    }
+                }
+                if (hasCommandBus && hasQueryBus) {
+                    String message = javaClass.getFullName()
+                            + " must not mix CommandBus and QueryBus; split into command and query HTTP adapters";
+                    events.add(SimpleConditionEvent.violated(javaClass, message));
+                }
+            }
+        };
+        return ArchRuleDefinition.classes()
+                .that().resideInAPackage("..internal.adapter.inbound.http..")
+                .and().areAnnotatedWith(REST_CONTROLLER)
+                .should(singleBusKind)
+                .allowEmptyShould(true);
+    }
+
     public static ArchRule httpMappersMustNotDependOnRepositoriesBusesOrServices() {
         return ArchRuleDefinition.noClasses()
                 .that().resideInAPackage("..internal.adapter.inbound.http.mapper..")

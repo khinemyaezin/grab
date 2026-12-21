@@ -1,11 +1,15 @@
 package com.grab.service.account.merchant.internal.adapter.outbound.event;
 
 import com.grab.framework.cqrs.query.QueryBus;
+import com.grab.framework.domain.Event;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.service.contract.event.account.merchant.MerchantApplicationStartedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantClosedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.MerchantMemberRemovedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.MerchantMemberRoleChangedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantProfileUpdatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantReactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSuspendedIntegrationEvent;
@@ -15,8 +19,11 @@ import com.grab.service.contract.event.account.merchant.StorefrontStatusChangedI
 import com.merchant.application.model.read.GetMerchantQuery;
 import com.merchant.application.model.write.MerchantAccountResult;
 import com.merchant.domain.event.MerchantApplicationStartedEvent;
+import com.merchant.domain.event.MerchantApprovedEvent;
 import com.merchant.domain.event.MerchantClosedEvent;
 import com.merchant.domain.event.MerchantLifecycleEvent;
+import com.merchant.domain.event.MerchantMemberRemovedEvent;
+import com.merchant.domain.event.MerchantMemberRoleChangedEvent;
 import com.merchant.domain.event.MerchantProfileUpdatedEvent;
 import com.merchant.domain.event.MerchantReactivatedEvent;
 import com.merchant.domain.event.MerchantSuspendedEvent;
@@ -40,6 +47,21 @@ public class MerchantLifecycleEventPublisher {
         this.outbox = outbox;
         this.queries = queries;
         this.ids = ids;
+    }
+
+    @EventListener
+    public void approved(MerchantApprovedEvent event) {
+        String merchantId = event.merchantId();
+        String primaryMarketCountryCode = event.primaryMarketCountryCode();
+        int version = Math.toIntExact(event.aggregateVersion());
+        MerchantApprovedIntegrationEvent integration = new MerchantApprovedIntegrationEvent(
+                merchantId,
+                primaryMarketCountryCode,
+                event.occurredAt(),
+                version
+        );
+        List<Event> events = List.of(integration);
+        outbox.produce("MerchantAccount", merchantId, events);
     }
 
     @EventListener
@@ -135,6 +157,41 @@ public class MerchantLifecycleEventPublisher {
                 event.storefrontId(), event.merchantId(), event.slug(), event.previousStatus(), event.status(),
                 event.occurredAt(), 1);
         outbox.produce("Storefront", event.storefrontId(), List.of(integration));
+    }
+
+    @EventListener
+    public void memberRoleChanged(MerchantMemberRoleChangedEvent event) {
+        String memberId = event.memberId();
+        String merchantId = event.merchantId();
+        int version = Math.toIntExact(event.aggregateVersion());
+        MerchantMemberRoleChangedIntegrationEvent integration = new MerchantMemberRoleChangedIntegrationEvent(
+                memberId,
+                merchantId,
+                event.userId(),
+                event.previousRole(),
+                event.newRole(),
+                event.occurredAt(),
+                version
+        );
+        List<Event> events = List.of(integration);
+        outbox.produce("MerchantMember", memberId, events);
+    }
+
+    @EventListener
+    public void memberRemoved(MerchantMemberRemovedEvent event) {
+        String memberId = event.memberId();
+        String merchantId = event.merchantId();
+        int version = Math.toIntExact(event.aggregateVersion());
+        MerchantMemberRemovedIntegrationEvent integration = new MerchantMemberRemovedIntegrationEvent(
+                memberId,
+                merchantId,
+                event.userId(),
+                event.role(),
+                event.occurredAt(),
+                version
+        );
+        List<Event> events = List.of(integration);
+        outbox.produce("MerchantMember", memberId, events);
     }
 
     private String merchantType(MerchantLifecycleEvent event) {

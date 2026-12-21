@@ -12,6 +12,8 @@ import com.identity.application.model.write.AccessAssignmentResult;
 import com.identity.application.model.write.AccessInvitationResult;
 import com.identity.application.model.write.CancelAccessInvitationCommand;
 import com.identity.application.model.write.CreateAccessInvitationCommand;
+import com.identity.application.model.write.DeclineAccessInvitationCommand;
+import com.identity.application.model.write.ResendAccessInvitationCommand;
 import com.merchant.application.port.outbound.IdentityAccessInvitationPort;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -91,6 +93,35 @@ public class IdentityAccessInvitationAdapter implements IdentityAccessInvitation
                 request.actorScopeKey(),
                 request.actorScopeId(),
                 request.actorRoleCodes()
+        );
+        AccessInvitationResult result = commandBus.dispatch(command);
+        return toEntry(result);
+    }
+
+    @Override
+    @MerchantTransactional(propagation = Propagation.NOT_SUPPORTED)
+    public InvitationEntry resendInvitation(ResendInvitationRequest request) {
+        Id invitationId = idGenerator.convertIdFrom(request.invitationId());
+        ResendAccessInvitationCommand command = new ResendAccessInvitationCommand(
+                invitationId,
+                request.expiresAt(),
+                request.actorScopeKey(),
+                request.actorScopeId(),
+                request.actorRoleCodes()
+        );
+        AccessInvitationResult result = commandBus.dispatch(command);
+        return toEntry(result);
+    }
+
+    @Override
+    @MerchantTransactional(propagation = Propagation.NOT_SUPPORTED)
+    public InvitationEntry declineInvitation(DeclineInvitationRequest request) {
+        Id invitationId = idGenerator.convertIdFrom(request.invitationId());
+        Id userId = idGenerator.convertIdFrom(request.userId());
+        DeclineAccessInvitationCommand command = new DeclineAccessInvitationCommand(
+                invitationId,
+                userId,
+                request.userEmail()
         );
         AccessInvitationResult result = commandBus.dispatch(command);
         return toEntry(result);

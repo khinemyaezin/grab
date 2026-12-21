@@ -5,7 +5,7 @@ import com.grab.framework.id.impl.CommonId;
 import com.identity.application.exception.ExternalIdentityLinkConflictException;
 import com.identity.application.model.write.ExternalIdentityLinkResult;
 import com.identity.application.model.write.LinkExternalIdentityCommand;
-import com.identity.domain.aggregate.ExternalIdentity;
+import com.identity.domain.valueobject.ExternalIdentity;
 import com.identity.domain.aggregate.User;
 import com.identity.domain.enums.UserStatus;
 import com.identity.domain.port.outbound.ExternalIdentityRepository;

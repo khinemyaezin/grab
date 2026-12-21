@@ -1,18 +1,12 @@
 package com.grab.service.authorizationserver.adapter.inbound.web;
 
+import com.grab.service.authorizationserver.application.port.inbound.RevokeScopeAuthorizationsUseCase;
+import com.grab.service.authorizationserver.application.port.inbound.RevokeScopeAuthorizationsUseCase.RevokeScopeCommand;
 import com.grab.service.authorizationserver.config.AuthorizationClientPolicies;
-import com.grab.service.authorizationserver.core.grant.AuthorizationTokenSupport;
-import com.grab.service.authorizationserver.core.user.IamAccessContextRepository;
-import com.grab.service.authorizationserver.core.user.IamUser;
-import com.grab.service.authorizationserver.core.user.IamUserRepository;
-import com.grab.service.authorizationserver.core.user.SelectedContext;
-import com.grab.service.authorizationserver.port.outbound.GrantFamilyStorePort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
-import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,9 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/internal/v1/oauth2/revocations")
@@ -34,32 +25,25 @@ public class InternalAuthorizationRevocationController {
     private final RegisteredClientRepository registeredClients;
     private final AuthorizationClientPolicies clientPolicies;
     private final PasswordEncoder passwordEncoder;
-    private final IamUserRepository users;
-    private final IamAccessContextRepository accessContexts;
-    private final GrantFamilyStorePort grantFamilies;
-    private final OAuth2AuthorizationService authorizations;
+    private final RevokeScopeAuthorizationsUseCase revokeScopeAuthorizationsUseCase;
 
     public InternalAuthorizationRevocationController(
             RegisteredClientRepository registeredClients,
             AuthorizationClientPolicies clientPolicies,
             PasswordEncoder passwordEncoder,
-            IamUserRepository users,
-            IamAccessContextRepository accessContexts,
-            GrantFamilyStorePort grantFamilies,
-            OAuth2AuthorizationService authorizations) {
+            RevokeScopeAuthorizationsUseCase revokeScopeAuthorizationsUseCase
+    ) {
         this.registeredClients = registeredClients;
         this.clientPolicies = clientPolicies;
         this.passwordEncoder = passwordEncoder;
-        this.users = users;
-        this.accessContexts = accessContexts;
-        this.grantFamilies = grantFamilies;
-        this.authorizations = authorizations;
+        this.revokeScopeAuthorizationsUseCase = revokeScopeAuthorizationsUseCase;
     }
 
     @PostMapping("/scope-user")
     public ResponseEntity<Void> revokeScopeUserAuthorizations(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
-            @RequestBody RevokeScopeUserRequest request) {
+            @RequestBody RevokeScopeUserRequest request
+    ) {
         if (!isAuthorizedClient(authorizationHeader)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -68,38 +52,12 @@ public class InternalAuthorizationRevocationController {
             return ResponseEntity.badRequest().build();
         }
 
-        Optional<IamUser> iamUserOptional = users.findByPlatformUserId(request.platformUserId());
-        if (iamUserOptional.isEmpty()) {
-            iamUserOptional = users.findById(request.platformUserId());
-        }
-        if (iamUserOptional.isEmpty()) {
-            return ResponseEntity.noContent().build();
-        }
-
-        IamUser iamUser = iamUserOptional.get();
-        String iamUserId = iamUser.id();
-        accessContexts.deleteByUserIdAndScope(iamUserId, request.scopeKey(), request.scopeId());
-
-        List<String> authorizationIds = grantFamilies.findAuthorizationIdsByPrincipalName(iamUserId);
-        for (String authorizationId : authorizationIds) {
-            grantFamilies.inTransaction(() -> {
-                if (!grantFamilies.lock(authorizationId)) {
-                    return null;
-                }
-                OAuth2Authorization found = authorizations.findById(authorizationId);
-                if (found == null) {
-                    return null;
-                }
-                SelectedContext context = SelectedContext.from(found);
-                if (context != null
-                        && Objects.equals(request.scopeKey(), context.scopeKey())
-                        && Objects.equals(request.scopeId(), context.scopeId())) {
-                    AuthorizationTokenSupport.invalidate(authorizations, found);
-                }
-                return null;
-            });
-        }
-
+        RevokeScopeCommand command = new RevokeScopeCommand(
+                request.platformUserId(),
+                request.scopeKey(),
+                request.scopeId()
+        );
+        revokeScopeAuthorizationsUseCase.revoke(command);
         return ResponseEntity.noContent().build();
     }
 

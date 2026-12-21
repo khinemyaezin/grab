@@ -184,11 +184,8 @@ public class Role extends AggregateRoot<Id> {
         Authority requiredAuthority = Objects.requireNonNull(authority, "authority is required");
         requireActiveAuthority(requiredAuthority);
         if (authorities.add(requiredAuthority)) {
-            Id roleId = getId();
-            String authorityCode = requiredAuthority.getCode();
             LocalDateTime now = LocalDateTime.now();
-            RoleAuthorityChangedEvent event = new RoleAuthorityChangedEvent(roleId, authorityCode, true, now);
-            addEvent(event);
+            addAuthorityChangedEvent(requiredAuthority.getCode(), true, now);
         }
     }
 
@@ -199,17 +196,21 @@ public class Role extends AggregateRoot<Id> {
             throw authoritiesRequired();
         }
         if (authorities.remove(requiredAuthority)) {
-            Id roleId = getId();
-            String authorityCode = requiredAuthority.getCode();
             LocalDateTime now = LocalDateTime.now();
-            RoleAuthorityChangedEvent event = new RoleAuthorityChangedEvent(roleId, authorityCode, false, now);
-            addEvent(event);
+            addAuthorityChangedEvent(requiredAuthority.getCode(), false, now);
         }
     }
 
     public void reconcileSystemAuthorities(Set<Authority> reconciledAuthorities) {
         if (!isSystem()) {
-            throw new IllegalStateException("reconcileSystemAuthorities only applies to SYSTEM roles");
+            IdentityDomainError error = new IdentityDomainError.InvalidRoleLifecycleOperation(
+                    code,
+                    "reconcileSystemAuthorities"
+            );
+            throw new IdentityDomainValidationException(
+                    error,
+                    "reconcileSystemAuthorities only applies to SYSTEM roles"
+            );
         }
         LinkedHashSet<Authority> nextAuthorities = normalizeAuthorities(reconciledAuthorities);
         LocalDateTime now = LocalDateTime.now();
@@ -220,7 +221,14 @@ public class Role extends AggregateRoot<Id> {
 
     public void suspendUntilDeclared(boolean hasAppliedDeclaration) {
         if (!isSystem()) {
-            throw new IllegalStateException("Only SYSTEM roles can be suspended by a declaration");
+            IdentityDomainError error = new IdentityDomainError.InvalidRoleLifecycleOperation(
+                    code,
+                    "suspendUntilDeclared"
+            );
+            throw new IdentityDomainValidationException(
+                    error,
+                    "Only SYSTEM roles can be suspended by a declaration"
+            );
         }
         if (!hasAppliedDeclaration) {
             LocalDateTime now = LocalDateTime.now();
@@ -310,7 +318,16 @@ public class Role extends AggregateRoot<Id> {
         }
         this.active = nextActive;
         Id roleId = getId();
-        RoleStatusChangedEvent event = new RoleStatusChangedEvent(roleId, nextActive, now);
+        String scopeKey = scope == null ? null : scope.key().value();
+        String scopeId = scope == null ? null : scope.scopeId();
+        RoleStatusChangedEvent event = new RoleStatusChangedEvent(
+                roleId,
+                code,
+                scopeKey,
+                scopeId,
+                nextActive,
+                now
+        );
         addEvent(event);
     }
 
@@ -319,23 +336,36 @@ public class Role extends AggregateRoot<Id> {
         Set<String> nextCodes = nextAuthorities.stream()
                 .map(Authority::getCode)
                 .collect(Collectors.toSet());
-        Id roleId = getId();
         for (Authority current : this.authorities) {
             String authorityCode = current.getCode();
             if (!nextCodes.contains(authorityCode)) {
-                RoleAuthorityChangedEvent removedEvent = new RoleAuthorityChangedEvent(roleId, authorityCode, false, now);
-                addEvent(removedEvent);
+                addAuthorityChangedEvent(authorityCode, false, now);
             }
         }
         for (Authority next : nextAuthorities) {
             String authorityCode = next.getCode();
             if (!currentCodes.contains(authorityCode)) {
-                RoleAuthorityChangedEvent addedEvent = new RoleAuthorityChangedEvent(roleId, authorityCode, true, now);
-                addEvent(addedEvent);
+                addAuthorityChangedEvent(authorityCode, true, now);
             }
         }
         this.authorities.clear();
         this.authorities.addAll(nextAuthorities);
+    }
+
+    private void addAuthorityChangedEvent(String authorityCode, boolean assigned, LocalDateTime now) {
+        Id roleId = getId();
+        String scopeKey = scope == null ? null : scope.key().value();
+        String scopeId = scope == null ? null : scope.scopeId();
+        RoleAuthorityChangedEvent event = new RoleAuthorityChangedEvent(
+                roleId,
+                code,
+                scopeKey,
+                scopeId,
+                authorityCode,
+                assigned,
+                now
+        );
+        addEvent(event);
     }
 
     private void requireCustomRole() {

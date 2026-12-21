@@ -14,6 +14,7 @@ import com.grab.framework.outbox.SerializedEvent;
 import com.grab.service.account.identity.internal.adapter.outbound.event.IdentityAccessInvitationEventPublisher;
 import com.grab.service.account.merchant.internal.adapter.inbound.event.MerchantAccessInvitationListener;
 import com.grab.service.contract.event.account.identity.AccessInvitationAcceptedIntegrationEvent;
+import com.grab.service.contract.event.account.identity.AccessInvitationRequestedIntegrationEvent;
 import com.identity.domain.enums.InvitationStatus;
 import com.identity.domain.event.AccessInvitationChangedEvent;
 import com.merchant.application.model.write.ActivateMerchantMemberFromInvitationCommand;
@@ -43,7 +44,7 @@ class MerchantAccessInvitationOutboxBridgeTest {
     private final IdGenerator idGenerator = new UuidGenerator();
 
     @Test
-    void publisherProducesOutboxIntegrationEventOnlyOnAcceptedInvitation() {
+    void publisherProducesOutboxIntegrationEventsForRequestedAndAcceptedInvitations() {
         List<Event> producedEvents = new ArrayList<>();
         DomainEventProducer outboxProducer = (aggregateType, aggregateId, events) -> {
             assertThat(aggregateType).isEqualTo("AccessInvitation");
@@ -60,7 +61,26 @@ class MerchantAccessInvitationOutboxBridgeTest {
 
         publisher.onAccessInvitationChanged(new AccessInvitationChangedEvent(
                 invitationId, "c@c.com", "MERCHANT_ADMIN", "merchant", "m-1",
+                invitedBy, null, null, InvitationStatus.PENDING, now));
+        assertThat(producedEvents).hasSize(1);
+        AccessInvitationRequestedIntegrationEvent initialRequest =
+                (AccessInvitationRequestedIntegrationEvent) producedEvents.getFirst();
+        assertThat(initialRequest.resent()).isFalse();
+        assertThat(initialRequest.inviteeEmail()).isEqualTo("c@c.com");
+        producedEvents.clear();
+
+        publisher.onAccessInvitationChanged(new AccessInvitationChangedEvent(
+                invitationId, "c@c.com", "MERCHANT_ADMIN", "merchant", "m-1",
                 invitedBy, null, InvitationStatus.PENDING, InvitationStatus.PENDING, now));
+        assertThat(producedEvents).hasSize(1);
+        AccessInvitationRequestedIntegrationEvent resendRequest =
+                (AccessInvitationRequestedIntegrationEvent) producedEvents.getFirst();
+        assertThat(resendRequest.resent()).isTrue();
+        producedEvents.clear();
+
+        publisher.onAccessInvitationChanged(new AccessInvitationChangedEvent(
+                invitationId, "c@c.com", "MERCHANT_ADMIN", "merchant", "m-1",
+                invitedBy, null, InvitationStatus.PENDING, InvitationStatus.DECLINED, now));
         assertThat(producedEvents).isEmpty();
 
         publisher.onAccessInvitationChanged(new AccessInvitationChangedEvent(
@@ -84,6 +104,9 @@ class MerchantAccessInvitationOutboxBridgeTest {
         SerializedEvent serialized = serializer.serialize(integration);
         Event deserialized = serializer.deserialize(serialized);
         assertThat(deserialized).isEqualTo(integration);
+        SerializedEvent serializedRequest = serializer.serialize(resendRequest);
+        Event deserializedRequest = serializer.deserialize(serializedRequest);
+        assertThat(deserializedRequest).isEqualTo(resendRequest);
     }
 
     @Test

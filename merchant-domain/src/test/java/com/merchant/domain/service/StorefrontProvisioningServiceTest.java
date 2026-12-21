@@ -4,6 +4,10 @@ import com.grab.framework.id.impl.CommonId;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.enums.MerchantType;
 import com.merchant.domain.exception.MerchantDomainException;
+import com.merchant.domain.valueobject.BusinessRegistration;
+import com.merchant.domain.valueobject.ContactInformation;
+import com.merchant.domain.valueobject.MerchantName;
+import com.merchant.domain.valueobject.RegisteredAddress;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -20,18 +24,16 @@ class StorefrontProvisioningServiceTest {
         MerchantAccount merchant = MerchantAccount.startDraft(
                 new CommonId("merchant-1"),
                 new CommonId("applicant-1"),
-                MerchantType.FIRST_PARTY_RETAILER,
+                MerchantType.THIRD_PARTY,
                 "US",
                 "Shop",
                 now
         );
-        merchant.updateProfile(
-                new com.merchant.domain.valueobject.MerchantName("Legal Name", "Shop"),
-                new com.merchant.domain.valueobject.BusinessRegistration("MM", "REG-1"),
-                new com.merchant.domain.valueobject.ContactInformation("owner@example.com", "+959111111111"),
-                new com.merchant.domain.valueobject.RegisteredAddress("1 Main", null, "Yangon", "Yangon", "11181", "MM"),
-                now
-        );
+        MerchantName name = new MerchantName("Legal Name", "Shop");
+        BusinessRegistration registration = new BusinessRegistration("MM", "REG-1");
+        ContactInformation contact = new ContactInformation("owner@example.com", "+959111111111");
+        RegisteredAddress address = new RegisteredAddress("1 Main", null, "Yangon", "Yangon", "11181", "MM");
+        merchant.updateProfile(name, registration, contact, address, now);
         merchant.submit(new CommonId("applicant-1"), now);
         merchant.approve(new CommonId("reviewer-1"), now);
 

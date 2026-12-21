@@ -7,7 +7,9 @@ import com.identity.application.port.outbound.AccessAssignmentQueryPort;
 import com.identity.application.model.read.ListAccessAssignmentsQuery;
 import com.identity.domain.valueobject.AccessScope;
 import lombok.RequiredArgsConstructor;
+import com.identity.application.model.read.ScopeCatalogView;
 import com.identity.application.port.outbound.ScopeCatalogQueryPort;
+import com.identity.domain.valueobject.ScopeHierarchy;
 
 import java.time.Instant;
 import java.util.List;
@@ -19,8 +21,8 @@ public class ListAccessAssignmentsService implements ListAccessAssignmentsUseCas
 
     public List<AccessAssignmentResult> execute(ListAccessAssignmentsQuery query) {
         AccessScope actorScope = AccessScope.from(query.actorScopeKey(), query.actorScopeId());
-        var catalog = scopes.load();
-        var hierarchy = catalog.hierarchy();
+        ScopeCatalogView catalog = scopes.load();
+        ScopeHierarchy hierarchy = catalog.hierarchy();
         Instant now = Instant.now();
         return assignments.findByUser(query.userId().getValue()).stream()
                 .filter(assignment -> actorScope.encompasses(

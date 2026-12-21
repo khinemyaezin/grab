@@ -124,6 +124,20 @@ public interface AccessAssignmentJpaRepository extends JpaRepository<AccessAssig
             """)
     boolean existsActiveByRoleUuid(@Param("roleUuid") String roleUuid);
 
+    @EntityGraph(attributePaths = {"user", "role"})
+    @Query("""
+            select assignment from AccessAssignmentEntity assignment
+            where assignment.scopeKey = :scopeKey
+              and assignment.scopeId = :scopeId
+              and assignment.role.code = :roleCode
+              and assignment.status = com.identity.domain.enums.AccessAssignmentStatus.ACTIVE
+            """)
+    List<AccessAssignmentEntity> findActiveByScopeAndRole(
+            @Param("scopeKey") String scopeKey,
+            @Param("scopeId") String scopeId,
+            @Param("roleCode") String roleCode
+    );
+
     @Modifying
     @Query("""
             update AccessAssignmentEntity assignment

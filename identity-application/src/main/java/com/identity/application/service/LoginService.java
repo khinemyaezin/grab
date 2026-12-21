@@ -12,6 +12,7 @@ import com.identity.application.exception.IdentityServiceError;
 import com.identity.application.exception.IdentityServiceException;
 import com.identity.domain.aggregate.User;
 import com.identity.domain.aggregate.AccessAssignment;
+import com.identity.domain.policy.ContextResolutionPolicy;
 import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.UserRepository;
 import com.identity.domain.service.PasswordHasher;
@@ -78,7 +79,7 @@ public class LoginService implements LoginUseCase {
         if (available.isEmpty()) {
             return Optional.empty();
         }
-        long availableContexts = available.stream()
+        int availableContexts = (int) available.stream()
                 .map(assignment -> new ContextKey(
                         assignment.getScope().key().value(),
                         assignment.getScope().scopeId()
@@ -86,10 +87,11 @@ public class LoginService implements LoginUseCase {
                 .distinct()
                 .limit(2)
                 .count();
-        if (availableContexts > 1) {
+        if (ContextResolutionPolicy.requiresSelection(availableContexts)) {
             return Optional.empty();
         }
-        return Optional.of(toContext(available.getFirst()));
+        AccessAssignment single = available.getFirst();
+        return Optional.of(toContext(single));
     }
 
     private AccessContext toContext(AccessAssignment assignment) {

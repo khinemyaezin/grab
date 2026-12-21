@@ -94,9 +94,18 @@ public class User extends AggregateRoot<Id> {
         updatedAt = LocalDateTime.now();
     }
 
+    public void assertCanAuthenticate() {
+        if (!isActive()) {
+            Id userId = getId();
+            IdentityDomainError error = new IdentityDomainError.AccountNotActive(userId.getValue());
+            throw new IdentityDomainValidationException(error, "User account is not active");
+        }
+    }
+
     public void restoreAuthenticationVersion(long authenticationVersion) {
         if (authenticationVersion < 0) {
-            throw new IllegalArgumentException("authenticationVersion must not be negative");
+            IdentityDomainError error = new IdentityDomainError.InvalidAuthenticationVersion(authenticationVersion);
+            throw new IdentityDomainValidationException(error, "Authentication version must not be negative");
         }
         this.authenticationVersion = authenticationVersion;
     }

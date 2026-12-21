@@ -9,6 +9,7 @@ import com.identity.application.port.inbound.ChangeAccessStatusUseCase;
 import com.identity.application.port.inbound.ChangeUserStatusUseCase;
 import com.identity.application.port.inbound.CreateAccessInvitationUseCase;
 import com.identity.application.port.inbound.CreateRoleUseCase;
+import com.identity.application.port.inbound.DeclineAccessInvitationUseCase;
 import com.identity.application.port.inbound.FindUserByEmailUseCase;
 import com.identity.application.port.inbound.FindUsersByIdsUseCase;
 import com.identity.application.port.inbound.EnsureSecurityCatalogStateUseCase;
@@ -38,7 +39,9 @@ import com.identity.application.port.inbound.RegisterRoleDeclarationUseCase;
 import com.identity.application.port.inbound.RegisterUseCase;
 import com.identity.application.port.inbound.RemoveRoleUseCase;
 import com.identity.application.port.inbound.ReplaceAccessUseCase;
+import com.identity.application.port.inbound.ResendAccessInvitationUseCase;
 import com.identity.application.port.inbound.RevalidateSecurityManifestUseCase;
+import com.identity.application.port.inbound.RevokeSessionsByRoleUseCase;
 import com.identity.application.port.inbound.RevokeSessionsByScopeUseCase;
 import com.identity.application.port.inbound.SearchRolesUseCase;
 import com.identity.application.port.inbound.SwitchAccessContextUseCase;
@@ -62,6 +65,7 @@ import com.identity.application.service.ChangeAccessStatusService;
 import com.identity.application.service.ChangeUserStatusService;
 import com.identity.application.service.CreateAccessInvitationService;
 import com.identity.application.service.CreateRoleService;
+import com.identity.application.service.DeclineAccessInvitationService;
 import com.identity.application.service.FindUserByEmailService;
 import com.identity.application.service.FindUsersByIdsService;
 import com.identity.application.service.EnsureSecurityCatalogStateService;
@@ -92,7 +96,9 @@ import com.identity.application.service.RegisterSecurityManifestService;
 import com.identity.application.service.RegisterService;
 import com.identity.application.service.RemoveRoleService;
 import com.identity.application.service.ReplaceAccessService;
+import com.identity.application.service.ResendAccessInvitationService;
 import com.identity.application.service.RevalidateSecurityManifestService;
+import com.identity.application.service.RevokeSessionsByRoleService;
 import com.identity.application.service.RevokeSessionsByScopeService;
 import com.identity.application.service.SearchRolesService;
 import com.identity.application.service.SwitchAccessContextService;
@@ -160,7 +166,6 @@ public class IdentityUseCaseConfig {
             InvitationTokenService invitationTokens,
             IdGenerator ids,
             UserRepository users,
-            SessionStore sessions,
             SecurityCatalogRepository catalogs,
             RoleCatalogDomainService roleCatalogService,
             AccessInvitationDomainService invitationDomainService
@@ -173,10 +178,43 @@ public class IdentityUseCaseConfig {
                 invitationTokens,
                 ids,
                 users,
-                sessions,
                 roleCatalogService,
                 invitationDomainService
         );
+    }
+
+    @Bean
+    public DeclineAccessInvitationUseCase declineAccessInvitationUseCase(
+            AccessInvitationRepository invitations,
+            UserRepository users,
+            AccessInvitationDomainService invitationDomainService
+    ) {
+        return new DeclineAccessInvitationService(invitations, users, invitationDomainService);
+    }
+
+    @Bean
+    public ResendAccessInvitationUseCase resendAccessInvitationUseCase(
+            AccessInvitationRepository invitations,
+            SecurityCatalogRepository catalogs,
+            InvitationTokenService invitationTokens,
+            AccessInvitationDomainService invitationDomainService,
+            ScopeOwnershipPort scopeOwnershipPort
+    ) {
+        return new ResendAccessInvitationService(
+                catalogs,
+                invitations,
+                invitationTokens,
+                invitationDomainService,
+                scopeOwnershipPort
+        );
+    }
+
+    @Bean
+    public RevokeSessionsByRoleUseCase revokeSessionsByRoleUseCase(
+            AccessAssignmentRepository assignments,
+            SessionStore sessions
+    ) {
+        return new RevokeSessionsByRoleService(assignments, sessions);
     }
 
     @Bean
@@ -398,11 +436,10 @@ public class IdentityUseCaseConfig {
     @Bean
     public RegisterUseCase registerUseCase(
             UserRepository users,
-            AccessAssignmentRepository accessAssignments,
             PasswordHasher passwordHasher,
             IdGenerator idGenerator
     ) {
-        return new RegisterService(users, accessAssignments, passwordHasher, idGenerator);
+        return new RegisterService(users, passwordHasher, idGenerator);
     }
 
     @Bean

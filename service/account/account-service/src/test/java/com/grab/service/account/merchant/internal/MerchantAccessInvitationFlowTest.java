@@ -251,7 +251,6 @@ class MerchantAccessInvitationFlowTest {
                 tokenService,
                 idGenerator,
                 identityStore.userRepo(),
-                sessionStore,
                 roleCatalogService,
                 invitationDomainService
         );
@@ -301,6 +300,7 @@ class MerchantAccessInvitationFlowTest {
                 teamGovernance
         );
         acceptService = new AcceptMerchantMemberInvitationService(
+                merchantStore.merchantRepo(),
                 merchantStore.memberRepo(),
                 invitationAdapter,
                 idGenerator,
@@ -360,6 +360,7 @@ class MerchantAccessInvitationFlowTest {
                 teamGovernance
         );
         acceptService = new AcceptMerchantMemberInvitationService(
+                merchantStore.merchantRepo(),
                 merchantStore.memberRepo(),
                 wiredInvitationAdapter,
                 idGenerator,
@@ -469,6 +470,7 @@ class MerchantAccessInvitationFlowTest {
                 teamGovernance
         );
         acceptService = new AcceptMerchantMemberInvitationService(
+                merchantStore.merchantRepo(),
                 merchantStore.memberRepo(),
                 wiredInvitationAdapter,
                 idGenerator,
@@ -577,7 +579,7 @@ class MerchantAccessInvitationFlowTest {
                 merchantId, new CommonId(invited.memberId()), ownerId, Set.of("MERCHANT_ADMIN")
         ));
 
-        assertThat(removed.status()).isEqualTo("REMOVED");
+        assertThat(removed.status()).isEqualTo("CANCELLED");
         AccessInvitation stored = identityStore.invitations.get(invited.memberId());
         assertThat(stored.getStatus()).isEqualTo(InvitationStatus.CANCELLED);
 

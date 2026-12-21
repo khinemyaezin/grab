@@ -16,7 +16,6 @@ import com.identity.domain.port.outbound.AccessAssignmentRepository;
 import com.identity.domain.port.outbound.AccessInvitationRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.port.outbound.SecurityCatalogRepository;
-import com.identity.domain.port.outbound.SessionStore;
 import com.identity.domain.port.outbound.UserRepository;
 import com.identity.domain.service.AccessInvitationDomainService;
 import com.identity.domain.service.InvitationTokenService;
@@ -37,7 +36,6 @@ public class AcceptAccessInvitationService implements AcceptAccessInvitationUseC
     private final InvitationTokenService invitationTokens;
     private final IdGenerator ids;
     private final UserRepository users;
-    private final SessionStore sessions;
     private final RoleCatalogDomainService roleCatalogService;
     private final AccessInvitationDomainService invitationDomainService;
 

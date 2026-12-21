@@ -8,8 +8,10 @@ import com.grab.security.core.scope.RequireScope;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.AcceptAccessInvitationHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.CancelAccessInvitationHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.CreateAccessInvitationHttpMapper;
+import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.DeclineAccessInvitationHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListPendingAccessInvitationsByEmailHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ListPendingAccessInvitationsByScopeHttpMapper;
+import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ResendAccessInvitationHttpMapper;
 import com.grab.service.account.internal.config.AccountAuthorizationConfig;
 import com.grab.service.contract.http.account.identity.AcceptAccessInvitationHttpRequest;
 import com.grab.service.contract.http.account.identity.AccessAssignmentHttpResponse;
@@ -22,6 +24,8 @@ import com.identity.application.model.write.AccessAssignmentResult;
 import com.identity.application.model.write.AccessInvitationResult;
 import com.identity.application.model.write.CancelAccessInvitationCommand;
 import com.identity.application.model.write.CreateAccessInvitationCommand;
+import com.identity.application.model.write.DeclineAccessInvitationCommand;
+import com.identity.application.model.write.ResendAccessInvitationCommand;
 import com.merchant.application.security.MerchantScopeManifest;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
@@ -49,6 +53,8 @@ public class AccessInvitationHttpAdapter {
     private final CreateAccessInvitationHttpMapper createInvitationMapper;
     private final AcceptAccessInvitationHttpMapper acceptInvitationMapper;
     private final CancelAccessInvitationHttpMapper cancelInvitationMapper;
+    private final DeclineAccessInvitationHttpMapper declineInvitationMapper;
+    private final ResendAccessInvitationHttpMapper resendInvitationMapper;
     private final ListPendingAccessInvitationsByEmailHttpMapper listByEmailMapper;
     private final ListPendingAccessInvitationsByScopeHttpMapper listByScopeMapper;
 
@@ -58,6 +64,8 @@ public class AccessInvitationHttpAdapter {
             CreateAccessInvitationHttpMapper createInvitationMapper,
             AcceptAccessInvitationHttpMapper acceptInvitationMapper,
             CancelAccessInvitationHttpMapper cancelInvitationMapper,
+            DeclineAccessInvitationHttpMapper declineInvitationMapper,
+            ResendAccessInvitationHttpMapper resendInvitationMapper,
             ListPendingAccessInvitationsByEmailHttpMapper listByEmailMapper,
             ListPendingAccessInvitationsByScopeHttpMapper listByScopeMapper) {
         this.commandBus = commandBus;
@@ -65,6 +73,8 @@ public class AccessInvitationHttpAdapter {
         this.createInvitationMapper = createInvitationMapper;
         this.acceptInvitationMapper = acceptInvitationMapper;
         this.cancelInvitationMapper = cancelInvitationMapper;
+        this.declineInvitationMapper = declineInvitationMapper;
+        this.resendInvitationMapper = resendInvitationMapper;
         this.listByEmailMapper = listByEmailMapper;
         this.listByScopeMapper = listByScopeMapper;
     }
@@ -131,6 +141,46 @@ public class AccessInvitationHttpAdapter {
         );
         AccessInvitationResult result = commandBus.dispatch(command);
         AccessInvitationHttpResponse response = cancelInvitationMapper.toResponse(result);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{invitationId}/decline")
+    public ResponseEntity<AccessInvitationHttpResponse> declineInvitation(
+            @PathVariable String invitationId,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        String actorUserId = actor.platformUserId();
+        String actorEmail = actor.email();
+        DeclineAccessInvitationCommand command = declineInvitationMapper.toCommand(
+                invitationId,
+                actorUserId,
+                actorEmail
+        );
+        AccessInvitationResult result = commandBus.dispatch(command);
+        AccessInvitationHttpResponse response = declineInvitationMapper.toResponse(result);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{invitationId}/resend")
+    @RequireScope(allowedScopes = {
+            AccountAuthorizationConfig.IDENTITY_PLATFORM_SCOPE_KEY,
+            MerchantScopeManifest.ACCOUNT_SCOPE_KEY
+    })
+    public ResponseEntity<AccessInvitationHttpResponse> resendInvitation(
+            @PathVariable String invitationId,
+            @AuthenticationPrincipal AuthenticatedActor actor) {
+        AccessContext context = actor.accessContext();
+        String actorScopeKey = context == null ? null : context.scopeKey();
+        String actorScopeId = context == null ? null : context.scopeId();
+        Set<String> actorRoles = actor.roles();
+        ResendAccessInvitationCommand command = resendInvitationMapper.toCommand(
+                invitationId,
+                null,
+                actorScopeKey,
+                actorScopeId,
+                actorRoles
+        );
+        AccessInvitationResult result = commandBus.dispatch(command);
+        AccessInvitationHttpResponse response = resendInvitationMapper.toResponse(result);
         return ResponseEntity.ok(response);
     }
 

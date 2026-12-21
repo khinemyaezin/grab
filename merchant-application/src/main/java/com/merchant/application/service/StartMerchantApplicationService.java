@@ -1,19 +1,18 @@
 package com.merchant.application.service;
 
-import com.merchant.application.port.inbound.StartMerchantApplicationUseCase;
-
-import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.Id;
-import com.merchant.application.model.write.MerchantAccountResult;
-import com.merchant.application.model.write.StartMerchantApplicationCommand;
-import com.merchant.domain.aggregate.MerchantAccount;
-import com.merchant.domain.exception.MerchantDomainError;
-import com.merchant.domain.exception.MerchantDomainException;
-import com.merchant.domain.port.outbound.MerchantAccountRepository;
-import com.merchant.domain.service.MerchantRegistrationPolicy;
-import com.merchant.application.port.outbound.PrimaryMarketRegionPort;
+import com.grab.framework.id.IdGenerator;
 import com.merchant.application.exception.MerchantServiceError;
 import com.merchant.application.exception.MerchantServiceException;
+import com.merchant.application.model.write.MerchantAccountResult;
+import com.merchant.application.model.write.StartMerchantApplicationCommand;
+import com.merchant.application.port.inbound.StartMerchantApplicationUseCase;
+import com.merchant.application.port.outbound.PrimaryMarketRegionPort;
+import com.merchant.domain.aggregate.MerchantAccount;
+import com.merchant.domain.enums.MerchantType;
+import com.merchant.domain.policy.MerchantRegistrationPolicy;
+import com.merchant.domain.port.outbound.MerchantAccountRepository;
+import com.merchant.domain.valueobject.MarketCountryCode;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
@@ -26,32 +25,32 @@ public class StartMerchantApplicationService implements StartMerchantApplication
     private final IdGenerator ids;
     private final PrimaryMarketRegionPort primaryMarketRegionPort;
 
+    @Override
     public MerchantAccountResult execute(StartMerchantApplicationCommand command) {
-        if (command.type() == null || !command.type().supportsSellerOnboarding()) {
-            throw new MerchantDomainException(
-                    new MerchantDomainError.InvalidField("businessType"),
-                    "Merchant type is not supported for seller onboarding"
-            );
-        }
         Id applicantId = command.applicantUserId();
-        registrationPolicy.requireNoOpenApplication(applicantId, command.type());
-
-        if (!primaryMarketRegionPort.hasActiveRegion(command.primaryMarketCountryCode())) {
-            throw new MerchantServiceException(
-                    new MerchantServiceError.PrimaryMarketRegionUnavailable(command.primaryMarketCountryCode()),
-                    "Primary market country does not belong to an active region"
-            );
-        }
-
+        MerchantType type = command.type();
+        MarketCountryCode marketCountryCode = new MarketCountryCode(command.primaryMarketCountryCode());
+        String normalizedCountryCode = marketCountryCode.value();
         Id merchantId = ids.generateId();
         Instant now = Instant.now();
         MerchantAccount merchant = MerchantAccount.startDraft(
                 merchantId,
                 applicantId,
-                command.type(),
-                command.primaryMarketCountryCode(),
+                type,
+                normalizedCountryCode,
                 command.displayName(),
-                now);
+                now
+        );
+
+        boolean hasOpenApplication = merchants.existsOpenApplication(applicantId, type);
+        registrationPolicy.requireNoOpenApplication(applicantId, type, hasOpenApplication);
+
+        boolean hasActiveRegion = primaryMarketRegionPort.hasActiveRegion(normalizedCountryCode);
+        if (!hasActiveRegion) {
+            MerchantServiceError error = new MerchantServiceError.PrimaryMarketRegionUnavailable(normalizedCountryCode);
+            throw new MerchantServiceException(error, "Primary market country does not belong to an active region");
+        }
+
         MerchantAccount saved = merchants.save(merchant);
         return MerchantAccountResult.from(saved);
     }

@@ -1,6 +1,10 @@
 package com.grab.service.authorizationserver.adapter.inbound.web;
 
 import com.grab.service.authorizationserver.adapter.inbound.web.InternalAuthorizationRevocationController.RevokeScopeUserRequest;
+import com.grab.service.authorizationserver.adapter.outbound.oauth2.OAuth2ScopeSessionRevokerAdapter;
+import com.grab.service.authorizationserver.application.port.inbound.RevokeScopeAuthorizationsUseCase;
+import com.grab.service.authorizationserver.application.port.outbound.ScopeSessionRevokerPort;
+import com.grab.service.authorizationserver.application.service.RevokeScopeAuthorizationsService;
 import com.grab.service.authorizationserver.config.AuthorizationClientPolicies;
 import com.grab.service.authorizationserver.config.AuthorizationClientProperties;
 import com.grab.service.authorizationserver.config.AuthorizationClientProperties.Client;
@@ -75,8 +79,10 @@ class InternalAuthorizationRevocationControllerTest {
         accessContexts = mock(IamAccessContextRepository.class);
         grantFamilies = mock(GrantFamilyStorePort.class);
         authorizations = mock(OAuth2AuthorizationService.class);
+        ScopeSessionRevokerPort revoker = new OAuth2ScopeSessionRevokerAdapter(grantFamilies, authorizations);
+        RevokeScopeAuthorizationsUseCase useCase = new RevokeScopeAuthorizationsService(users, accessContexts, revoker);
         controller = new InternalAuthorizationRevocationController(
-                registeredClients, clientPolicies, passwordEncoder, users, accessContexts, grantFamilies, authorizations
+                registeredClients, clientPolicies, passwordEncoder, useCase
         );
     }
 
