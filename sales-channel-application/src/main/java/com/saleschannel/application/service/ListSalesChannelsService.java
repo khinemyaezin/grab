@@ -1,5 +1,6 @@
 package com.saleschannel.application.service;
 
+import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.saleschannel.application.model.read.ListSalesChannelsQuery;
 import com.saleschannel.application.model.read.SalesChannelQueryCriteria;
@@ -12,7 +13,8 @@ import com.saleschannel.application.port.outbound.SalesChannelRegionCurrencyPort
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 
-import java.util.Optional;
+import java.util.List;
+import java.util.Map;
 
 @RequiredArgsConstructor
 public class ListSalesChannelsService implements ListSalesChannelsUseCase {
@@ -23,14 +25,16 @@ public class ListSalesChannelsService implements ListSalesChannelsUseCase {
 
     @Override
     public Page<SalesChannelResult> execute(ListSalesChannelsQuery query) {
-        return salesChannelQueryPort
-                .list(new SalesChannelQueryCriteria(query.merchantId()), query.pageable())
-                .map(this::toResult);
+        Page<SalesChannelView> page = salesChannelQueryPort
+                .list(new SalesChannelQueryCriteria(query.merchantId()), query.pageable());
+        List<Id> channelIds = page.getContent().stream()
+                .map(view -> idGenerator.convertIdFrom(view.id()))
+                .toList();
+        Map<Id, RegionCurrency> currenciesByChannel = regionCurrencyPort.findDefaultRegionCurrencies(channelIds);
+        return page.map(view -> toResult(view, currenciesByChannel.get(idGenerator.convertIdFrom(view.id()))));
     }
 
-    private SalesChannelResult toResult(SalesChannelView view) {
-        Optional<RegionCurrency> currencyOpt =
-                regionCurrencyPort.findDefaultRegionCurrency(idGenerator.convertIdFrom(view.id()));
+    private SalesChannelResult toResult(SalesChannelView view, RegionCurrency currency) {
         return new SalesChannelResult(
                 view.id(),
                 view.name(),
@@ -38,8 +42,8 @@ public class ListSalesChannelsService implements ListSalesChannelsUseCase {
                 view.owner() == null ? null : view.owner().name(),
                 view.merchantId(),
                 view.status() == null ? null : view.status().name(),
-                currencyOpt.map(RegionCurrency::regionName).orElse(null),
-                currencyOpt.map(RegionCurrency::currencyCode).orElse(null)
+                currency == null ? null : currency.regionName(),
+                currency == null ? null : currency.currencyCode()
         );
     }
 }

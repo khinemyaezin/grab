@@ -14,6 +14,7 @@ import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.port.outbound.StorefrontRepository;
 import com.merchant.domain.valueobject.StorefrontSlug;
+import com.merchant.domain.valueobject.StorefrontSlugCooldown;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 
@@ -78,6 +79,16 @@ public class StorefrontRepositoryAdapter implements StorefrontRepository {
         try {
             return executor.command("Storefront", () -> {
                 String storefrontId = storefront.getId().getValue();
+                List<String> cooldownSlugs = storefront.getSlugCooldowns().stream()
+                        .map(cooldown -> cooldown.slug().value())
+                        .toList();
+                if (!cooldownSlugs.isEmpty()) {
+                    storefronts.deleteExpiredCooldownsForSlugsExcludingOwner(
+                            cooldownSlugs,
+                            storefrontId,
+                            Instant.now()
+                    );
+                }
                 StorefrontEntity existing = storefronts.findByUuid(storefrontId).orElse(null);
                 StorefrontEntity saved = storefronts.saveAndFlush(assembler.toEntity(storefront, existing));
                 List<Event> pending = storefront.pullEvents();
@@ -107,8 +118,12 @@ public class StorefrontRepositoryAdapter implements StorefrontRepository {
             );
         }
         if (SLUG_COOLDOWN_PK_CONSTRAINT.equals(constraintName)) {
+            List<StorefrontSlugCooldown> cooldowns = storefront.getSlugCooldowns();
+            String collidedSlug = cooldowns.isEmpty()
+                    ? storefront.getSlug().value()
+                    : cooldowns.getLast().slug().value();
             throw new MerchantDomainException(
-                    new MerchantDomainError.SlugInCooldown(storefront.getSlug().value()),
+                    new MerchantDomainError.SlugInCooldown(collidedSlug),
                     "Storefront slug is temporarily reserved"
             );
         }

@@ -11,6 +11,8 @@ import com.merchant.domain.exception.MerchantDomainException;
 import com.merchant.domain.policy.StorefrontSlugPolicy;
 import com.merchant.domain.valueobject.LifecycleReason;
 import com.merchant.domain.valueobject.StorefrontBranding;
+import com.merchant.domain.valueobject.StorefrontMediaAsset;
+import com.merchant.domain.valueobject.StorefrontMediaKey;
 import com.merchant.domain.valueobject.StorefrontName;
 import com.merchant.domain.valueobject.StorefrontSlug;
 import com.merchant.domain.valueobject.StorefrontSlugCooldown;
@@ -136,6 +138,7 @@ public class Storefront extends AggregateRoot<Id> {
 
         StorefrontName previousName = this.name;
         StorefrontSlug previousSlug = this.slug;
+        StorefrontBranding previousBranding = this.branding;
 
         if (!previousSlug.equals(newSlug)) {
             slugCooldowns.removeIf(cooldown ->
@@ -146,6 +149,8 @@ public class Storefront extends AggregateRoot<Id> {
                     StorefrontSlugPolicy.COOLDOWN_DURATION
             ));
         }
+
+        List<StorefrontMediaKey> replacedMediaKeys = collectReplacedMediaKeys(previousBranding, newBranding);
 
         this.name = newName;
         this.slug = newSlug;
@@ -160,9 +165,34 @@ public class Storefront extends AggregateRoot<Id> {
                 previousSlug,
                 this.slug,
                 this.branding,
+                replacedMediaKeys,
                 version + 1,
                 now
         ));
+    }
+
+    private List<StorefrontMediaKey> collectReplacedMediaKeys(
+            StorefrontBranding previousBranding,
+            StorefrontBranding nextBranding
+    ) {
+        List<StorefrontMediaKey> replaced = new ArrayList<>();
+        addIfReplaced(replaced, previousBranding.logo(), nextBranding.logo());
+        addIfReplaced(replaced, previousBranding.banner(), nextBranding.banner());
+        return List.copyOf(replaced);
+    }
+
+    private void addIfReplaced(
+            List<StorefrontMediaKey> target,
+            StorefrontMediaAsset previousAsset,
+            StorefrontMediaAsset nextAsset
+    ) {
+        if (previousAsset == null) {
+            return;
+        }
+        if (nextAsset != null && previousAsset.storageKey().equals(nextAsset.storageKey())) {
+            return;
+        }
+        target.add(previousAsset.storageKey());
     }
 
     public void requireEditable() {

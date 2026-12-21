@@ -1,12 +1,12 @@
 package com.grab.service.account.merchant.internal.adapter.inbound.event;
 
+import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.framework.scheduling.SingletonJob;
 import com.grab.framework.scheduling.SingletonJobExecutor;
 import com.grab.scheduling.infrastructure.ClusterSingletonJob;
-import com.grab.service.account.merchant.internal.config.MerchantTransactional;
-import com.merchant.application.port.outbound.StorefrontSlugCooldownMaintenancePort;
+import com.merchant.application.model.write.PurgeExpiredStorefrontSlugCooldownsCommand;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,16 +26,16 @@ public class StorefrontSlugCooldownCleanupScheduler {
     );
     private static final Logger log = Loggers.getLogger(StorefrontSlugCooldownCleanupScheduler.class);
 
-    private final StorefrontSlugCooldownMaintenancePort maintenancePort;
+    private final CommandBus commandBus;
     private final SingletonJobExecutor singletonJobExecutor;
     private final int batchSize;
 
     public StorefrontSlugCooldownCleanupScheduler(
-            StorefrontSlugCooldownMaintenancePort maintenancePort,
+            @Qualifier("accountCommandBus") CommandBus commandBus,
             @Qualifier("merchantSingletonJobExecutor") SingletonJobExecutor singletonJobExecutor,
             @Value("${merchant.storefront.slug-cooldown-cleanup.batch-size:500}") int batchSize
     ) {
-        this.maintenancePort = maintenancePort;
+        this.commandBus = commandBus;
         this.singletonJobExecutor = singletonJobExecutor;
         this.batchSize = batchSize;
     }
@@ -46,11 +46,11 @@ public class StorefrontSlugCooldownCleanupScheduler {
         singletonJobExecutor.execute(CLEANUP_JOB, this::purgeBatch);
     }
 
-    @MerchantTransactional
-    public void purgeBatch() {
-        Instant now = Instant.now();
-        int purged = maintenancePort.purgeExpiredCooldowns(now, batchSize);
-        if (purged > 0) {
+    private void purgeBatch() {
+        PurgeExpiredStorefrontSlugCooldownsCommand command =
+                new PurgeExpiredStorefrontSlugCooldownsCommand(Instant.now(), batchSize);
+        Integer purged = commandBus.dispatch(command);
+        if (purged != null && purged > 0) {
             log.info("Purged {} expired storefront slug cooldown entries", purged);
         }
     }

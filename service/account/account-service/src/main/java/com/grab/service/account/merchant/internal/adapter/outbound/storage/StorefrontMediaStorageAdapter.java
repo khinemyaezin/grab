@@ -1,7 +1,5 @@
 package com.grab.service.account.merchant.internal.adapter.outbound.storage;
 
-import com.grab.framework.logger.Logger;
-import com.grab.framework.logger.Loggers;
 import com.grab.framework.storage.FileStoragePort;
 import com.grab.framework.storage.PresignedUpload;
 import com.grab.framework.storage.StorageAccess;
@@ -14,7 +12,6 @@ import org.springframework.transaction.annotation.Propagation;
 
 @Component
 public class StorefrontMediaStorageAdapter implements StorefrontMediaStoragePort {
-    private static final Logger log = Loggers.getLogger(StorefrontMediaStorageAdapter.class);
 
     private final FileStoragePort fileStoragePort;
 
@@ -43,18 +40,13 @@ public class StorefrontMediaStorageAdapter implements StorefrontMediaStoragePort
     }
 
     @Override
-    @MerchantTransactional(propagation = Propagation.NOT_SUPPORTED)
     public String resolvePublicUrl(StorefrontMediaKey key) {
         return fileStoragePort.resolvePublicUrl(key.value());
     }
 
     @Override
     @MerchantTransactional(propagation = Propagation.NOT_SUPPORTED)
-    public void deleteBestEffort(StorefrontMediaKey key) {
-        try {
-            fileStoragePort.delete(key.value());
-        } catch (RuntimeException exception) {
-            log.warn("Failed to delete replaced storefront media object {}", key.value(), exception);
-        }
+    public void delete(StorefrontMediaKey key) {
+        fileStoragePort.delete(key.value());
     }
 }

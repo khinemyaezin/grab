@@ -1,5 +1,6 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.controller;
 
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.StorefrontMediaUploadModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler.StorefrontModelAssembler;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateStorefrontMediaUploadRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateStorefrontRequest;
@@ -9,13 +10,11 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.Sto
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.StorefrontResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantQueryService;
-import com.merchant.application.security.MerchantAuthorityManifest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,112 +35,106 @@ public class SellerStorefrontController {
     private final SellerMerchantCommandService commandService;
     private final SellerMerchantQueryService queryService;
     private final StorefrontModelAssembler modelAssembler;
+    private final StorefrontMediaUploadModelAssembler mediaUploadModelAssembler;
 
     @PostMapping
     public ResponseEntity<EntityModel<StorefrontResponse>> createStorefront(
             @PathVariable String merchantId,
-            @Valid @RequestBody CreateStorefrontRequest request,
-            Authentication authentication
+            @Valid @RequestBody CreateStorefrontRequest request
     ) {
         StorefrontResponse response = commandService.createStorefront(merchantId, request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(response.storefrontId())
                 .toUri();
-        return ResponseEntity.created(location).body(modelAssembler.toCommandModel(response, hasWriteAuthority(authentication)));
+        EntityModel<StorefrontResponse> model = modelAssembler.toCommandModel(response);
+        return ResponseEntity.created(location).body(model);
     }
 
     @GetMapping("/{storefrontId}")
     public ResponseEntity<EntityModel<StorefrontResponse>> getStorefront(
             @PathVariable String merchantId,
-            @PathVariable String storefrontId,
-            Authentication authentication
+            @PathVariable String storefrontId
     ) {
-        boolean canWrite = hasWriteAuthority(authentication);
         return queryService.getStorefront(merchantId, storefrontId)
-                .map(response -> modelAssembler.toModel(response, canWrite))
+                .map(modelAssembler::toModel)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @GetMapping
     public ResponseEntity<CollectionModel<EntityModel<StorefrontResponse>>> listStorefronts(
-            @PathVariable String merchantId,
-            Authentication authentication
+            @PathVariable String merchantId
     ) {
         List<StorefrontResponse> results = queryService.listStorefronts(merchantId);
-        return ResponseEntity.ok(modelAssembler.listStorefrontsModel(results, merchantId, hasWriteAuthority(authentication)));
+        CollectionModel<EntityModel<StorefrontResponse>> model =
+                modelAssembler.listStorefrontsModel(results, merchantId);
+        return ResponseEntity.ok(model);
     }
 
     @PatchMapping("/{storefrontId}")
     public ResponseEntity<EntityModel<StorefrontResponse>> updateStorefront(
             @PathVariable String merchantId,
             @PathVariable String storefrontId,
-            @Valid @RequestBody UpdateStorefrontRequest request,
-            Authentication authentication
+            @Valid @RequestBody UpdateStorefrontRequest request
     ) {
         StorefrontResponse response = commandService.updateStorefront(merchantId, storefrontId, request);
-        return ResponseEntity.ok(modelAssembler.toCommandModel(response, hasWriteAuthority(authentication)));
+        EntityModel<StorefrontResponse> model = modelAssembler.toCommandModel(response);
+        return ResponseEntity.ok(model);
     }
 
     @PostMapping("/{storefrontId}/media/uploads")
     public ResponseEntity<EntityModel<StorefrontMediaUploadResponse>> createMediaUpload(
             @PathVariable String merchantId,
             @PathVariable String storefrontId,
-            @Valid @RequestBody CreateStorefrontMediaUploadRequest request,
-            Authentication authentication
+            @Valid @RequestBody CreateStorefrontMediaUploadRequest request
     ) {
         StorefrontMediaUploadResponse response =
                 commandService.createStorefrontMediaUpload(merchantId, storefrontId, request);
-        return ResponseEntity.ok(EntityModel.of(response));
+        EntityModel<StorefrontMediaUploadResponse> model =
+                mediaUploadModelAssembler.toModel(response, merchantId, storefrontId);
+        return ResponseEntity.ok(model);
     }
 
     @PostMapping("/{storefrontId}/activate")
     public ResponseEntity<EntityModel<StorefrontResponse>> activateStorefront(
             @PathVariable String merchantId,
-            @PathVariable String storefrontId,
-            Authentication authentication
+            @PathVariable String storefrontId
     ) {
         StorefrontResponse response = commandService.activateStorefront(merchantId, storefrontId);
-        return ResponseEntity.ok(modelAssembler.toCommandModel(response, hasWriteAuthority(authentication)));
+        EntityModel<StorefrontResponse> model = modelAssembler.toCommandModel(response);
+        return ResponseEntity.ok(model);
     }
 
     @PostMapping("/{storefrontId}/suspend")
     public ResponseEntity<EntityModel<StorefrontResponse>> suspendStorefront(
             @PathVariable String merchantId,
             @PathVariable String storefrontId,
-            @Valid @RequestBody StorefrontLifecycleRequest request,
-            Authentication authentication
+            @Valid @RequestBody StorefrontLifecycleRequest request
     ) {
         StorefrontResponse response = commandService.suspendStorefront(merchantId, storefrontId, request);
-        return ResponseEntity.ok(modelAssembler.toCommandModel(response, hasWriteAuthority(authentication)));
+        EntityModel<StorefrontResponse> model = modelAssembler.toCommandModel(response);
+        return ResponseEntity.ok(model);
     }
 
     @PostMapping("/{storefrontId}/reactivate")
     public ResponseEntity<EntityModel<StorefrontResponse>> reactivateStorefront(
             @PathVariable String merchantId,
-            @PathVariable String storefrontId,
-            Authentication authentication
+            @PathVariable String storefrontId
     ) {
         StorefrontResponse response = commandService.reactivateStorefront(merchantId, storefrontId);
-        return ResponseEntity.ok(modelAssembler.toCommandModel(response, hasWriteAuthority(authentication)));
+        EntityModel<StorefrontResponse> model = modelAssembler.toCommandModel(response);
+        return ResponseEntity.ok(model);
     }
 
     @PostMapping("/{storefrontId}/close")
     public ResponseEntity<EntityModel<StorefrontResponse>> closeStorefront(
             @PathVariable String merchantId,
             @PathVariable String storefrontId,
-            @Valid @RequestBody StorefrontLifecycleRequest request,
-            Authentication authentication
+            @Valid @RequestBody StorefrontLifecycleRequest request
     ) {
         StorefrontResponse response = commandService.closeStorefront(merchantId, storefrontId, request);
-        return ResponseEntity.ok(modelAssembler.toCommandModel(response, hasWriteAuthority(authentication)));
-    }
-
-    private boolean hasWriteAuthority(Authentication authentication) {
-        return authentication != null
-                && authentication.getAuthorities() != null
-                && authentication.getAuthorities().stream()
-                .anyMatch(granted -> MerchantAuthorityManifest.STOREFRONT_WRITE.equals(granted.getAuthority()));
+        EntityModel<StorefrontResponse> model = modelAssembler.toCommandModel(response);
+        return ResponseEntity.ok(model);
     }
 }

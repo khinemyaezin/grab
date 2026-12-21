@@ -11,6 +11,17 @@ import java.util.Objects;
 
 public final class StorefrontMediaPolicy {
 
+    public StorefrontMediaType parseMediaType(String value) {
+        if (value == null || value.isBlank()) {
+            throw invalidMedia("mediaType is required");
+        }
+        try {
+            return StorefrontMediaType.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw invalidMedia("Unsupported mediaType: " + value);
+        }
+    }
+
     public void requireValidUpload(
             StorefrontMediaType mediaType,
             String filename,

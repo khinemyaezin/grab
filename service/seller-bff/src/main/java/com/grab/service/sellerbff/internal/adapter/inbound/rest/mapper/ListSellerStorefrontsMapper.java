@@ -6,11 +6,10 @@ import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.Lis
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.StorefrontOverviewResult;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.Named;
 
 import java.util.List;
 
-@Mapper(config = CentralMapperConfig.class)
+@Mapper(config = CentralMapperConfig.class, uses = StorefrontPublicPathMapper.class)
 public abstract class ListSellerStorefrontsMapper {
 
     public abstract ListSellerStorefrontsQuery toQuery(String merchantId);
@@ -39,12 +38,4 @@ public abstract class ListSellerStorefrontsMapper {
     @Mapping(target = "updatedAt", source = "storefront.updatedAt")
     @Mapping(target = "version", source = "storefront.version")
     public abstract StorefrontResponse toResponse(StorefrontOverviewResult result);
-
-    @Named("toPublicPath")
-    protected String toPublicPath(String slug) {
-        if (slug == null || slug.isBlank()) {
-            return null;
-        }
-        return "/s/" + slug;
-    }
 }

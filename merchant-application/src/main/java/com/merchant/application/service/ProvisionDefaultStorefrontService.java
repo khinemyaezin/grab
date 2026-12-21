@@ -54,15 +54,17 @@ public class ProvisionDefaultStorefrontService implements ProvisionDefaultStoref
         String fallbackSuffix = command.fallbackSuffix();
         StorefrontSlug candidateSlug = slugGenerator.candidateForAttempt(baseSlug, attempt, fallbackSuffix);
 
-        boolean slugTaken = storefronts.existsSlug(candidateSlug, null);
+        Instant occurredAt = command.occurredAt();
+        Instant now = occurredAt == null ? Instant.now() : occurredAt;
+
+        boolean slugTaken = storefronts.existsSlug(candidateSlug, null)
+                || storefronts.existsActiveSlugCooldownForOtherStorefront(candidateSlug, null, now);
         if (slugTaken) {
             return ProvisionDefaultStorefrontResult.asSlugCollision(candidateSlug.value());
         }
 
         Id storefrontId = ids.generateId();
         StorefrontName storefrontName = new StorefrontName(displayName);
-        Instant occurredAt = command.occurredAt();
-        Instant now = occurredAt == null ? Instant.now() : occurredAt;
         Storefront storefront = Storefront.createDefaultActive(
                 storefrontId,
                 merchantId,

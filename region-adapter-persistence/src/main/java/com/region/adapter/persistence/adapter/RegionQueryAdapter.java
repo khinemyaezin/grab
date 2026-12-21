@@ -7,8 +7,10 @@ import com.region.application.model.read.RegionView;
 import com.region.application.port.outbound.RegionQueryPort;
 import lombok.RequiredArgsConstructor;
 
-import java.util.Optional;
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -19,6 +21,23 @@ public class RegionQueryAdapter implements RegionQueryPort {
     @Override
     public Optional<RegionView> findById(String regionId) {
         return executor.query("Region", () -> regions.findById(regionId).map(this::toView));
+    }
+
+    @Override
+    public List<RegionView> findByIds(Collection<String> regionIds) {
+        if (regionIds == null || regionIds.isEmpty()) {
+            return List.of();
+        }
+        List<String> distinctIds = regionIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (distinctIds.isEmpty()) {
+            return List.of();
+        }
+        return executor.query("Region", () -> regions.findAllById(distinctIds).stream()
+                .map(this::toView)
+                .toList());
     }
 
     @Override

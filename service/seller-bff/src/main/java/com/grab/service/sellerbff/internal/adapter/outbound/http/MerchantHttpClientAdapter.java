@@ -151,7 +151,7 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
     @Override
     public StorefrontOutboundResult updateStorefront(UpdateStorefrontRecord record) {
         StorefrontHttpResponse response = executor.call(SERVICE_NAME, () ->
-                accountWebClient.put()
+                accountWebClient.patch()
                         .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}",
                                 record.merchantId(), record.storefrontId())
                         .bodyValue(mapper.toUpdateStorefrontRequest(record))

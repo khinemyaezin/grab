@@ -10,6 +10,7 @@ import com.merchant.application.port.inbound.ChangeStorefrontLifecycleUseCase;
 import com.merchant.application.port.inbound.CreateMerchantRoleUseCase;
 import com.merchant.application.port.inbound.CreateStorefrontMediaUploadUseCase;
 import com.merchant.application.port.inbound.CreateStorefrontUseCase;
+import com.merchant.application.port.inbound.DeleteStorefrontMediaObjectsUseCase;
 import com.merchant.application.port.inbound.GetC2CApplicationUseCase;
 import com.merchant.application.port.inbound.GetBusinessMerchantApplicationUseCase;
 import com.merchant.application.port.inbound.GetMerchantUseCase;
@@ -25,6 +26,7 @@ import com.merchant.application.port.inbound.ListMyMerchantsUseCase;
 import com.merchant.application.port.inbound.ListStorefrontsByMerchantUseCase;
 import com.merchant.application.port.inbound.ProvisionDefaultStorefrontUseCase;
 import com.merchant.application.port.inbound.ProvisionMerchantAdminUseCase;
+import com.merchant.application.port.inbound.PurgeExpiredStorefrontSlugCooldownsUseCase;
 import com.merchant.application.port.inbound.RemoveMerchantMemberUseCase;
 import com.merchant.application.port.inbound.RemoveMerchantRoleUseCase;
 import com.merchant.application.port.inbound.ResolveStorefrontBySlugUseCase;
@@ -46,6 +48,7 @@ import com.merchant.application.port.outbound.MerchantWebsiteChannelLookupPort;
 import com.merchant.application.port.outbound.PrimaryMarketRegionPort;
 import com.merchant.application.port.outbound.StorefrontMediaStoragePort;
 import com.merchant.application.port.outbound.StorefrontQueryPort;
+import com.merchant.application.port.outbound.StorefrontSlugCooldownMaintenancePort;
 import com.merchant.application.service.AcceptMerchantMemberInvitationService;
 import com.merchant.application.service.ActivateMerchantMemberFromInvitationService;
 import com.merchant.application.service.AutoApproveMerchantApplicationService;
@@ -55,6 +58,7 @@ import com.merchant.application.service.ChangeStorefrontLifecycleService;
 import com.merchant.application.service.CreateMerchantRoleService;
 import com.merchant.application.service.CreateStorefrontMediaUploadService;
 import com.merchant.application.service.CreateStorefrontService;
+import com.merchant.application.service.DeleteStorefrontMediaObjectsService;
 import com.merchant.application.service.GetC2CApplicationService;
 import com.merchant.application.service.GetBusinessMerchantApplicationService;
 import com.merchant.application.service.GetMerchantService;
@@ -70,6 +74,7 @@ import com.merchant.application.service.ListMyMerchantsService;
 import com.merchant.application.service.ListStorefrontsByMerchantService;
 import com.merchant.application.service.ProvisionDefaultStorefrontService;
 import com.merchant.application.service.ProvisionMerchantAdminService;
+import com.merchant.application.service.PurgeExpiredStorefrontSlugCooldownsService;
 import com.merchant.application.service.RemoveMerchantMemberService;
 import com.merchant.application.service.RemoveMerchantRoleService;
 import com.merchant.application.service.ResolveStorefrontBySlugService;
@@ -199,8 +204,22 @@ public class MerchantUseCaseConfig {
     }
 
     @Bean
+    public DeleteStorefrontMediaObjectsUseCase deleteStorefrontMediaObjectsUseCase(
+            StorefrontMediaStoragePort mediaStorage
+    ) {
+        return new DeleteStorefrontMediaObjectsService(mediaStorage);
+    }
+
+    @Bean
     public ResolveStorefrontBySlugUseCase resolveStorefrontBySlugUseCase(StorefrontQueryPort storefrontQueryPort) {
         return new ResolveStorefrontBySlugService(storefrontQueryPort);
+    }
+
+    @Bean
+    public PurgeExpiredStorefrontSlugCooldownsUseCase purgeExpiredStorefrontSlugCooldownsUseCase(
+            StorefrontSlugCooldownMaintenancePort maintenancePort
+    ) {
+        return new PurgeExpiredStorefrontSlugCooldownsService(maintenancePort);
     }
 
     @Bean

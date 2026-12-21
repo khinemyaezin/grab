@@ -6,16 +6,18 @@ import com.grab.service.contract.http.account.merchant.CreateStorefrontMediaUplo
 import com.grab.service.contract.http.account.merchant.StorefrontMediaUploadHttpResponse;
 import com.merchant.application.model.write.CreateStorefrontMediaUploadCommand;
 import com.merchant.application.model.write.StorefrontMediaUploadResult;
-import com.merchant.domain.exception.MerchantDomainError;
-import com.merchant.domain.exception.MerchantDomainException;
-import com.merchant.domain.valueobject.StorefrontMediaType;
 import org.mapstruct.Mapper;
-
-import java.util.Locale;
+import org.mapstruct.Mapping;
 
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class CreateStorefrontMediaUploadHttpMapper {
 
+    @Mapping(target = "merchantId", source = "merchantId")
+    @Mapping(target = "storefrontId", source = "storefrontId")
+    @Mapping(target = "mediaType", source = "request.mediaType")
+    @Mapping(target = "filename", source = "request.filename")
+    @Mapping(target = "contentType", source = "request.contentType")
+    @Mapping(target = "sizeBytes", source = "request.sizeBytes")
     public abstract CreateStorefrontMediaUploadCommand toCommand(
             String merchantId,
             String storefrontId,
@@ -23,21 +25,4 @@ public abstract class CreateStorefrontMediaUploadHttpMapper {
     );
 
     public abstract StorefrontMediaUploadHttpResponse toResponse(StorefrontMediaUploadResult result);
-
-    protected StorefrontMediaType toMediaType(String value) {
-        if (value == null || value.isBlank()) {
-            throw new MerchantDomainException(
-                    new MerchantDomainError.InvalidStorefrontMedia("mediaType is required"),
-                    "mediaType is required"
-            );
-        }
-        try {
-            return StorefrontMediaType.valueOf(value.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException exception) {
-            throw new MerchantDomainException(
-                    new MerchantDomainError.InvalidStorefrontMedia("Unsupported mediaType: " + value),
-                    "Unsupported mediaType: " + value
-            );
-        }
-    }
 }
