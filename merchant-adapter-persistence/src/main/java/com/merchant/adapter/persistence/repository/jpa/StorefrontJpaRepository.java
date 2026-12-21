@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,4 +24,23 @@ public interface StorefrontJpaRepository extends JpaRepository<StorefrontEntity,
               and storefront.uuid <> :excludingUuid
             """)
     boolean existsBySlugExcludingUuid(@Param("slug") String slug, @Param("excludingUuid") String excludingUuid);
+
+    @Query("""
+            select (count(cooldown) > 0) from StorefrontSlugCooldownEntity cooldown
+            where cooldown.slug = :slug
+              and cooldown.expiresAt > :now
+            """)
+    boolean existsActiveSlugCooldown(@Param("slug") String slug, @Param("now") Instant now);
+
+    @Query("""
+            select (count(cooldown) > 0) from StorefrontSlugCooldownEntity cooldown
+            where cooldown.slug = :slug
+              and cooldown.storefrontUuid <> :excludingUuid
+              and cooldown.expiresAt > :now
+            """)
+    boolean existsActiveSlugCooldownExcludingUuid(
+            @Param("slug") String slug,
+            @Param("excludingUuid") String excludingUuid,
+            @Param("now") Instant now
+    );
 }

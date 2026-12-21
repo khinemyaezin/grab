@@ -30,14 +30,22 @@ public final class SellerMerchantQueries {
             String actorId
     ) implements Query<List<MerchantOutboundResult>> {}
 
+    public record StorefrontOverviewResult(
+            StorefrontOutboundResult storefront,
+            String sellerType,
+            String merchantStatus,
+            String salesChannelName,
+            String currencyCode
+    ) {}
+
     public record GetSellerStorefrontQuery(
             String merchantId,
             String storefrontId
-    ) implements Query<Optional<StorefrontOutboundResult>> {}
+    ) implements Query<Optional<StorefrontOverviewResult>> {}
 
     public record ListSellerStorefrontsQuery(
             String merchantId
-    ) implements Query<List<StorefrontOutboundResult>> {}
+    ) implements Query<List<StorefrontOverviewResult>> {}
 
     public record ListSellerMerchantMembersQuery(
             String merchantId

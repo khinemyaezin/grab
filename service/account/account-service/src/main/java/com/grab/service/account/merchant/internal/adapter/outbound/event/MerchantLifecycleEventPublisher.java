@@ -13,8 +13,8 @@ import com.grab.service.contract.event.account.merchant.MerchantMemberRoleChange
 import com.grab.service.contract.event.account.merchant.MerchantProfileUpdatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantReactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSuspendedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontBrandingUpdatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontCreatedIntegrationEvent;
-import com.grab.service.contract.event.account.merchant.StorefrontRenamedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontStatusChangedIntegrationEvent;
 import com.merchant.application.model.read.GetMerchantQuery;
 import com.merchant.application.model.write.MerchantAccountResult;
@@ -27,9 +27,10 @@ import com.merchant.domain.event.MerchantMemberRoleChangedEvent;
 import com.merchant.domain.event.MerchantProfileUpdatedEvent;
 import com.merchant.domain.event.MerchantReactivatedEvent;
 import com.merchant.domain.event.MerchantSuspendedEvent;
+import com.merchant.domain.event.StorefrontBrandingUpdatedEvent;
 import com.merchant.domain.event.StorefrontCreatedEvent;
-import com.merchant.domain.event.StorefrontRenamedEvent;
 import com.merchant.domain.event.StorefrontStatusChangedEvent;
+import com.merchant.domain.valueobject.StorefrontBranding;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -139,14 +140,19 @@ public class MerchantLifecycleEventPublisher {
     }
 
     @EventListener
-    public void storefrontRenamed(StorefrontRenamedEvent event) {
-        String storefrontId = event.storefrontId();
-        String merchantId = event.merchantId();
-        StorefrontRenamedIntegrationEvent integration = new StorefrontRenamedIntegrationEvent(
+    public void storefrontBrandingUpdated(StorefrontBrandingUpdatedEvent event) {
+        String storefrontId = event.storefrontId().getValue();
+        StorefrontBranding branding = event.branding();
+        StorefrontBrandingUpdatedIntegrationEvent integration = new StorefrontBrandingUpdatedIntegrationEvent(
                 storefrontId,
-                merchantId,
-                event.name(),
-                event.slug(),
+                event.merchantId().getValue(),
+                event.previousName().value(),
+                event.name().value(),
+                event.previousSlug().value(),
+                event.slug().value(),
+                branding.bioValue(),
+                branding.logoUrlValue(),
+                branding.bannerUrlValue(),
                 event.aggregateVersion(),
                 event.occurredAt()
         );

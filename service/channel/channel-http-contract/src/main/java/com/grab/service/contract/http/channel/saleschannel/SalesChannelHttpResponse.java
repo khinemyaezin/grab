@@ -6,5 +6,7 @@ public record SalesChannelHttpResponse(
         String type,
         String owner,
         String merchantId,
-        String status
+        String status,
+        String defaultRegionName,
+        String defaultCurrencyCode
 ) {}

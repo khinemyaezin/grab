@@ -1,10 +1,10 @@
 package com.merchant.domain.service;
 
+import com.merchant.domain.policy.StorefrontSlugPolicy;
 import com.merchant.domain.valueobject.StorefrontSlug;
 
 import java.text.Normalizer;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -16,20 +16,16 @@ public final class StorefrontSlugGenerator {
     private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{M}+");
     private static final Pattern NON_ALNUM = Pattern.compile("[^a-z0-9]+");
     private static final Pattern EDGE_HYPHENS = Pattern.compile("^-+|-+$");
-    private static final Set<String> RESERVED_SLUGS = Set.of(
-            "admin",
-            "api",
-            "login",
-            "logout",
-            "cart",
-            "checkout",
-            "orders",
-            "search",
-            "marketplace",
-            "s",
-            "static",
-            "assets"
-    );
+
+    private final StorefrontSlugPolicy slugPolicy;
+
+    public StorefrontSlugGenerator() {
+        this.slugPolicy = new StorefrontSlugPolicy();
+    }
+
+    public StorefrontSlugGenerator(StorefrontSlugPolicy slugPolicy) {
+        this.slugPolicy = slugPolicy;
+    }
 
     public String normalizeBase(String displayName) {
         if (displayName == null || displayName.isBlank()) {
@@ -47,18 +43,14 @@ public final class StorefrontSlugGenerator {
             return FALLBACK_SLUG;
         }
         String truncated = truncate(cleaned, StorefrontSlug.MAX_LENGTH);
-        if (RESERVED_SLUGS.contains(truncated)) {
+        if (slugPolicy.isReserved(truncated)) {
             return truncate(truncated, StorefrontSlug.MAX_LENGTH - RESERVED_SUFFIX.length()) + RESERVED_SUFFIX;
         }
         return truncated;
     }
 
     public boolean isReserved(String slug) {
-        if (slug == null || slug.isBlank()) {
-            return false;
-        }
-        String normalized = slug.trim().toLowerCase(Locale.ROOT);
-        return RESERVED_SLUGS.contains(normalized);
+        return slugPolicy.isReserved(slug);
     }
 
     public StorefrontSlug candidateForAttempt(String baseSlug, int attempt, String fallbackSuffix) {

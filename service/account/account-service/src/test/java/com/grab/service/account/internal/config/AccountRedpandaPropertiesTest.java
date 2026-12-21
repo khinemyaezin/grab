@@ -122,6 +122,8 @@ class AccountRedpandaPropertiesTest {
                             AccountRedpandaEventContractsConfig.MERCHANT_SECURITY_MANIFEST_DECLARED,
                             AccountRedpandaEventContractsConfig.MERCHANT_APPROVED,
                             AccountRedpandaEventContractsConfig.STOREFRONT_CREATED,
+                            AccountRedpandaEventContractsConfig.STOREFRONT_BRANDING_UPDATED,
+                            AccountRedpandaEventContractsConfig.STOREFRONT_STATUS_CHANGED,
                             AccountRedpandaEventContractsConfig.CATALOG_SECURITY_MANIFEST_DECLARED,
                             AccountRedpandaEventContractsConfig.INVENTORY_SECURITY_MANIFEST_DECLARED,
                             AccountRedpandaEventContractsConfig.INVENTORY_LOCATION_DISPLAY_CHANGED,

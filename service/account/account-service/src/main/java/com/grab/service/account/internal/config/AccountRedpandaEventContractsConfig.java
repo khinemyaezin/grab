@@ -7,6 +7,7 @@ import com.grab.service.contract.event.account.identity.IdentitySecurityManifest
 import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantReactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSecurityManifestDeclaredIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontBrandingUpdatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontCreatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontStatusChangedIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
@@ -28,6 +29,7 @@ public class AccountRedpandaEventContractsConfig {
     public static final String MERCHANT_APPROVED = "account.merchant.approved";
     public static final String MERCHANT_REACTIVATED = "account.merchant.reactivated";
     public static final String STOREFRONT_CREATED = "account.merchant.storefront-created";
+    public static final String STOREFRONT_BRANDING_UPDATED = "account.merchant.storefront-branding-updated";
     public static final String STOREFRONT_STATUS_CHANGED = "account.merchant.storefront-status-changed";
     public static final String CATALOG_SECURITY_MANIFEST_DECLARED = "merchandising.catalog.security-manifest-declared";
     public static final String INVENTORY_SECURITY_MANIFEST_DECLARED = "merchandising.inventory.security-manifest-declared";
@@ -73,6 +75,13 @@ public class AccountRedpandaEventContractsConfig {
                         SCHEMA_VERSION_V1,
                         StorefrontCreatedIntegrationEvent.class,
                         StorefrontCreatedIntegrationEvent::storefrontId
+                );
+        RedpandaEventContract<StorefrontBrandingUpdatedIntegrationEvent> storefrontBrandingUpdated =
+                RedpandaEventContract.of(
+                        STOREFRONT_BRANDING_UPDATED,
+                        SCHEMA_VERSION_V1,
+                        StorefrontBrandingUpdatedIntegrationEvent.class,
+                        StorefrontBrandingUpdatedIntegrationEvent::storefrontId
                 );
         RedpandaEventContract<StorefrontStatusChangedIntegrationEvent> storefrontStatusChanged =
                 RedpandaEventContract.of(
@@ -129,6 +138,7 @@ public class AccountRedpandaEventContractsConfig {
                 merchantApproved,
                 merchantReactivated,
                 storefrontCreated,
+                storefrontBrandingUpdated,
                 storefrontStatusChanged,
                 catalogManifest,
                 inventoryManifest,

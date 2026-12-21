@@ -4,6 +4,7 @@ import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.Creat
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RoleOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontMediaUploadOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.UpdateRoleRecord;
 import com.grab.framework.cqrs.command.Command;
@@ -53,18 +54,42 @@ public final class SellerMerchantCommands {
             String merchantId,
             String storefrontId,
             String name,
-            String slug
+            String slug,
+            String bio,
+            String logoStorageKey,
+            String bannerStorageKey
     ) implements Command<StorefrontOutboundResult> {}
+
+    public record CreateSellerStorefrontMediaUploadCommand(
+            String merchantId,
+            String storefrontId,
+            String mediaType,
+            String filename,
+            String contentType,
+            Long sizeBytes
+    ) implements Command<StorefrontMediaUploadOutboundResult> {}
 
     public record ActivateSellerStorefrontCommand(
             String merchantId,
             String storefrontId
-    ) implements Command<Void> {}
+    ) implements Command<StorefrontOutboundResult> {}
+
+    public record SuspendSellerStorefrontCommand(
+            String merchantId,
+            String storefrontId,
+            String reason
+    ) implements Command<StorefrontOutboundResult> {}
+
+    public record ReactivateSellerStorefrontCommand(
+            String merchantId,
+            String storefrontId
+    ) implements Command<StorefrontOutboundResult> {}
 
     public record CloseSellerStorefrontCommand(
             String merchantId,
-            String storefrontId
-    ) implements Command<Void> {}
+            String storefrontId,
+            String reason
+    ) implements Command<StorefrontOutboundResult> {}
 
     public record InviteSellerMerchantMemberCommand(
             String merchantId,

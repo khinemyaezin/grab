@@ -71,9 +71,12 @@ final class SellerMerchantSecurityConfigurer implements SellerModuleSecurityConf
                 .hasAuthority(MerchantAuthorityManifest.STOREFRONT_READ);
         access.requestMatchers(HEAD, "/api/v1/merchants/{merchantId}/storefronts/{storefrontId}")
                 .hasAuthority(MerchantAuthorityManifest.STOREFRONT_READ);
-        access.requestMatchers(PUT, "/api/v1/merchants/{merchantId}/storefronts/{storefrontId}")
+        access.requestMatchers(PATCH, "/api/v1/merchants/{merchantId}/storefronts/{storefrontId}")
                 .hasAuthority(MerchantAuthorityManifest.STOREFRONT_WRITE);
-        access.requestMatchers(PATCH, "/api/v1/merchants/{merchantId}/storefronts/{storefrontId}/activate",
+        access.requestMatchers(POST, "/api/v1/merchants/{merchantId}/storefronts/{storefrontId}/media/uploads",
+                        "/api/v1/merchants/{merchantId}/storefronts/{storefrontId}/activate",
+                        "/api/v1/merchants/{merchantId}/storefronts/{storefrontId}/suspend",
+                        "/api/v1/merchants/{merchantId}/storefronts/{storefrontId}/reactivate",
                         "/api/v1/merchants/{merchantId}/storefronts/{storefrontId}/close")
                 .hasAuthority(MerchantAuthorityManifest.STOREFRONT_WRITE);
     }

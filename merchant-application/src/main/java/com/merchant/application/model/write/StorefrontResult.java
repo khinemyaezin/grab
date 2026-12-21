@@ -2,8 +2,7 @@ package com.merchant.application.model.write;
 
 import com.merchant.application.model.read.StorefrontView;
 import com.merchant.domain.aggregate.Storefront;
-import com.merchant.domain.enums.StorefrontStatus;
-import com.merchant.domain.valueobject.LifecycleReason;
+import com.merchant.domain.valueobject.StorefrontBranding;
 
 import java.time.Instant;
 
@@ -13,28 +12,34 @@ public record StorefrontResult(
         String salesChannelId,
         String name,
         String slug,
+        String bio,
+        String logoStorageKey,
+        String logoUrl,
+        String bannerStorageKey,
+        String bannerUrl,
         String status,
+        boolean defaultStorefront,
         String lifecycleReason,
         Instant createdAt,
         Instant updatedAt,
         long version
 ) {
-    public static StorefrontResult from(Storefront storefront) {
-        return from(storefront, null);
-    }
-
     public static StorefrontResult from(Storefront storefront, String salesChannelId) {
-        LifecycleReason reason = storefront.getLifecycleReason();
-        String reasonValue = reason == null ? null : reason.value();
-        StorefrontStatus status = storefront.getStatus();
+        StorefrontBranding branding = storefront.getBranding();
         return new StorefrontResult(
                 storefront.getId().getValue(),
                 storefront.getMerchantId().getValue(),
                 salesChannelId,
                 storefront.getName().value(),
                 storefront.getSlug().value(),
-                status.name(),
-                reasonValue,
+                branding.bioValue(),
+                branding.logoStorageKeyValue(),
+                branding.logoUrlValue(),
+                branding.bannerStorageKeyValue(),
+                branding.bannerUrlValue(),
+                storefront.getStatus().name(),
+                storefront.isDefaultStorefront(),
+                storefront.getLifecycleReason() == null ? null : storefront.getLifecycleReason().value(),
                 storefront.getCreatedAt(),
                 storefront.getUpdatedAt(),
                 storefront.getVersion()
@@ -42,15 +47,19 @@ public record StorefrontResult(
     }
 
     public static StorefrontResult from(StorefrontView view) {
-        StorefrontStatus status = view.status();
-        String statusName = status == null ? null : status.name();
         return new StorefrontResult(
                 view.id(),
                 view.merchantId(),
                 view.salesChannelId(),
                 view.name(),
                 view.slug(),
-                statusName,
+                view.bio(),
+                view.logoStorageKey(),
+                view.logoUrl(),
+                view.bannerStorageKey(),
+                view.bannerUrl(),
+                view.status() == null ? null : view.status().name(),
+                view.defaultStorefront(),
                 view.lifecycleReason(),
                 view.createdAt(),
                 view.updatedAt(),

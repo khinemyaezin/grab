@@ -13,6 +13,10 @@ public sealed interface MerchantDomainError extends MessageSource permits
         MerchantDomainError.DuplicateRegistration,
         MerchantDomainError.ApplicantAccessForbidden,
         MerchantDomainError.DuplicateSlug,
+        MerchantDomainError.ReservedSlug,
+        MerchantDomainError.SlugInCooldown,
+        MerchantDomainError.InvalidStorefrontMedia,
+        MerchantDomainError.StorefrontNotOwned,
         MerchantDomainError.DuplicateDefaultStorefront,
         MerchantDomainError.MerchantNotOperational,
         MerchantDomainError.InvalidStorefrontTransition,
@@ -73,6 +77,30 @@ public sealed interface MerchantDomainError extends MessageSource permits
         public ErrorCategory kind() { return ErrorCategory.CONFLICT; }
         public String code() { return "mer.domain.storefront.slug_duplicate"; }
         public Map<String, Object> args() { return Map.of("slug", slug); }
+    }
+
+    record ReservedSlug(String slug) implements MerchantDomainError {
+        public ErrorCategory kind() { return ErrorCategory.BAD_REQUEST; }
+        public String code() { return "mer.domain.storefront.slug_reserved"; }
+        public Map<String, Object> args() { return Map.of("slug", slug); }
+    }
+
+    record SlugInCooldown(String slug) implements MerchantDomainError {
+        public ErrorCategory kind() { return ErrorCategory.CONFLICT; }
+        public String code() { return "mer.domain.storefront.slug_in_cooldown"; }
+        public Map<String, Object> args() { return Map.of("slug", slug); }
+    }
+
+    record InvalidStorefrontMedia(String detail) implements MerchantDomainError {
+        public ErrorCategory kind() { return ErrorCategory.BAD_REQUEST; }
+        public String code() { return "mer.domain.storefront.media_invalid"; }
+        public Map<String, Object> args() { return Map.of("detail", detail); }
+    }
+
+    record StorefrontNotOwned(String storefrontId, String merchantId) implements MerchantDomainError {
+        public ErrorCategory kind() { return ErrorCategory.NOT_FOUND; }
+        public String code() { return "mer.domain.storefront.not_owned"; }
+        public Map<String, Object> args() { return Map.of("storefrontId", storefrontId, "merchantId", merchantId); }
     }
 
     record DuplicateDefaultStorefront(String merchantId) implements MerchantDomainError {

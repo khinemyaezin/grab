@@ -1,10 +1,15 @@
 package com.saleschannel.application.service;
 
+import com.grab.framework.id.Id;
+import com.grab.framework.id.IdGenerator;
+import com.grab.framework.id.impl.CommonId;
 import com.saleschannel.application.exception.SalesChannelServiceException;
 import com.saleschannel.application.model.read.GetSalesChannelQuery;
 import com.saleschannel.application.model.read.SalesChannelResult;
 import com.saleschannel.application.model.read.SalesChannelView;
 import com.saleschannel.application.port.outbound.SalesChannelQueryPort;
+import com.saleschannel.application.port.outbound.SalesChannelRegionCurrencyPort;
+import com.saleschannel.application.port.outbound.SalesChannelRegionCurrencyPort.RegionCurrency;
 import com.saleschannel.domain.enums.ChannelOwner;
 import com.saleschannel.domain.enums.ChannelStatus;
 import com.saleschannel.domain.enums.ChannelType;
@@ -19,6 +24,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -26,22 +32,34 @@ class GetSalesChannelServiceTest {
 
     @Mock
     private SalesChannelQueryPort salesChannelQueryPort;
+    @Mock
+    private SalesChannelRegionCurrencyPort regionCurrencyPort;
+    @Mock
+    private IdGenerator idGenerator;
 
     private GetSalesChannelService service;
 
     @BeforeEach
     void setUp() {
-        service = new GetSalesChannelService(salesChannelQueryPort);
+        service = new GetSalesChannelService(salesChannelQueryPort, regionCurrencyPort, idGenerator);
+        lenient().when(idGenerator.convertIdFrom("web-1")).thenReturn(new CommonId("web-1"));
+        lenient().when(idGenerator.convertIdFrom("market-1")).thenReturn(new CommonId("market-1"));
+        lenient().when(regionCurrencyPort.findDefaultRegionCurrency(new CommonId("web-1")))
+                .thenReturn(Optional.of(new RegionCurrency("Singapore", "SGD")));
+        lenient().when(regionCurrencyPort.findDefaultRegionCurrency(new CommonId("market-1")))
+                .thenReturn(Optional.empty());
     }
 
     @Test
-    void execute_returnsOwnWebsite() {
+    void execute_returnsOwnWebsiteWithRegionalCurrency() {
         when(salesChannelQueryPort.findById("web-1")).thenReturn(Optional.of(website("merchant-1")));
 
         SalesChannelResult result = service.execute(new GetSalesChannelQuery("web-1", "merchant-1"));
 
         assertThat(result.salesChannelId()).isEqualTo("web-1");
         assertThat(result.type()).isEqualTo("WEBSITE");
+        assertThat(result.defaultRegionName()).isEqualTo("Singapore");
+        assertThat(result.defaultCurrencyCode()).isEqualTo("SGD");
     }
 
     @Test
@@ -60,6 +78,7 @@ class GetSalesChannelServiceTest {
 
         assertThat(result.salesChannelId()).isEqualTo("market-1");
         assertThat(result.owner()).isEqualTo("PLATFORM");
+        assertThat(result.defaultCurrencyCode()).isNull();
     }
 
     private SalesChannelView website(String merchantId) {

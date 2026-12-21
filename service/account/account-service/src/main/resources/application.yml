@@ -155,6 +155,21 @@ merchant:
       workers: ${MERCHANT_OUTBOX_HOT_QUEUE_WORKERS:2}
       capacity: ${MERCHANT_OUTBOX_HOT_QUEUE_CAPACITY:1000}
       drain-timeout-ms: ${MERCHANT_OUTBOX_HOT_QUEUE_DRAIN_TIMEOUT_MS:5000}
+  storefront:
+    slug-cooldown-cleanup:
+      fixed-delay-ms: ${MERCHANT_STOREFRONT_SLUG_COOLDOWN_CLEANUP_FIXED_DELAY_MS:86400000}
+      batch-size: ${MERCHANT_STOREFRONT_SLUG_COOLDOWN_CLEANUP_BATCH_SIZE:500}
+
+storage:
+  s3:
+    endpoint: ${STORAGE_S3_ENDPOINT:http://localhost:8333}
+    region: ${STORAGE_S3_REGION:us-east-1}
+    bucket: ${STORAGE_S3_BUCKET:grab-media}
+    access-key: ${STORAGE_S3_ACCESS_KEY:s3admin}
+    secret-key: ${STORAGE_S3_SECRET_KEY:s3secret}
+    public-base-url: ${STORAGE_S3_PUBLIC_BASE_URL:http://localhost:8333/grab-media}
+    presign-ttl: ${STORAGE_S3_PRESIGN_TTL:PT15M}
+    key-prefix: ${STORAGE_S3_KEY_PREFIX:}
 
 customer:
   jpa:
@@ -216,5 +231,5 @@ redpanda:
     retry-backoff: ${REDPANDA_CONSUMER_RETRY_BACKOFF:2s}
     dead-letter-topic: ${REDPANDA_CONSUMER_DEAD_LETTER_TOPIC:}
     replay-window: ${REDPANDA_CONSUMER_REPLAY_WINDOW:7d}
-    subscribed-events: ${REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:account.identity.security-manifest-declared,account.merchant.security-manifest-declared,account.merchant.approved,account.merchant.storefront-created,merchandising.catalog.security-manifest-declared,merchandising.inventory.security-manifest-declared,merchandising.inventory.location-display-changed,channel.saleschannel.security-manifest-declared,channel.saleschannel.created,channel.saleschannel.enabled}
+    subscribed-events: ${REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:account.identity.security-manifest-declared,account.merchant.security-manifest-declared,account.merchant.approved,account.merchant.storefront-created,account.merchant.storefront-branding-updated,account.merchant.storefront-status-changed,merchandising.catalog.security-manifest-declared,merchandising.inventory.security-manifest-declared,merchandising.inventory.location-display-changed,channel.saleschannel.security-manifest-declared,channel.saleschannel.created,channel.saleschannel.enabled}
     ignored-events: ${REDPANDA_CONSUMER_IGNORED_EVENTS:}

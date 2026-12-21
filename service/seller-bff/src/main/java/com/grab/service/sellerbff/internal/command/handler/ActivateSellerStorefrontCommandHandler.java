@@ -1,13 +1,14 @@
 package com.grab.service.sellerbff.internal.command.handler;
 
+import com.grab.framework.cqrs.command.CommandHandler;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.ActivateSellerStorefrontCommand;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort;
-import com.grab.framework.cqrs.command.CommandHandler;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ActivateSellerStorefrontCommandHandler
-        implements CommandHandler<ActivateSellerStorefrontCommand, Void> {
+        implements CommandHandler<ActivateSellerStorefrontCommand, StorefrontOutboundResult> {
 
     private final SellerMerchantOutboundPort outboundPort;
 
@@ -16,9 +17,8 @@ public class ActivateSellerStorefrontCommandHandler
     }
 
     @Override
-    public Void handle(ActivateSellerStorefrontCommand command) {
-        outboundPort.activateStorefront(command.merchantId(), command.storefrontId());
-        return null;
+    public StorefrontOutboundResult handle(ActivateSellerStorefrontCommand command) {
+        return outboundPort.activateStorefront(command.merchantId(), command.storefrontId());
     }
 
     @Override
@@ -26,4 +26,3 @@ public class ActivateSellerStorefrontCommandHandler
         return ActivateSellerStorefrontCommand.class;
     }
 }
-

@@ -30,9 +30,15 @@ public interface SellerMerchantOutboundPort {
 
     StorefrontOutboundResult updateStorefront(UpdateStorefrontRecord record);
 
-    void activateStorefront(String merchantId, String storefrontId);
+    StorefrontMediaUploadOutboundResult createStorefrontMediaUpload(CreateStorefrontMediaUploadRecord record);
 
-    void closeStorefront(String merchantId, String storefrontId);
+    StorefrontOutboundResult activateStorefront(String merchantId, String storefrontId);
+
+    StorefrontOutboundResult suspendStorefront(String merchantId, String storefrontId, String reason);
+
+    StorefrontOutboundResult reactivateStorefront(String merchantId, String storefrontId);
+
+    StorefrontOutboundResult closeStorefront(String merchantId, String storefrontId, String reason);
 
     MerchantMemberOutboundResult inviteMember(InviteMemberRecord record);
 
@@ -112,7 +118,27 @@ public interface SellerMerchantOutboundPort {
             String merchantId,
             String storefrontId,
             String name,
-            String slug
+            String slug,
+            String bio,
+            String logoStorageKey,
+            String bannerStorageKey
+    ) {}
+
+    record CreateStorefrontMediaUploadRecord(
+            String merchantId,
+            String storefrontId,
+            String mediaType,
+            String filename,
+            String contentType,
+            Long sizeBytes
+    ) {}
+
+    record StorefrontMediaUploadOutboundResult(
+            String url,
+            String method,
+            java.util.Map<String, String> requiredHeaders,
+            String storageKey,
+            Instant expiresAt
     ) {}
 
     record InviteMemberRecord(
@@ -188,9 +214,16 @@ public interface SellerMerchantOutboundPort {
     record StorefrontOutboundResult(
             String storefrontId,
             String merchantId,
+            String salesChannelId,
             String name,
             String slug,
+            String bio,
+            String logoStorageKey,
+            String logoUrl,
+            String bannerStorageKey,
+            String bannerUrl,
             String status,
+            boolean defaultStorefront,
             String lifecycleReason,
             Instant createdAt,
             Instant updatedAt,

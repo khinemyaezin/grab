@@ -7,12 +7,10 @@ import com.grab.service.account.identity.internal.adapter.inbound.http.AccountAu
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.ResolveActiveSubjectHttpMapper;
 import com.grab.service.account.identity.internal.adapter.inbound.http.mapper.VerifyAccountCredentialsHttpMapper;
 import com.grab.service.account.internal.adapter.inbound.http.exception.InternalHttpExceptionHandler;
-import com.grab.service.account.merchant.internal.adapter.inbound.http.MerchantStorefrontHttpAdapter;
-import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ChangeStorefrontLifecycleHttpMapper;
-import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.CreateStorefrontHttpMapper;
+import com.grab.service.account.merchant.internal.adapter.inbound.http.MerchantStorefrontQueryHttpAdapter;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.GetStorefrontHttpMapper;
 import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ListStorefrontsByMerchantHttpMapper;
-import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.UpdateStorefrontProfileHttpMapper;
+import com.grab.service.account.merchant.internal.adapter.inbound.http.mapper.ResolveStorefrontBySlugHttpMapper;
 import com.grab.service.account.merchant.internal.security.StorefrontScopeTargetResolver;
 import com.grab.service.contract.http.account.identity.AccountSubjectHttpResponse;
 import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
@@ -49,9 +47,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = {MerchantStorefrontHttpAdapter.class, AccountAuthenticationHttpAdapter.class})
+@WebMvcTest(controllers = {MerchantStorefrontQueryHttpAdapter.class, AccountAuthenticationHttpAdapter.class})
 @ContextConfiguration(classes = {
-        MerchantStorefrontHttpAdapter.class,
+        MerchantStorefrontQueryHttpAdapter.class,
         AccountAuthenticationHttpAdapter.class,
         InternalHttpExceptionHandler.class,
         AccountAuthorizationConfig.class,
@@ -71,19 +69,13 @@ class AccountScopeEnforcementTest {
     private QueryBus queryBus;
 
     @MockitoBean
-    private CreateStorefrontHttpMapper createStorefrontMapper;
-
-    @MockitoBean
-    private UpdateStorefrontProfileHttpMapper updateProfileMapper;
-
-    @MockitoBean
-    private ChangeStorefrontLifecycleHttpMapper lifecycleMapper;
-
-    @MockitoBean
     private GetStorefrontHttpMapper getStorefrontMapper;
 
     @MockitoBean
     private ListStorefrontsByMerchantHttpMapper listStorefrontsMapper;
+
+    @MockitoBean
+    private ResolveStorefrontBySlugHttpMapper resolveStorefrontBySlugMapper;
 
     @MockitoBean
     private VerifyAccountCredentialsHttpMapper verifyMapper;
@@ -106,7 +98,13 @@ class AccountScopeEnforcementTest {
                 "ch-1",
                 "Main Storefront",
                 "main-sf",
+                null,
+                null,
+                null,
+                null,
+                null,
                 StorefrontStatus.ACTIVE,
+                true,
                 null,
                 now,
                 now,
@@ -125,7 +123,7 @@ class AccountScopeEnforcementTest {
         GetStorefrontQuery query = mock(GetStorefrontQuery.class);
         StorefrontResult result = mock(StorefrontResult.class);
         StorefrontHttpResponse response = new StorefrontHttpResponse(
-                "sf-1", "mer-9", "ch-1", "Main Storefront", "main-sf", "ACTIVE", null, null, null, 1L
+                "sf-1", "mer-9", "ch-1", "Main Storefront", "main-sf", null, null, null, null, null, "ACTIVE", true, null, null, null, 1L
         );
         when(getStorefrontMapper.toQuery("sf-1", "mer-9")).thenReturn(query);
         when(queryBus.dispatch(query)).thenReturn(result);
