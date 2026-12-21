@@ -23,6 +23,7 @@ public sealed interface IdentityDomainError extends MessageSource permits
         IdentityDomainError.RoleAuthoritiesRequired,
         IdentityDomainError.AuthoritiesUnavailable,
         IdentityDomainError.RoleNotAssignable,
+        IdentityDomainError.InvalidRoleLifecycleOperation,
         IdentityDomainError.InvalidAccessCode,
         IdentityDomainError.InvalidScopeKey,
         IdentityDomainError.InvalidAccessScope,
@@ -139,6 +140,17 @@ public sealed interface IdentityDomainError extends MessageSource permits
 
         @Override
         public Map<String, Object> args() { return Map.of("roleCode", roleCode); }
+    }
+
+    record InvalidRoleLifecycleOperation(String roleCode, String operation) implements IdentityDomainError {
+        @Override
+        public ErrorCategory kind() { return ErrorCategory.BUSINESS_RULE; }
+
+        @Override
+        public String code() { return "idt.domain.role.lifecycle_operation_invalid"; }
+
+        @Override
+        public Map<String, Object> args() { return Map.of("roleCode", roleCode, "operation", operation); }
     }
 
 

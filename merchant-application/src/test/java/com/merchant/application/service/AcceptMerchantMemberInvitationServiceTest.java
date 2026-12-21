@@ -9,9 +9,18 @@ import com.merchant.application.port.outbound.IdentityAccessInvitationPort.Accep
 import com.merchant.application.port.outbound.IdentityAccessInvitationPort.AcceptedInvitationEntry;
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort;
 import com.merchant.application.security.MerchantScopeManifest;
+import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
 import com.merchant.domain.enums.MemberStatus;
+import com.merchant.domain.enums.MerchantType;
+import com.merchant.domain.exception.MerchantDomainError;
+import com.merchant.domain.exception.MerchantDomainException;
+import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
+import com.merchant.domain.valueobject.BusinessRegistration;
+import com.merchant.domain.valueobject.ContactInformation;
+import com.merchant.domain.valueobject.LifecycleReason;
+import com.merchant.domain.valueobject.MerchantName;
 import com.merchant.domain.valueobject.MerchantRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +31,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,6 +42,7 @@ class AcceptMerchantMemberInvitationServiceTest {
     private final CommonId actorUserId = new CommonId("usr-staff");
     private final CommonId inviterUserId = new CommonId("usr-owner");
 
+    private MerchantAccountRepository merchants;
     private MerchantMemberRepository members;
     private IdentityAccessInvitationPort invitationPort;
     private IdGenerator ids;
@@ -40,12 +51,14 @@ class AcceptMerchantMemberInvitationServiceTest {
 
     @BeforeEach
     void setUp() {
+        merchants = Mockito.mock(MerchantAccountRepository.class);
         members = Mockito.mock(MerchantMemberRepository.class);
         invitationPort = Mockito.mock(IdentityAccessInvitationPort.class);
         ids = Mockito.mock(IdGenerator.class);
         userDirectory = Mockito.mock(MerchantUserDirectoryPort.class);
-        service = new AcceptMerchantMemberInvitationService(members, invitationPort, ids, userDirectory);
+        service = new AcceptMerchantMemberInvitationService(merchants, members, invitationPort, ids, userDirectory);
 
+        when(merchants.findById(merchantId)).thenReturn(Optional.of(activeMerchant()));
         when(ids.generateId()).thenReturn(new CommonId("mem-new"));
         when(ids.convertIdFrom(merchantId.getValue())).thenReturn(merchantId);
         when(ids.convertIdFrom(inviterUserId.getValue())).thenReturn(inviterUserId);
@@ -125,5 +138,42 @@ class AcceptMerchantMemberInvitationServiceTest {
         assertThat(result.status()).isEqualTo(MemberStatus.ACTIVE.name());
         assertThat(result.role()).isEqualTo("SUPERVISOR");
         verify(members).save(any(MerchantMember.class));
+    }
+
+    @Test
+    void execute_whenMerchantSuspended_rejectsAcceptance() {
+        MerchantAccount suspended = activeMerchant();
+        suspended.suspend(inviterUserId, new LifecycleReason("Review"), Instant.now());
+        when(merchants.findById(merchantId)).thenReturn(Optional.of(suspended));
+
+        AcceptMerchantMemberInvitationCommand command = new AcceptMerchantMemberInvitationCommand(
+                merchantId,
+                invitationId,
+                null,
+                actorUserId,
+                "staff@store.test"
+        );
+
+        assertThatThrownBy(() -> service.execute(command))
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource())
+                        .isInstanceOf(MerchantDomainError.MerchantNotOperational.class));
+    }
+
+    private MerchantAccount activeMerchant() {
+        Instant now = Instant.parse("2026-12-21T00:00:00Z");
+        MerchantAccount merchant = MerchantAccount.startDraft(
+                merchantId, inviterUserId, MerchantType.THIRD_PARTY, "SG", "Urban Wear", now
+        );
+        merchant.updateProfile(
+                new MerchantName("Urban Wear Pte Ltd", "Urban Wear"),
+                new BusinessRegistration("SG", "UEN-123"),
+                new ContactInformation("owner@urban.test", "+6591234567"),
+                null,
+                now
+        );
+        merchant.submit(inviterUserId, now);
+        merchant.approve(inviterUserId, now);
+        return merchant;
     }
 }

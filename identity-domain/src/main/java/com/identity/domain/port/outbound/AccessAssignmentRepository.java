@@ -34,6 +34,10 @@ public interface AccessAssignmentRepository {
         return false;
     }
 
+    default List<AccessAssignment> findActiveByScopeAndRole(AccessScope scope, String roleCode) {
+        return List.of();
+    }
+
     default void detachInactiveByRoleId(Id roleId) {
     }
 

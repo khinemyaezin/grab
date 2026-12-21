@@ -10,12 +10,12 @@ import com.merchant.application.port.inbound.StartMerchantApplicationUseCase;
 import com.merchant.application.port.outbound.PrimaryMarketRegionPort;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.enums.MerchantType;
+import com.merchant.domain.policy.MerchantRegistrationPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
-import com.merchant.domain.service.MerchantRegistrationPolicy;
+import com.merchant.domain.valueobject.MarketCountryCode;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
-import java.util.Locale;
 
 @RequiredArgsConstructor
 public class StartMerchantApplicationService implements StartMerchantApplicationUseCase {
@@ -29,7 +29,8 @@ public class StartMerchantApplicationService implements StartMerchantApplication
     public MerchantAccountResult execute(StartMerchantApplicationCommand command) {
         Id applicantId = command.applicantUserId();
         MerchantType type = command.type();
-        String normalizedCountryCode = normalizeCountryCode(command.primaryMarketCountryCode());
+        MarketCountryCode marketCountryCode = new MarketCountryCode(command.primaryMarketCountryCode());
+        String normalizedCountryCode = marketCountryCode.value();
         Id merchantId = ids.generateId();
         Instant now = Instant.now();
         MerchantAccount merchant = MerchantAccount.startDraft(
@@ -52,13 +53,5 @@ public class StartMerchantApplicationService implements StartMerchantApplication
 
         MerchantAccount saved = merchants.save(merchant);
         return MerchantAccountResult.from(saved);
-    }
-
-    private static String normalizeCountryCode(String countryCode) {
-        if (countryCode == null) {
-            return null;
-        }
-        String trimmed = countryCode.trim();
-        return trimmed.toUpperCase(Locale.ROOT);
     }
 }

@@ -2,6 +2,8 @@ package com.merchant.application.service;
 
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
+import com.merchant.application.exception.MerchantServiceError;
+import com.merchant.application.exception.MerchantServiceException;
 import com.merchant.application.model.write.AcceptMerchantMemberInvitationCommand;
 import com.merchant.application.model.write.MerchantMemberResult;
 import com.merchant.application.port.inbound.AcceptMerchantMemberInvitationUseCase;
@@ -11,7 +13,9 @@ import com.merchant.application.port.outbound.IdentityAccessInvitationPort.Accep
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort;
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort.UserDirectoryEntry;
 import com.merchant.application.security.MerchantScopeManifest;
+import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
+import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
 import com.merchant.domain.valueobject.MerchantRole;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +28,7 @@ import java.util.Set;
 
 @RequiredArgsConstructor
 public class AcceptMerchantMemberInvitationService implements AcceptMerchantMemberInvitationUseCase {
+    private final MerchantAccountRepository merchants;
     private final MerchantMemberRepository members;
     private final IdentityAccessInvitationPort invitationPort;
     private final IdGenerator ids;
@@ -31,6 +36,9 @@ public class AcceptMerchantMemberInvitationService implements AcceptMerchantMemb
 
     @Override
     public MerchantMemberResult execute(AcceptMerchantMemberInvitationCommand command) {
+        if (command.merchantId() != null && merchants != null) {
+            requireStoreReadyForTeam(command.merchantId());
+        }
         IdentityAccessInvitationPort requiredInvitationPort = Objects.requireNonNull(
                 invitationPort,
                 "IdentityAccessInvitationPort is required"
@@ -53,12 +61,27 @@ public class AcceptMerchantMemberInvitationService implements AcceptMerchantMemb
         Id resolvedMerchantId = command.merchantId() != null
                 ? command.merchantId()
                 : ids.convertIdFrom(accepted.scopeId());
+        if (command.merchantId() == null && merchants != null) {
+            requireStoreReadyForTeam(resolvedMerchantId);
+        }
         Id resolvedUserId = command.actorUserId();
         Id invitedBy = accepted.invitedBy() == null ? null : ids.convertIdFrom(accepted.invitedBy());
         MerchantRole role = MerchantRole.of(accepted.roleCode());
         MerchantMember activeMember = activateOrCreate(resolvedMerchantId, resolvedUserId, role, invitedBy);
         String email = resolveEmail(command.actorEmail(), actorUserIdValue);
         return MerchantMemberResult.from(activeMember, email);
+    }
+
+    private void requireStoreReadyForTeam(Id merchantId) {
+        Optional<MerchantAccount> found = merchants.findById(merchantId);
+        MerchantAccount merchant = found.orElseThrow(() -> merchantNotFound(merchantId));
+        merchant.requireReadyForTeamManagement();
+    }
+
+    private static MerchantServiceException merchantNotFound(Id merchantId) {
+        String merchantIdValue = merchantId.getValue();
+        MerchantServiceError error = new MerchantServiceError.MerchantNotFound(merchantIdValue);
+        return new MerchantServiceException(error, "Merchant account not found");
     }
 
     private MerchantMember activateOrCreate(Id merchantId, Id userId, MerchantRole role, Id invitedBy) {

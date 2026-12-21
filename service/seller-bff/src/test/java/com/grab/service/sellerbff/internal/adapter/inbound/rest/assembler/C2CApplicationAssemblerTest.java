@@ -47,5 +47,40 @@ class C2CApplicationAssemblerTest {
         EntityModel<GetC2CApplicationResponse> activeModel = assembler.toModel(active);
         assertThat(activeModel.hasLink("update-merchant")).isFalse();
         assertThat(activeModel.hasLink("submit-application")).isFalse();
+        assertThat(activeModel.hasLink("create-c2c-application")).isFalse();
+    }
+
+    @Test
+    void toModel_emitsCreateC2CApplicationOnlyForRejectedAndClosedStatuses() {
+        GetC2CApplicationResponse rejected = new GetC2CApplicationResponse(
+                "mer-c2c-1", "user-1", "C2C_SELLER", "REJECTED", "SG",
+                "Alex Tan", "Alex Closet", "alex@test.com", "+6591112222",
+                "12 Orchard Rd", null, "Singapore", null, "238858", "SG", "Invalid address",
+                true, true, true
+        );
+        EntityModel<GetC2CApplicationResponse> rejectedModel = assembler.toModel(rejected);
+        assertThat(rejectedModel.hasLink("create-c2c-application")).isTrue();
+        assertThat(rejectedModel.getRequiredLink("create-c2c-application").getHref())
+                .endsWith("/api/v1/onboarding/applications/c2c");
+        assertThat(rejectedModel.hasLink("update-merchant")).isFalse();
+        assertThat(rejectedModel.hasLink("submit-application")).isFalse();
+
+        GetC2CApplicationResponse closed = new GetC2CApplicationResponse(
+                "mer-c2c-2", "user-1", "C2C_SELLER", "CLOSED", "SG",
+                "Alex Tan", "Alex Closet", "alex@test.com", "+6591112222",
+                "12 Orchard Rd", null, "Singapore", null, "238858", "SG", "Closed",
+                true, true, true
+        );
+        EntityModel<GetC2CApplicationResponse> closedModel = assembler.toModel(closed);
+        assertThat(closedModel.hasLink("create-c2c-application")).isTrue();
+
+        GetC2CApplicationResponse suspended = new GetC2CApplicationResponse(
+                "mer-c2c-3", "user-1", "C2C_SELLER", "SUSPENDED", "SG",
+                "Alex Tan", "Alex Closet", "alex@test.com", "+6591112222",
+                "12 Orchard Rd", null, "Singapore", null, "238858", "SG", "Review",
+                true, true, true
+        );
+        EntityModel<GetC2CApplicationResponse> suspendedModel = assembler.toModel(suspended);
+        assertThat(suspendedModel.hasLink("create-c2c-application")).isFalse();
     }
 }

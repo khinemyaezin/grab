@@ -33,10 +33,18 @@ public class C2CApplicationAssembler
             }
         }
 
+        if (isReapplicableStatus(entity.status())) {
+            model.add(SellerMerchantApplicationApiLinks.createC2CApplication());
+        }
+
         return model;
     }
 
     private static boolean isEditableStatus(String status) {
         return "DRAFT".equalsIgnoreCase(status) || "CHANGES_REQUESTED".equalsIgnoreCase(status);
+    }
+
+    private static boolean isReapplicableStatus(String status) {
+        return "REJECTED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status);
     }
 }

@@ -5,6 +5,7 @@ import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
 import com.merchant.domain.exception.MerchantDomainError;
 import com.merchant.domain.exception.MerchantDomainException;
+import com.merchant.domain.policy.MerchantOwnershipPolicy;
 import com.merchant.domain.valueobject.MerchantRole;
 
 import java.time.Duration;
@@ -14,6 +15,8 @@ import java.util.Optional;
 
 public final class MerchantTeamGovernanceService {
     public static final Duration DEFAULT_INVITATION_TTL = Duration.ofDays(7);
+
+    private final MerchantOwnershipPolicy ownershipPolicy = new MerchantOwnershipPolicy();
 
     public MerchantRole authorizeInvite(
             MerchantAccount merchant,
@@ -61,6 +64,16 @@ public final class MerchantTeamGovernanceService {
         requireActiveAdmin(actorMember, actorId, "CHANGE_ROLE");
     }
 
+    public void authorizeRoleChange(
+            MerchantAccount merchant,
+            Id actorId,
+            Optional<MerchantMember> actorMember,
+            MerchantMember targetMember
+    ) {
+        authorizeRoleChange(merchant, actorId, actorMember);
+        ownershipPolicy.requireNotPrimaryOwnerModificationByOther(merchant, actorId, targetMember);
+    }
+
     public void authorizeMemberRemoval(
             MerchantAccount merchant,
             Id actorId,
@@ -80,6 +93,7 @@ public final class MerchantTeamGovernanceService {
         if (!activeActor.canManage(targetMember.getRole())) {
             throw unauthorized(actorId, "REMOVE_MEMBER_" + targetMember.getRole().name());
         }
+        ownershipPolicy.requireNotPrimaryOwnerModificationByOther(merchant, actorId, targetMember);
     }
 
     public Instant resolveInvitationExpiration(Instant suppliedExpiresAt, Instant now) {

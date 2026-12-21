@@ -1,7 +1,10 @@
 package com.grab.service.account.identity.internal.adapter.outbound.event;
 
+import com.grab.framework.domain.Event;
 import com.grab.framework.event.DomainEventProducer;
+import com.grab.framework.id.Id;
 import com.grab.service.contract.event.account.identity.AccessInvitationAcceptedIntegrationEvent;
+import com.grab.service.contract.event.account.identity.AccessInvitationRequestedIntegrationEvent;
 import com.identity.domain.enums.InvitationStatus;
 import com.identity.domain.event.AccessInvitationChangedEvent;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -23,12 +26,36 @@ public class IdentityAccessInvitationEventPublisher {
 
     @EventListener
     public void onAccessInvitationChanged(AccessInvitationChangedEvent event) {
-        if (event == null || event.currentStatus() != InvitationStatus.ACCEPTED || event.acceptedBy() == null) {
+        if (event == null) {
             return;
         }
-        String invitationId = event.invitationId() == null ? null : event.invitationId().getValue();
-        String invitedBy = event.invitedBy() == null ? null : event.invitedBy().getValue();
-        String acceptedBy = event.acceptedBy().getValue();
+        Id invitationIdRef = event.invitationId();
+        String invitationId = invitationIdRef == null ? null : invitationIdRef.getValue();
+        Id invitedByRef = event.invitedBy();
+        String invitedBy = invitedByRef == null ? null : invitedByRef.getValue();
+        InvitationStatus currentStatus = event.currentStatus();
+        if (currentStatus == InvitationStatus.PENDING) {
+            boolean resent = event.previousStatus() == InvitationStatus.PENDING;
+            AccessInvitationRequestedIntegrationEvent requested = new AccessInvitationRequestedIntegrationEvent(
+                    invitationId,
+                    event.inviteeEmail(),
+                    event.roleCode(),
+                    event.scopeKey(),
+                    event.scopeId(),
+                    invitedBy,
+                    resent,
+                    event.occurredAt(),
+                    1
+            );
+            List<Event> events = List.of(requested);
+            outbox.produce("AccessInvitation", invitationId, events);
+            return;
+        }
+        Id acceptedByRef = event.acceptedBy();
+        if (currentStatus != InvitationStatus.ACCEPTED || acceptedByRef == null) {
+            return;
+        }
+        String acceptedBy = acceptedByRef.getValue();
         AccessInvitationAcceptedIntegrationEvent integration = new AccessInvitationAcceptedIntegrationEvent(
                 invitationId,
                 event.inviteeEmail(),
@@ -40,6 +67,7 @@ public class IdentityAccessInvitationEventPublisher {
                 event.occurredAt(),
                 1
         );
-        outbox.produce("AccessInvitation", invitationId, List.of(integration));
+        List<Event> events = List.of(integration);
+        outbox.produce("AccessInvitation", invitationId, events);
     }
 }

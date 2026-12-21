@@ -7,8 +7,8 @@ import com.merchant.application.model.write.MerchantAccountResult;
 import com.merchant.application.model.write.UpdateMerchantProfileCommand;
 import com.merchant.application.port.inbound.UpdateMerchantProfileUseCase;
 import com.merchant.domain.aggregate.MerchantAccount;
+import com.merchant.domain.policy.MerchantRegistrationPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
-import com.merchant.domain.service.MerchantRegistrationPolicy;
 import com.merchant.domain.valueobject.BusinessRegistration;
 import com.merchant.domain.valueobject.ContactInformation;
 import com.merchant.domain.valueobject.MerchantName;
@@ -32,8 +32,18 @@ public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCas
 
         MerchantName name = merchant.resolveProfileName(command.legalName(), command.displayName());
         ContactInformation contact = new ContactInformation(command.contactEmail(), command.contactPhone());
-        BusinessRegistration registration = resolveRegistration(command);
-        RegisteredAddress address = resolveRegisteredAddress(command);
+        BusinessRegistration registration = BusinessRegistration.fromNullable(
+                command.registrationCountryCode(),
+                command.registrationNumber()
+        );
+        RegisteredAddress address = RegisteredAddress.fromNullable(
+                command.addressLine1(),
+                command.addressLine2(),
+                command.addressCity(),
+                command.addressRegion(),
+                command.addressPostalCode(),
+                command.addressCountryCode()
+        );
 
         Instant now = Instant.now();
         merchant.updateProfile(name, registration, contact, address, now);
@@ -50,39 +60,6 @@ public class UpdateMerchantProfileService implements UpdateMerchantProfileUseCas
             return false;
         }
         return merchants.existsRegistration(registration, merchantId);
-    }
-
-    private BusinessRegistration resolveRegistration(UpdateMerchantProfileCommand command) {
-        boolean countryBlank = isBlank(command.registrationCountryCode());
-        boolean numberBlank = isBlank(command.registrationNumber());
-        if (countryBlank && numberBlank) {
-            return null;
-        }
-        return new BusinessRegistration(command.registrationCountryCode(), command.registrationNumber());
-    }
-
-    private RegisteredAddress resolveRegisteredAddress(UpdateMerchantProfileCommand command) {
-        boolean allBlank = isBlank(command.addressLine1())
-                && isBlank(command.addressLine2())
-                && isBlank(command.addressCity())
-                && isBlank(command.addressRegion())
-                && isBlank(command.addressPostalCode())
-                && isBlank(command.addressCountryCode());
-        if (allBlank) {
-            return null;
-        }
-        return new RegisteredAddress(
-                command.addressLine1(),
-                command.addressLine2(),
-                command.addressCity(),
-                command.addressRegion(),
-                command.addressPostalCode(),
-                command.addressCountryCode()
-        );
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
     }
 
     private MerchantAccount find(Id merchantId) {

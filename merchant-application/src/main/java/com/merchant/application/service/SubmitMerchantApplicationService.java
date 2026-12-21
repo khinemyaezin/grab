@@ -7,8 +7,8 @@ import com.merchant.application.model.write.MerchantAccountResult;
 import com.merchant.application.model.write.SubmitMerchantApplicationCommand;
 import com.merchant.application.port.inbound.SubmitMerchantApplicationUseCase;
 import com.merchant.domain.aggregate.MerchantAccount;
+import com.merchant.domain.policy.MerchantRegistrationPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
-import com.merchant.domain.service.MerchantRegistrationPolicy;
 import com.merchant.domain.valueobject.BusinessRegistration;
 import lombok.RequiredArgsConstructor;
 

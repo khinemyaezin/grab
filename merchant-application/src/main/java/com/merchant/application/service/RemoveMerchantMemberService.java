@@ -80,7 +80,7 @@ public class RemoveMerchantMemberService implements RemoveMerchantMemberUseCase 
                 null,
                 cancelled.inviteeEmail(),
                 cancelled.roleCode(),
-                MemberStatus.REMOVED.name(),
+                cancelled.status() != null ? cancelled.status() : "CANCELLED",
                 cancelled.invitedBy(),
                 cancelled.expiresAt(),
                 null,

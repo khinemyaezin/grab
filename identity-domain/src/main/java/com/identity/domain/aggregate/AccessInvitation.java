@@ -23,11 +23,11 @@ public class AccessInvitation extends AggregateRoot<Id> {
     private final Email inviteeEmail;
     private final String roleCode;
     private final AccessScope scope;
-    private final String tokenHash;
+    private String tokenHash;
     private final Id invitedBy;
     private InvitationStatus status;
     private final Instant createdAt;
-    private final Instant expiresAt;
+    private Instant expiresAt;
     private Id acceptedBy;
     private Instant updatedAt;
 
@@ -129,6 +129,39 @@ public class AccessInvitation extends AggregateRoot<Id> {
         addChangedEvent(previous, requiredNow);
     }
 
+    public void decline(Id userId, Email declinerEmail, Instant now) {
+        Objects.requireNonNull(userId, "userId is required");
+        Email requiredDeclinerEmail = Objects.requireNonNull(declinerEmail, "declinerEmail is required");
+        Instant requiredNow = Objects.requireNonNull(now, "now is required");
+        if (!inviteeEmail.equals(requiredDeclinerEmail)) {
+            IdentityDomainError error = new IdentityDomainError.AccessInvitationRecipientMismatch();
+            throw new IdentityDomainValidationException(
+                    error,
+                    "Only the intended recipient can decline the invitation"
+            );
+        }
+        ensurePendingFor(InvitationStatus.DECLINED, requiredNow);
+        InvitationStatus previous = status;
+        status = InvitationStatus.DECLINED;
+        updatedAt = requiredNow;
+        addChangedEvent(previous, requiredNow);
+    }
+
+    public void resend(String newTokenHash, Instant newExpiresAt, Instant now) {
+        String validatedTokenHash = validateTokenHash(newTokenHash);
+        Instant requiredNow = Objects.requireNonNull(now, "now is required");
+        if (status != InvitationStatus.PENDING) {
+            throw invalidTransition(InvitationStatus.PENDING);
+        }
+        if (newExpiresAt == null || !newExpiresAt.isAfter(requiredNow)) {
+            throw invalidExpiration(newExpiresAt);
+        }
+        tokenHash = validatedTokenHash;
+        expiresAt = newExpiresAt;
+        updatedAt = requiredNow;
+        addChangedEvent(InvitationStatus.PENDING, requiredNow);
+    }
+
     public void cancel() {
         Instant now = Instant.now();
         cancel(now);
@@ -158,8 +191,12 @@ public class AccessInvitation extends AggregateRoot<Id> {
     }
 
     private void ensurePending(Instant now) {
+        ensurePendingFor(InvitationStatus.ACCEPTED, now);
+    }
+
+    private void ensurePendingFor(InvitationStatus requested, Instant now) {
         if (status != InvitationStatus.PENDING) {
-            throw invalidTransition(InvitationStatus.ACCEPTED);
+            throw invalidTransition(requested);
         }
         if (!expiresAt.isAfter(now)) {
             InvitationStatus previous = status;

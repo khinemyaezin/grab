@@ -30,4 +30,26 @@ public record MerchantAccountView(
         Instant updatedAt,
         long version
 ) {
+    public boolean completedBasicInfo() {
+        return isPresent(displayName) && isPresent(primaryMarketCountryCode);
+    }
+
+    public boolean completedContactInfo() {
+        return isPresent(legalName) && isPresent(contactEmail) && isPresent(contactPhone);
+    }
+
+    public boolean completedBusinessRegistration() {
+        return isPresent(registrationCountryCode) && isPresent(registrationNumber);
+    }
+
+    public boolean completedAddressInfo() {
+        return isPresent(addressLine1)
+                && isPresent(addressCity)
+                && isPresent(addressPostalCode)
+                && isPresent(addressCountryCode);
+    }
+
+    private static boolean isPresent(String value) {
+        return value != null && !value.isBlank();
+    }
 }

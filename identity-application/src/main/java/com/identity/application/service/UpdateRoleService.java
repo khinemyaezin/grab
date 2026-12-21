@@ -7,8 +7,6 @@ import com.identity.application.model.write.UpdateRoleCommand;
 import com.identity.application.port.inbound.UpdateRoleUseCase;
 import com.identity.domain.aggregate.Authority;
 import com.identity.domain.aggregate.Role;
-import com.identity.domain.exception.IdentityDomainError;
-import com.identity.domain.exception.IdentityDomainValidationException;
 import com.identity.domain.port.outbound.AuthorityRepository;
 import com.identity.domain.port.outbound.RoleRepository;
 import com.identity.domain.service.RoleCatalogDomainService;
@@ -33,13 +31,7 @@ public class UpdateRoleService implements UpdateRoleUseCase {
             Optional<Role> existingGlobal = command.scope() == null
                     ? Optional.empty()
                     : roleRepository.findByCode(roleCode);
-            if (roleCatalogService.isSystemRoleConflict(roleCode, command.scope(), existingGlobal)) {
-                IdentityDomainError error = new IdentityDomainError.SystemRoleModificationForbidden(roleCode);
-                throw new IdentityDomainValidationException(
-                        error,
-                        "System roles can only be changed through a release migration"
-                );
-            }
+            roleCatalogService.requireMutableCustomRole(roleCode, command.scope(), existingGlobal);
             IdentityServiceError error = new IdentityServiceError.RoleNotFound(roleCode);
             throw new IdentityServiceException(error, "Role not found");
         }

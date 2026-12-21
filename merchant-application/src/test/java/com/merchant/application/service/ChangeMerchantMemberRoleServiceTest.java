@@ -73,6 +73,11 @@ class ChangeMerchantMemberRoleServiceTest {
     void changeRole_byStaff_shouldFailUnauthorized() {
         when(merchants.findByIdForUpdate(merchantId)).thenReturn(Optional.of(activeBusinessMerchant()));
 
+        MerchantMember target = new MerchantMember(
+                targetMemberId, merchantId, targetUserId,
+                MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0
+        );
+        when(members.findById(targetMemberId)).thenReturn(Optional.of(target));
         MerchantMember staffMember = new MerchantMember(
                 new CommonId("mem-staff"), merchantId, staffUserId,
                 MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0
@@ -85,6 +90,28 @@ class ChangeMerchantMemberRoleServiceTest {
                 .isInstanceOf(MerchantDomainException.class)
                 .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource())
                         .isInstanceOf(MerchantDomainError.UnauthorizedMemberOperation.class));
+    }
+
+    @Test
+    void changeRole_byAnotherAdminOnPrimaryOwner_shouldFailCannotModifyPrimaryOwner() {
+        when(merchants.findByIdForUpdate(merchantId)).thenReturn(Optional.of(activeBusinessMerchant()));
+
+        CommonId otherAdminUserId = new CommonId("usr-other-admin");
+        MerchantMember otherAdmin = MerchantMember.createAdmin(
+                new CommonId("mem-other-admin"), merchantId, otherAdminUserId, now
+        );
+        MerchantMember primaryOwner = MerchantMember.createAdmin(
+                targetMemberId, merchantId, applicantId, now
+        );
+        when(members.findById(targetMemberId)).thenReturn(Optional.of(primaryOwner));
+        when(members.findByMerchantIdAndUserId(merchantId, otherAdminUserId)).thenReturn(Optional.of(otherAdmin));
+
+        assertThatThrownBy(() -> service.execute(new ChangeMerchantMemberRoleCommand(
+                merchantId, targetMemberId, otherAdminUserId, MerchantRole.of("SUPERVISOR")
+        )))
+                .isInstanceOf(MerchantDomainException.class)
+                .satisfies(ex -> assertThat(((MerchantDomainException) ex).getMessageSource())
+                        .isInstanceOf(MerchantDomainError.CannotModifyPrimaryOwner.class));
     }
 
     @Test

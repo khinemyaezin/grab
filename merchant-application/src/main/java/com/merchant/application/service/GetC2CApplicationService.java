@@ -15,6 +15,7 @@ public class GetC2CApplicationService implements GetC2CApplicationUseCase {
 
     private final MerchantAccountQueryPort merchantAccountQueryPort;
 
+    @Override
     public GetC2CApplicationResult execute(GetC2CApplicationQuery query) {
         return merchantAccountQueryPort.findByApplicantUserIdAndType(
                         query.applicantUserId().getValue(),
@@ -28,15 +29,9 @@ public class GetC2CApplicationService implements GetC2CApplicationUseCase {
     }
 
     private GetC2CApplicationResult getC2CApplicationResult(MerchantAccountView merchantAccount) {
-        boolean completedBasicInfo = isPresent(merchantAccount.displayName())
-                && isPresent(merchantAccount.primaryMarketCountryCode());
-        boolean completedContactInfo = isPresent(merchantAccount.legalName())
-                && isPresent(merchantAccount.contactEmail())
-                && isPresent(merchantAccount.contactPhone());
-        boolean completedAddressInfo = isPresent(merchantAccount.addressLine1())
-                && isPresent(merchantAccount.addressCity())
-                && isPresent(merchantAccount.addressPostalCode())
-                && isPresent(merchantAccount.addressCountryCode());
+        boolean completedBasicInfo = merchantAccount.completedBasicInfo();
+        boolean completedContactInfo = merchantAccount.completedContactInfo();
+        boolean completedAddressInfo = merchantAccount.completedAddressInfo();
         return new GetC2CApplicationResult(
                 merchantAccount.merchantId(),
                 merchantAccount.applicantUserId(),
@@ -58,9 +53,5 @@ public class GetC2CApplicationService implements GetC2CApplicationUseCase {
                 completedBasicInfo,
                 completedAddressInfo
         );
-    }
-
-    private static boolean isPresent(String value) {
-        return value != null && !value.isBlank();
     }
 }
