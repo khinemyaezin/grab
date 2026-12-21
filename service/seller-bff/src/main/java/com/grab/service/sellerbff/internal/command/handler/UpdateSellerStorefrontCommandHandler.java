@@ -1,10 +1,10 @@
 package com.grab.service.sellerbff.internal.command.handler;
 
+import com.grab.framework.cqrs.command.CommandHandler;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.UpdateSellerStorefrontCommand;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.UpdateStorefrontRecord;
-import com.grab.framework.cqrs.command.CommandHandler;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -23,7 +23,10 @@ public class UpdateSellerStorefrontCommandHandler
                 command.merchantId(),
                 command.storefrontId(),
                 command.name(),
-                command.slug()
+                command.slug(),
+                command.bio(),
+                command.logoStorageKey(),
+                command.bannerStorageKey()
         );
         return outboundPort.updateStorefront(record);
     }
@@ -33,4 +36,3 @@ public class UpdateSellerStorefrontCommandHandler
         return UpdateSellerStorefrontCommand.class;
     }
 }
-

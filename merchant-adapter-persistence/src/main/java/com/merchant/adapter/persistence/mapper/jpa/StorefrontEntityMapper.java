@@ -1,8 +1,8 @@
 package com.merchant.adapter.persistence.mapper.jpa;
 
 import com.grab.framework.mapper.IdMapper;
-import com.merchant.domain.aggregate.Storefront;
 import com.merchant.adapter.persistence.entity.StorefrontEntity;
+import com.merchant.domain.aggregate.Storefront;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -11,6 +11,12 @@ import org.mapstruct.MappingTarget;
 public abstract class StorefrontEntityMapper {
     @Mapping(ignore = true, target = "id")
     @Mapping(ignore = true, target = "channelBrand")
+    @Mapping(ignore = true, target = "slugCooldowns")
+    @Mapping(ignore = true, target = "bio")
+    @Mapping(ignore = true, target = "logoStorageKey")
+    @Mapping(ignore = true, target = "logoUrl")
+    @Mapping(ignore = true, target = "bannerStorageKey")
+    @Mapping(ignore = true, target = "bannerUrl")
     @Mapping(source = "id", target = "uuid")
     @Mapping(source = "merchantId", target = "merchantId")
     @Mapping(source = "name.value", target = "name")

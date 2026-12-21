@@ -24,10 +24,14 @@ import com.grab.service.contract.event.merchandising.inventory.LocationDisplayCh
 import com.identity.application.port.inbound.UpdateScopeDisplayUseCase;
 import com.identity.application.port.outbound.ScopeDisplayViewRepository;
 import com.identity.application.service.UpdateScopeDisplayService;
+import com.grab.framework.id.impl.CommonId;
 import com.merchant.domain.event.MerchantApplicationStartedEvent;
 import com.merchant.domain.event.MerchantProfileUpdatedEvent;
+import com.merchant.domain.event.StorefrontBrandingUpdatedEvent;
 import com.merchant.domain.event.StorefrontCreatedEvent;
-import com.merchant.domain.event.StorefrontRenamedEvent;
+import com.merchant.domain.valueobject.StorefrontBranding;
+import com.merchant.domain.valueobject.StorefrontName;
+import com.merchant.domain.valueobject.StorefrontSlug;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -99,8 +103,16 @@ class ScopeDisplayProjectionFlowTest {
             publisher.publishEvent(new StorefrontCreatedEvent(
                     "shared-1", "merchant-9", "Downtown", "downtown", "DRAFT", 1L, t1
             ));
-            publisher.publishEvent(new StorefrontRenamedEvent(
-                    "shared-1", "merchant-9", "Downtown", "Downtown Flagship", "downtown", "downtown-flagship", 2L, t2
+            publisher.publishEvent(new StorefrontBrandingUpdatedEvent(
+                    new CommonId("shared-1"),
+                    new CommonId("merchant-9"),
+                    new StorefrontName("Downtown"),
+                    new StorefrontName("Downtown Flagship"),
+                    new StorefrontSlug("downtown"),
+                    new StorefrontSlug("downtown-flagship"),
+                    StorefrontBranding.empty(),
+                    2L,
+                    t2
             ));
 
             List<Event> outboxed = merchantOutbox.drain();
@@ -117,6 +129,12 @@ class ScopeDisplayProjectionFlowTest {
                     .isEqualTo(AccountRedpandaEventContractsConfig.STOREFRONT_CREATED);
             deliverOutboundToInbound(brokerHandler, storefrontOutbound);
             dispatchOutboxEvent(dispatcher, outboxed.get(3), UUID.randomUUID());
+            List<BrokerOutboundMessage> renameMessages = brokerPublisher.drain();
+            assertThat(renameMessages).hasSize(1);
+            BrokerOutboundMessage renameOutbound = renameMessages.getFirst();
+            assertThat(renameOutbound.eventType())
+                    .isEqualTo(AccountRedpandaEventContractsConfig.STOREFRONT_BRANDING_UPDATED);
+            deliverOutboundToInbound(brokerHandler, renameOutbound);
 
             DisplaySnapshot merchantSnapshot = store.get("merchant.account", "shared-1");
             DisplaySnapshot storefrontSnapshot = store.get("merchant.storefront", "shared-1");

@@ -8,6 +8,7 @@ import com.merchant.application.port.inbound.ChangeMerchantLifecycleUseCase;
 import com.merchant.application.port.inbound.ChangeMerchantMemberRoleUseCase;
 import com.merchant.application.port.inbound.ChangeStorefrontLifecycleUseCase;
 import com.merchant.application.port.inbound.CreateMerchantRoleUseCase;
+import com.merchant.application.port.inbound.CreateStorefrontMediaUploadUseCase;
 import com.merchant.application.port.inbound.CreateStorefrontUseCase;
 import com.merchant.application.port.inbound.GetC2CApplicationUseCase;
 import com.merchant.application.port.inbound.GetBusinessMerchantApplicationUseCase;
@@ -26,6 +27,7 @@ import com.merchant.application.port.inbound.ProvisionDefaultStorefrontUseCase;
 import com.merchant.application.port.inbound.ProvisionMerchantAdminUseCase;
 import com.merchant.application.port.inbound.RemoveMerchantMemberUseCase;
 import com.merchant.application.port.inbound.RemoveMerchantRoleUseCase;
+import com.merchant.application.port.inbound.ResolveStorefrontBySlugUseCase;
 import com.merchant.application.port.inbound.RevokeMerchantMemberAccessUseCase;
 import com.merchant.application.port.inbound.StartMerchantApplicationUseCase;
 import com.merchant.application.port.inbound.SubmitMerchantApplicationUseCase;
@@ -42,6 +44,7 @@ import com.merchant.application.port.outbound.MerchantRoleDirectoryPort;
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort;
 import com.merchant.application.port.outbound.MerchantWebsiteChannelLookupPort;
 import com.merchant.application.port.outbound.PrimaryMarketRegionPort;
+import com.merchant.application.port.outbound.StorefrontMediaStoragePort;
 import com.merchant.application.port.outbound.StorefrontQueryPort;
 import com.merchant.application.service.AcceptMerchantMemberInvitationService;
 import com.merchant.application.service.ActivateMerchantMemberFromInvitationService;
@@ -50,6 +53,7 @@ import com.merchant.application.service.ChangeMerchantLifecycleService;
 import com.merchant.application.service.ChangeMerchantMemberRoleService;
 import com.merchant.application.service.ChangeStorefrontLifecycleService;
 import com.merchant.application.service.CreateMerchantRoleService;
+import com.merchant.application.service.CreateStorefrontMediaUploadService;
 import com.merchant.application.service.CreateStorefrontService;
 import com.merchant.application.service.GetC2CApplicationService;
 import com.merchant.application.service.GetBusinessMerchantApplicationService;
@@ -68,6 +72,7 @@ import com.merchant.application.service.ProvisionDefaultStorefrontService;
 import com.merchant.application.service.ProvisionMerchantAdminService;
 import com.merchant.application.service.RemoveMerchantMemberService;
 import com.merchant.application.service.RemoveMerchantRoleService;
+import com.merchant.application.service.ResolveStorefrontBySlugService;
 import com.merchant.application.service.RevokeMerchantMemberAccessService;
 import com.merchant.application.service.StartMerchantApplicationService;
 import com.merchant.application.service.SubmitMerchantApplicationService;
@@ -78,6 +83,9 @@ import com.merchant.application.service.UpdateStorefrontProfileService;
 import com.merchant.domain.policy.MerchantApprovalPolicy;
 import com.merchant.domain.policy.MerchantRegistrationPolicy;
 import com.merchant.domain.policy.StorefrontChannelBrandPolicy;
+import com.merchant.domain.policy.StorefrontMediaPolicy;
+import com.merchant.domain.policy.StorefrontOwnershipPolicy;
+import com.merchant.domain.policy.StorefrontSlugPolicy;
 import com.merchant.domain.policy.impl.SystemDefaultMerchantApprovalPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
@@ -104,8 +112,23 @@ public class MerchantUseCaseConfig {
     }
 
     @Bean
-    public StorefrontSlugGenerator storefrontSlugGenerator() {
-        return new StorefrontSlugGenerator();
+    public StorefrontSlugPolicy storefrontSlugPolicy() {
+        return new StorefrontSlugPolicy();
+    }
+
+    @Bean
+    public StorefrontMediaPolicy storefrontMediaPolicy() {
+        return new StorefrontMediaPolicy();
+    }
+
+    @Bean
+    public StorefrontOwnershipPolicy storefrontOwnershipPolicy() {
+        return new StorefrontOwnershipPolicy();
+    }
+
+    @Bean
+    public StorefrontSlugGenerator storefrontSlugGenerator(StorefrontSlugPolicy slugPolicy) {
+        return new StorefrontSlugGenerator(slugPolicy);
     }
 
     @Bean
@@ -140,9 +163,17 @@ public class MerchantUseCaseConfig {
     public ChangeStorefrontLifecycleUseCase changeStorefrontLifecycleUseCase(
             MerchantAccountRepository merchants,
             StorefrontRepository storefronts,
-            StorefrontProvisioningService provisioningService
+            StorefrontChannelBrandRepository channelBrands,
+            StorefrontProvisioningService provisioningService,
+            StorefrontOwnershipPolicy ownershipPolicy
     ) {
-        return new ChangeStorefrontLifecycleService(merchants, storefronts, provisioningService);
+        return new ChangeStorefrontLifecycleService(
+                merchants,
+                storefronts,
+                channelBrands,
+                provisioningService,
+                ownershipPolicy
+        );
     }
 
     @Bean
@@ -150,9 +181,26 @@ public class MerchantUseCaseConfig {
             MerchantAccountRepository merchants,
             StorefrontRepository storefronts,
             StorefrontProvisioningService provisioningService,
+            StorefrontSlugPolicy slugPolicy,
             IdGenerator ids
     ) {
-        return new CreateStorefrontService(merchants, storefronts, provisioningService, ids);
+        return new CreateStorefrontService(merchants, storefronts, provisioningService, slugPolicy, ids);
+    }
+
+    @Bean
+    public CreateStorefrontMediaUploadUseCase createStorefrontMediaUploadUseCase(
+            StorefrontRepository storefronts,
+            StorefrontMediaStoragePort mediaStorage,
+            StorefrontOwnershipPolicy ownershipPolicy,
+            StorefrontMediaPolicy mediaPolicy,
+            IdGenerator ids
+    ) {
+        return new CreateStorefrontMediaUploadService(storefronts, mediaStorage, ownershipPolicy, mediaPolicy, ids);
+    }
+
+    @Bean
+    public ResolveStorefrontBySlugUseCase resolveStorefrontBySlugUseCase(StorefrontQueryPort storefrontQueryPort) {
+        return new ResolveStorefrontBySlugService(storefrontQueryPort);
     }
 
     @Bean
@@ -244,9 +292,22 @@ public class MerchantUseCaseConfig {
     @Bean
     public UpdateStorefrontProfileUseCase updateStorefrontProfileUseCase(
             MerchantAccountRepository merchants,
-            StorefrontRepository storefronts
+            StorefrontRepository storefronts,
+            StorefrontChannelBrandRepository channelBrands,
+            StorefrontMediaStoragePort mediaStorage,
+            StorefrontOwnershipPolicy ownershipPolicy,
+            StorefrontSlugPolicy slugPolicy,
+            StorefrontMediaPolicy mediaPolicy
     ) {
-        return new UpdateStorefrontProfileService(merchants, storefronts);
+        return new UpdateStorefrontProfileService(
+                merchants,
+                storefronts,
+                channelBrands,
+                mediaStorage,
+                ownershipPolicy,
+                slugPolicy,
+                mediaPolicy
+        );
     }
 
     @Bean

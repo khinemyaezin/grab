@@ -8,12 +8,14 @@ import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicati
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.CreateMerchantRoleHttpRequest;
 import com.grab.service.contract.http.account.merchant.CreateStorefrontHttpRequest;
+import com.grab.service.contract.http.account.merchant.CreateStorefrontMediaUploadHttpRequest;
 import com.grab.service.contract.http.account.merchant.InviteMemberHttpRequest;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantInvitationHttpResponse;
 import com.grab.service.contract.http.account.merchant.StartMerchantHttpRequest;
 import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
+import com.grab.service.contract.http.account.merchant.StorefrontMediaUploadHttpResponse;
 import com.grab.service.contract.http.account.merchant.UpdateMerchantProfileHttpRequest;
 import com.grab.service.contract.http.account.merchant.UpdateMerchantRoleHttpRequest;
 import com.grab.service.contract.http.account.merchant.UpdateStorefrontHttpRequest;
@@ -22,6 +24,7 @@ import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.Autho
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.BusinessMerchantApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.C2CApplicationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.CreateRoleRecord;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.CreateStorefrontMediaUploadRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.CreateStorefrontRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.InviteMemberRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantInvitationOutboundResult;
@@ -30,6 +33,7 @@ import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.Merch
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RoleOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RolePageOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StartApplicationRecord;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontMediaUploadOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.UpdateProfileRecord;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.UpdateRoleRecord;
@@ -51,6 +55,14 @@ public abstract class MerchantHttpClientMapper {
     public abstract CreateStorefrontHttpRequest toCreateStorefrontRequest(CreateStorefrontRecord record);
 
     public abstract UpdateStorefrontHttpRequest toUpdateStorefrontRequest(UpdateStorefrontRecord record);
+
+    public abstract CreateStorefrontMediaUploadHttpRequest toCreateStorefrontMediaUploadRequest(
+            CreateStorefrontMediaUploadRecord record
+    );
+
+    public abstract StorefrontMediaUploadOutboundResult toStorefrontMediaUploadResult(
+            StorefrontMediaUploadHttpResponse response
+    );
 
     public abstract InviteMemberHttpRequest toInviteMemberRequest(InviteMemberRecord record);
 

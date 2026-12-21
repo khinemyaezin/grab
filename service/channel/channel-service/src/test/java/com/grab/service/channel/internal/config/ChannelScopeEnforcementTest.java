@@ -115,7 +115,7 @@ class ChannelScopeEnforcementTest {
         GetSalesChannelQuery getQuery = mock(GetSalesChannelQuery.class);
         SalesChannelResult result = mock(SalesChannelResult.class);
         SalesChannelHttpResponse response = new SalesChannelHttpResponse(
-                "ch-1", "Main Store", "WEBSITE", "SELLER", "mer-9", "ENABLED"
+                "ch-1", "Main Store", "WEBSITE", "SELLER", "mer-9", "ENABLED", "Singapore", "SGD"
         );
         when(getChannelMapper.toQuery("ch-1", null)).thenReturn(getQuery);
         when(queryBus.dispatch(getQuery)).thenReturn(result);

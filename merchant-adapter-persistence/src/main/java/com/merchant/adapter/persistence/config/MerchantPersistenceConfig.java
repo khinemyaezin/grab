@@ -21,8 +21,10 @@ import com.merchant.adapter.persistence.adapter.MerchantSecurityManifestPublicat
 import com.merchant.adapter.persistence.adapter.StorefrontChannelBrandRepositoryAdapter;
 import com.merchant.adapter.persistence.adapter.StorefrontQueryAdapter;
 import com.merchant.adapter.persistence.adapter.StorefrontRepositoryAdapter;
+import com.merchant.adapter.persistence.adapter.StorefrontSlugCooldownMaintenanceAdapter;
 import com.merchant.adapter.persistence.entity.MerchantSecurityManifestPublicationEntity;
 import com.merchant.adapter.persistence.entity.StorefrontEntity;
+import com.merchant.adapter.persistence.entity.StorefrontSlugCooldownEntity;
 import com.merchant.adapter.persistence.mapper.jpa.MerchantAccountEntityMapper;
 import com.merchant.adapter.persistence.mapper.jpa.MerchantMemberEntityMapper;
 import com.merchant.adapter.persistence.mapper.jpa.StorefrontChannelBrandEntityMapper;
@@ -42,6 +44,7 @@ import com.merchant.adapter.persistence.specification.jpa.StorefrontQuerySpecifi
 import com.merchant.application.port.outbound.MerchantAccountQueryPort;
 import com.merchant.application.port.outbound.MerchantMemberQueryPort;
 import com.merchant.application.port.outbound.StorefrontQueryPort;
+import com.merchant.application.port.outbound.StorefrontSlugCooldownMaintenancePort;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
 import com.merchant.domain.port.outbound.StorefrontChannelBrandRepository;
@@ -122,6 +125,14 @@ public class MerchantPersistenceConfig {
             StorefrontQuerySpecification specification,
             @Qualifier("merchantPersistenceExecutor") PersistenceExecutor executor) {
         return new StorefrontQueryAdapter(specification, executor);
+    }
+
+    @Bean
+    StorefrontSlugCooldownMaintenancePort storefrontSlugCooldownMaintenancePort(
+            JpaContext context,
+            @Qualifier("merchantPersistenceExecutor") PersistenceExecutor executor) {
+        EntityManager entityManager = context.getEntityManagerByManagedType(StorefrontSlugCooldownEntity.class);
+        return new StorefrontSlugCooldownMaintenanceAdapter(entityManager, executor);
     }
 
     @Bean

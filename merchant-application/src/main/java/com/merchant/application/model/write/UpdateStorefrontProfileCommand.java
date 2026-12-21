@@ -7,6 +7,9 @@ public record UpdateStorefrontProfileCommand(
         Id storefrontId,
         Id merchantId,
         String name,
-        String slug
+        String slug,
+        String bio,
+        String logoStorageKey,
+        String bannerStorageKey
 ) implements Command<StorefrontResult> {
 }

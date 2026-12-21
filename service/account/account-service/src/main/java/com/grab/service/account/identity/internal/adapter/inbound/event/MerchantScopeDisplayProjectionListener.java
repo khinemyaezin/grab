@@ -2,8 +2,8 @@ package com.grab.service.account.identity.internal.adapter.inbound.event;
 
 import com.grab.service.contract.event.account.merchant.MerchantApplicationStartedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantProfileUpdatedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontBrandingUpdatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontCreatedIntegrationEvent;
-import com.grab.service.contract.event.account.merchant.StorefrontRenamedIntegrationEvent;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
@@ -67,7 +67,7 @@ public class MerchantScopeDisplayProjectionListener extends AbstractIntegrationE
     }
 
     @EventListener
-    public void onStorefrontRenamed(StorefrontRenamedIntegrationEvent event) {
+    public void onStorefrontBrandingUpdated(StorefrontBrandingUpdatedIntegrationEvent event) {
         processDelivery(CONSUMER, () -> {
             String storefrontId = event.storefrontId();
             String name = event.name();

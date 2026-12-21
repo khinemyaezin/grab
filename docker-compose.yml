@@ -154,6 +154,8 @@ services:
         condition: service_healthy
       redpanda-init:
         condition: service_completed_successfully
+      seaweedfs-init:
+        condition: service_completed_successfully
     networks:
       - app-network
     env_file:
@@ -165,6 +167,12 @@ services:
       ACCOUNT_DB_USERNAME: "${ACCOUNT_DB_USERNAME:-admin}"
       ACCOUNT_DB_PASSWORD: "${ACCOUNT_DB_PASSWORD:-123}"
       ACCOUNT_DB_DRIVER: org.postgresql.Driver
+      STORAGE_S3_ENDPOINT: "${STORAGE_S3_ENDPOINT:-http://s3.localhost:8333}"
+      STORAGE_S3_REGION: "${STORAGE_S3_REGION:-us-east-1}"
+      STORAGE_S3_BUCKET: "${STORAGE_S3_BUCKET:-grab-media}"
+      STORAGE_S3_ACCESS_KEY: "${STORAGE_S3_ACCESS_KEY:-s3admin}"
+      STORAGE_S3_SECRET_KEY: "${STORAGE_S3_SECRET_KEY:-s3secret}"
+      STORAGE_S3_PUBLIC_BASE_URL: "${STORAGE_S3_PUBLIC_BASE_URL:-http://localhost:8333/grab-media}"
       SERVER_PORT: 8081
       AUTHORIZATION_JWK_SET_ENDPOINT: "${AUTHORIZATION_JWK_SET_ENDPOINT:-http://authorization-server:9000/oauth2/jwks}"
       AUTHORIZATION_ISSUER: "${AUTHORIZATION_ISSUER:-http://localhost:9000}"

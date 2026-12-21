@@ -23,6 +23,7 @@ import com.saleschannel.application.port.outbound.PublishableKeyQueryPort;
 import com.saleschannel.application.port.outbound.PublishableTokenGeneratorPort;
 import com.saleschannel.application.port.outbound.RegionStatusPort;
 import com.saleschannel.application.port.outbound.SalesChannelQueryPort;
+import com.saleschannel.application.port.outbound.SalesChannelRegionCurrencyPort;
 import com.saleschannel.application.service.ApplySalesChannelRegionBindingsService;
 import com.saleschannel.application.service.AssertPublicationTargetsService;
 import com.saleschannel.application.service.CheckSalesChannelUsableService;
@@ -67,20 +68,30 @@ public class SalesChannelUseCaseConfig {
     }
 
     @Bean
-    public GetSalesChannelUseCase getSalesChannelUseCase(SalesChannelQueryPort salesChannelQueryPort) {
-        return new GetSalesChannelService(salesChannelQueryPort);
+    public GetSalesChannelUseCase getSalesChannelUseCase(
+            SalesChannelQueryPort salesChannelQueryPort,
+            SalesChannelRegionCurrencyPort regionCurrencyPort,
+            IdGenerator idGenerator
+    ) {
+        return new GetSalesChannelService(salesChannelQueryPort, regionCurrencyPort, idGenerator);
     }
 
     @Bean
     public FindWebsiteChannelByMerchantUseCase findWebsiteChannelByMerchantUseCase(
-            SalesChannelQueryPort salesChannelQueryPort
+            SalesChannelQueryPort salesChannelQueryPort,
+            SalesChannelRegionCurrencyPort regionCurrencyPort,
+            IdGenerator idGenerator
     ) {
-        return new FindWebsiteChannelByMerchantService(salesChannelQueryPort);
+        return new FindWebsiteChannelByMerchantService(salesChannelQueryPort, regionCurrencyPort, idGenerator);
     }
 
     @Bean
-    public ListSalesChannelsUseCase listSalesChannelsUseCase(SalesChannelQueryPort salesChannelQueryPort) {
-        return new ListSalesChannelsService(salesChannelQueryPort);
+    public ListSalesChannelsUseCase listSalesChannelsUseCase(
+            SalesChannelQueryPort salesChannelQueryPort,
+            SalesChannelRegionCurrencyPort regionCurrencyPort,
+            IdGenerator idGenerator
+    ) {
+        return new ListSalesChannelsService(salesChannelQueryPort, regionCurrencyPort, idGenerator);
     }
 
     @Bean

@@ -7,10 +7,13 @@ import com.grab.service.contract.http.account.merchant.AcceptMerchantInvitationH
 import com.grab.service.contract.http.account.merchant.BusinessMerchantApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.C2CApplicationHttpResponse;
 import com.grab.service.contract.http.account.merchant.CreateMerchantRoleHttpRequest;
+import com.grab.service.contract.http.account.merchant.CreateStorefrontMediaUploadHttpRequest;
 import com.grab.service.contract.http.account.merchant.MemberHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantHttpResponse;
 import com.grab.service.contract.http.account.merchant.MerchantInvitationHttpResponse;
 import com.grab.service.contract.http.account.merchant.StorefrontHttpResponse;
+import com.grab.service.contract.http.account.merchant.StorefrontLifecycleHttpRequest;
+import com.grab.service.contract.http.account.merchant.StorefrontMediaUploadHttpResponse;
 import com.grab.service.contract.http.account.merchant.UpdateMerchantRoleHttpRequest;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.MerchantHttpClientMapper;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort;
@@ -158,23 +161,64 @@ public class MerchantHttpClientAdapter implements SellerMerchantOutboundPort {
     }
 
     @Override
-    public void activateStorefront(String merchantId, String storefrontId) {
-        executor.run(SERVICE_NAME, () ->
+    public StorefrontMediaUploadOutboundResult createStorefrontMediaUpload(CreateStorefrontMediaUploadRecord record) {
+        CreateStorefrontMediaUploadHttpRequest request = mapper.toCreateStorefrontMediaUploadRequest(record);
+        StorefrontMediaUploadHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}/media/uploads",
+                                record.merchantId(), record.storefrontId())
+                        .bodyValue(request)
+                        .retrieve()
+                        .bodyToMono(StorefrontMediaUploadHttpResponse.class));
+        return mapper.toStorefrontMediaUploadResult(response);
+    }
+
+    @Override
+    public StorefrontOutboundResult activateStorefront(String merchantId, String storefrontId) {
+        StorefrontHttpResponse response = executor.call(SERVICE_NAME, () ->
                 accountWebClient.post()
                         .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}/activate",
                                 merchantId, storefrontId)
                         .retrieve()
-                        .bodyToMono(Void.class));
+                        .bodyToMono(StorefrontHttpResponse.class));
+        return mapper.toStorefrontResult(response);
     }
 
     @Override
-    public void closeStorefront(String merchantId, String storefrontId) {
-        executor.run(SERVICE_NAME, () ->
+    public StorefrontOutboundResult suspendStorefront(String merchantId, String storefrontId, String reason) {
+        StorefrontLifecycleHttpRequest request = new StorefrontLifecycleHttpRequest(reason);
+        StorefrontHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}/suspend",
+                                merchantId, storefrontId)
+                        .bodyValue(request)
+                        .retrieve()
+                        .bodyToMono(StorefrontHttpResponse.class));
+        return mapper.toStorefrontResult(response);
+    }
+
+    @Override
+    public StorefrontOutboundResult reactivateStorefront(String merchantId, String storefrontId) {
+        StorefrontHttpResponse response = executor.call(SERVICE_NAME, () ->
+                accountWebClient.post()
+                        .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}/reactivate",
+                                merchantId, storefrontId)
+                        .retrieve()
+                        .bodyToMono(StorefrontHttpResponse.class));
+        return mapper.toStorefrontResult(response);
+    }
+
+    @Override
+    public StorefrontOutboundResult closeStorefront(String merchantId, String storefrontId, String reason) {
+        StorefrontLifecycleHttpRequest request = new StorefrontLifecycleHttpRequest(reason);
+        StorefrontHttpResponse response = executor.call(SERVICE_NAME, () ->
                 accountWebClient.post()
                         .uri("/internal/v1/merchants/{merchantId}/storefronts/{storefrontId}/close",
                                 merchantId, storefrontId)
+                        .bodyValue(request)
                         .retrieve()
-                        .bodyToMono(Void.class));
+                        .bodyToMono(StorefrontHttpResponse.class));
+        return mapper.toStorefrontResult(response);
     }
 
     @Override

@@ -17,6 +17,7 @@ import com.merchant.domain.valueobject.StorefrontSlug;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,6 +25,7 @@ import java.util.Optional;
 public class StorefrontRepositoryAdapter implements StorefrontRepository {
     private static final String DEFAULT_MERCHANT_INDEX = "uq_storefronts_default_merchant";
     private static final String SLUG_UNIQUE_CONSTRAINT = "storefronts_slug_key";
+    private static final String SLUG_COOLDOWN_PK_CONSTRAINT = "storefront_slug_cooldowns_pkey";
 
     private final StorefrontJpaRepository storefronts;
     private final StorefrontJpaAssembler assembler;
@@ -54,22 +56,32 @@ public class StorefrontRepositoryAdapter implements StorefrontRepository {
 
     @Override
     public boolean existsSlug(StorefrontSlug slug, Id excludingId) {
-        return executor.query("Storefront", () -> {
-            if (excludingId == null) {
-                return storefronts.existsBySlug(slug.value());
-            }
-            return storefronts.existsBySlugExcludingUuid(slug.value(), excludingId.getValue());
-        });
+        return executor.query("Storefront", () -> excludingId == null
+                ? storefronts.existsBySlug(slug.value())
+                : storefronts.existsBySlugExcludingUuid(slug.value(), excludingId.getValue()));
+    }
+
+    @Override
+    public boolean existsActiveSlugCooldownForOtherStorefront(
+            StorefrontSlug slug,
+            Id excludingStorefrontId,
+            Instant now
+    ) {
+        return executor.query("Storefront", () -> excludingStorefrontId == null
+                ? storefronts.existsActiveSlugCooldown(slug.value(), now)
+                : storefronts.existsActiveSlugCooldownExcludingUuid(
+                        slug.value(), excludingStorefrontId.getValue(), now));
     }
 
     @Override
     public Storefront save(Storefront storefront) {
         try {
             return executor.command("Storefront", () -> {
-                StorefrontEntity existing = storefronts.findByUuid(storefront.getId().getValue()).orElse(null);
+                String storefrontId = storefront.getId().getValue();
+                StorefrontEntity existing = storefronts.findByUuid(storefrontId).orElse(null);
                 StorefrontEntity saved = storefronts.saveAndFlush(assembler.toEntity(storefront, existing));
                 List<Event> pending = storefront.pullEvents();
-                events.produce("Storefront", storefront.getId().getValue(), pending);
+                events.produce("Storefront", storefrontId, pending);
                 return assembler.toDomain(saved);
             });
         } catch (MerchantInfraException exception) {
@@ -83,13 +95,22 @@ public class StorefrontRepositoryAdapter implements StorefrontRepository {
     private void rethrowIfKnownConstraint(Storefront storefront, Throwable failure) {
         String constraintName = constraintName(failure);
         if (DEFAULT_MERCHANT_INDEX.equals(constraintName)) {
-            MerchantDomainError.DuplicateDefaultStorefront error =
-                    new MerchantDomainError.DuplicateDefaultStorefront(storefront.getMerchantId().getValue());
-            throw new MerchantDomainException(error, "Merchant already has a default storefront");
+            throw new MerchantDomainException(
+                    new MerchantDomainError.DuplicateDefaultStorefront(storefront.getMerchantId().getValue()),
+                    "Merchant already has a default storefront"
+            );
         }
         if (SLUG_UNIQUE_CONSTRAINT.equals(constraintName)) {
-            MerchantDomainError.DuplicateSlug error = new MerchantDomainError.DuplicateSlug(storefront.getSlug().value());
-            throw new MerchantDomainException(error, "Storefront slug is already used");
+            throw new MerchantDomainException(
+                    new MerchantDomainError.DuplicateSlug(storefront.getSlug().value()),
+                    "Storefront slug is already used"
+            );
+        }
+        if (SLUG_COOLDOWN_PK_CONSTRAINT.equals(constraintName)) {
+            throw new MerchantDomainException(
+                    new MerchantDomainError.SlugInCooldown(storefront.getSlug().value()),
+                    "Storefront slug is temporarily reserved"
+            );
         }
     }
 

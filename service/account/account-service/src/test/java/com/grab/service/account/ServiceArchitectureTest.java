@@ -113,7 +113,9 @@ class ServiceArchitectureTest {
                             return name.startsWith("ScimUser")
                                     || name.equals("SellerRegistrationHttpAdapter")
                                     || name.equals("AccountAuthenticationHttpAdapter")
-                                    || name.equals("IdentitySelfAccessHttpAdapter");
+                                    || name.equals("IdentitySelfAccessHttpAdapter")
+                                    || name.equals("MerchantStorefrontCommandHttpAdapter")
+                                    || name.equals("MerchantStorefrontQueryHttpAdapter");
                         }
                 ));
         DomainServiceArchRules.httpAdaptersMustNotMixCommandAndQueryBuses().check(p1s1Adapters);

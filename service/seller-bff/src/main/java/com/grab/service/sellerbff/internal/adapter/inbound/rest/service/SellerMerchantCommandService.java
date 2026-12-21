@@ -2,9 +2,11 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.service;
 
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.AcceptMerchantInvitationRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateRoleRequest;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateStorefrontMediaUploadRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.CreateStorefrontRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.InviteMemberRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.StartMerchantApplicationRequest;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.StorefrontLifecycleRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.UpdateMemberRoleRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.UpdateMerchantProfileRequest;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.UpdateRoleRequest;
@@ -12,6 +14,7 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request.Upda
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantMemberResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.MerchantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.RoleResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.StorefrontMediaUploadResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.StorefrontResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.AcceptSellerMerchantInvitationByTokenMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.AcceptSellerMerchantInvitationMapper;
@@ -19,11 +22,14 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ActivateS
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.CloseSellerStorefrontMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.CreateSellerRoleMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.CreateSellerStorefrontMapper;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.CreateSellerStorefrontMediaUploadMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.InviteSellerMerchantMemberMapper;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.ReactivateSellerStorefrontMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.RemoveSellerMerchantMemberMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.RemoveSellerRoleMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.StartSellerMerchantApplicationMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.SubmitSellerMerchantApplicationMapper;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.SuspendSellerStorefrontMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.UpdateSellerMerchantMemberRoleMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.UpdateSellerMerchantProfileMapper;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.mapper.UpdateSellerRoleMapper;
@@ -34,11 +40,14 @@ import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.CloseSellerStorefrontCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.CreateRoleCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.CreateSellerStorefrontCommand;
+import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.CreateSellerStorefrontMediaUploadCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.InviteSellerMerchantMemberCommand;
+import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.ReactivateSellerStorefrontCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.RemoveRoleCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.RemoveSellerMerchantMemberCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.StartSellerMerchantApplicationCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.SubmitSellerMerchantApplicationCommand;
+import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.SuspendSellerStorefrontCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.UpdateRoleCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.UpdateSellerMerchantMemberRoleCommand;
 import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.UpdateSellerMerchantProfileCommand;
@@ -46,6 +55,7 @@ import com.grab.service.sellerbff.internal.command.model.SellerMerchantCommands.
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RoleOutboundResult;
+import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontMediaUploadOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
 import com.grab.framework.cqrs.command.CommandBus;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -60,7 +70,10 @@ public class SellerMerchantCommandService {
     private final UpdateSellerMerchantProfileMapper updateProfileMapper;
     private final CreateSellerStorefrontMapper createStorefrontMapper;
     private final UpdateSellerStorefrontMapper updateStorefrontMapper;
+    private final CreateSellerStorefrontMediaUploadMapper createStorefrontMediaUploadMapper;
     private final ActivateSellerStorefrontMapper activateStorefrontMapper;
+    private final SuspendSellerStorefrontMapper suspendStorefrontMapper;
+    private final ReactivateSellerStorefrontMapper reactivateStorefrontMapper;
     private final CloseSellerStorefrontMapper closeStorefrontMapper;
     private final InviteSellerMerchantMemberMapper inviteMemberMapper;
     private final AcceptSellerMerchantInvitationMapper acceptInvitationMapper;
@@ -78,7 +91,10 @@ public class SellerMerchantCommandService {
             UpdateSellerMerchantProfileMapper updateProfileMapper,
             CreateSellerStorefrontMapper createStorefrontMapper,
             UpdateSellerStorefrontMapper updateStorefrontMapper,
+            CreateSellerStorefrontMediaUploadMapper createStorefrontMediaUploadMapper,
             ActivateSellerStorefrontMapper activateStorefrontMapper,
+            SuspendSellerStorefrontMapper suspendStorefrontMapper,
+            ReactivateSellerStorefrontMapper reactivateStorefrontMapper,
             CloseSellerStorefrontMapper closeStorefrontMapper,
             InviteSellerMerchantMemberMapper inviteMemberMapper,
             AcceptSellerMerchantInvitationMapper acceptInvitationMapper,
@@ -95,7 +111,10 @@ public class SellerMerchantCommandService {
         this.updateProfileMapper = updateProfileMapper;
         this.createStorefrontMapper = createStorefrontMapper;
         this.updateStorefrontMapper = updateStorefrontMapper;
+        this.createStorefrontMediaUploadMapper = createStorefrontMediaUploadMapper;
         this.activateStorefrontMapper = activateStorefrontMapper;
+        this.suspendStorefrontMapper = suspendStorefrontMapper;
+        this.reactivateStorefrontMapper = reactivateStorefrontMapper;
         this.closeStorefrontMapper = closeStorefrontMapper;
         this.inviteMemberMapper = inviteMemberMapper;
         this.acceptInvitationMapper = acceptInvitationMapper;
@@ -137,14 +156,47 @@ public class SellerMerchantCommandService {
         return updateStorefrontMapper.toResponse(result);
     }
 
-    public void activateStorefront(String merchantIdStr, String storefrontIdStr) {
-        ActivateSellerStorefrontCommand cmd = activateStorefrontMapper.toCommand(merchantIdStr, storefrontIdStr);
-        commandBus.dispatch(cmd);
+    public StorefrontMediaUploadResponse createStorefrontMediaUpload(
+            String merchantIdStr,
+            String storefrontIdStr,
+            CreateStorefrontMediaUploadRequest request
+    ) {
+        CreateSellerStorefrontMediaUploadCommand cmd =
+                createStorefrontMediaUploadMapper.toCommand(merchantIdStr, storefrontIdStr, request);
+        StorefrontMediaUploadOutboundResult result = commandBus.dispatch(cmd);
+        return createStorefrontMediaUploadMapper.toResponse(result);
     }
 
-    public void closeStorefront(String merchantIdStr, String storefrontIdStr) {
-        CloseSellerStorefrontCommand cmd = closeStorefrontMapper.toCommand(merchantIdStr, storefrontIdStr);
-        commandBus.dispatch(cmd);
+    public StorefrontResponse activateStorefront(String merchantIdStr, String storefrontIdStr) {
+        ActivateSellerStorefrontCommand cmd = activateStorefrontMapper.toCommand(merchantIdStr, storefrontIdStr);
+        StorefrontOutboundResult result = commandBus.dispatch(cmd);
+        return activateStorefrontMapper.toResponse(result);
+    }
+
+    public StorefrontResponse suspendStorefront(
+            String merchantIdStr,
+            String storefrontIdStr,
+            StorefrontLifecycleRequest request
+    ) {
+        SuspendSellerStorefrontCommand cmd = suspendStorefrontMapper.toCommand(merchantIdStr, storefrontIdStr, request);
+        StorefrontOutboundResult result = commandBus.dispatch(cmd);
+        return suspendStorefrontMapper.toResponse(result);
+    }
+
+    public StorefrontResponse reactivateStorefront(String merchantIdStr, String storefrontIdStr) {
+        ReactivateSellerStorefrontCommand cmd = reactivateStorefrontMapper.toCommand(merchantIdStr, storefrontIdStr);
+        StorefrontOutboundResult result = commandBus.dispatch(cmd);
+        return reactivateStorefrontMapper.toResponse(result);
+    }
+
+    public StorefrontResponse closeStorefront(
+            String merchantIdStr,
+            String storefrontIdStr,
+            StorefrontLifecycleRequest request
+    ) {
+        CloseSellerStorefrontCommand cmd = closeStorefrontMapper.toCommand(merchantIdStr, storefrontIdStr, request);
+        StorefrontOutboundResult result = commandBus.dispatch(cmd);
+        return closeStorefrontMapper.toResponse(result);
     }
 
     public MerchantMemberResponse inviteMember(

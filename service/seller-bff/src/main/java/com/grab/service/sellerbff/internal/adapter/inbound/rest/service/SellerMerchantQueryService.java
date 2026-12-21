@@ -24,12 +24,12 @@ import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.Lis
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.ListRolesQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.ListSellerMerchantMembersQuery;
 import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.ListSellerStorefrontsQuery;
+import com.grab.service.sellerbff.internal.query.model.SellerMerchantQueries.StorefrontOverviewResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.AuthorityOptionOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantInvitationOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantMemberOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.MerchantOutboundResult;
 import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.RolePageOutboundResult;
-import com.grab.service.sellerbff.port.outbound.SellerMerchantOutboundPort.StorefrontOutboundResult;
 import com.grab.framework.cqrs.query.QueryBus;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
@@ -99,13 +99,13 @@ public class SellerMerchantQueryService {
 
     public Optional<StorefrontResponse> getStorefront(String merchantIdStr, String storefrontIdStr) {
         GetSellerStorefrontQuery query = getStorefrontMapper.toQuery(merchantIdStr, storefrontIdStr);
-        Optional<StorefrontOutboundResult> res = queryBus.dispatch(query);
+        Optional<StorefrontOverviewResult> res = queryBus.dispatch(query);
         return res.map(getStorefrontMapper::toResponse);
     }
 
     public List<StorefrontResponse> listStorefronts(String merchantIdStr) {
         ListSellerStorefrontsQuery query = listStorefrontsMapper.toQuery(merchantIdStr);
-        List<StorefrontOutboundResult> results = queryBus.dispatch(query);
+        List<StorefrontOverviewResult> results = queryBus.dispatch(query);
         return listStorefrontsMapper.toResponse(results);
     }
 
