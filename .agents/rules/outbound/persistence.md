@@ -37,7 +37,8 @@ Separate write and query concerns into distinct ports and adapters:
 | Query adapter | `.../adapter/{Domain}QueryAdapter` | Outbound adapter implementing application `{Domain}QueryPort`. |
 | Persistence executor | `.../adapter/{Domain}PersistenceExecutor` | Implements `PersistenceExecutor` for query/command exception translation. |
 | Spring Data JPA | `.../repository/jpa/{Domain}JpaRepository` | Spring Data interface used internally by adapters only. |
-| Specification | `.../specification/jpa/{Domain}*Specification` | Criteria API predicates / queries for paged search and filtering. |
+| JPA entity metamodel | `.../entity/meta/{Entity}_` | `@StaticMetamodel({Entity}.class)` typed attributes and field-name constants for Criteria API specifications. |
+| Specification | `.../specification/jpa/{Domain}*Specification` | Criteria API predicates / queries for paged search and filtering using `{Entity}_` metamodel classes. |
 | Read view | `{name}-application/.../model/read/{Domain}View` | Read-model record defined in the application layer. |
 | Persistence configuration | `.../config/{Domain}PersistenceConfig` | Spring `@Configuration` wiring adapters and exposing beans as port types. |
 
@@ -69,6 +70,8 @@ Separate write and query concerns into distinct ports and adapters:
 - Every paged search/list query MUST go through a specification class injected into the query adapter.
 - Specification encapsulates Criteria API (`CriteriaBuilder` / predicates / joins), or an equivalent dedicated search-query helper under `specification/jpa/`, given filter criteria + `Pageable`.
 - Result shape is a view/summary record suitable for mapping to Query Result then Response DTO.
+- **Entity Static Metamodel Required**: Whenever a specification queries an entity, create and maintain a matching JPA static metamodel class under `com.{name}.adapter.persistence.entity.meta.{Entity}_` annotated with `@StaticMetamodel({Entity}.class)` (declaring typed `SingularAttribute` / collection attributes and matching `public static final String` constants, matching existing `*Entity_` classes such as `SalesChannelEntity_`).
+- **MUST NOT hardcode entity attribute or column name strings** in specification Criteria API expressions (`root.get("status")`, `join("channelBrand")`, sort field maps, etc.); always reference `{Entity}_` typed attributes or constants instead.
 
 ---
 

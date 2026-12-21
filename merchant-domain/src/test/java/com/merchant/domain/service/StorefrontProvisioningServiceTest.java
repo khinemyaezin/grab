@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -53,5 +54,37 @@ class StorefrontProvisioningServiceTest {
 
         assertThatThrownBy(() -> service.requireOperational(merchant))
                 .isInstanceOf(MerchantDomainException.class);
+    }
+
+    @Test
+    void supportsAutomaticProvisioning_returnsTrueOnlyForOperational3PMerchants() {
+        MerchantAccount activeB2c = MerchantAccount.startDraft(
+                new CommonId("merchant-1"),
+                new CommonId("applicant-1"),
+                MerchantType.THIRD_PARTY,
+                "SG",
+                "Shop",
+                now
+        );
+        MerchantName name = new MerchantName("Legal Name", "Shop");
+        BusinessRegistration registration = new BusinessRegistration("SG", "REG-1");
+        ContactInformation contact = new ContactInformation("owner@example.com", "+6591111111");
+        RegisteredAddress address = new RegisteredAddress("1 Main", null, "Singapore", "SG", "123456", "SG");
+        activeB2c.updateProfile(name, registration, contact, address, now);
+        activeB2c.submit(new CommonId("applicant-1"), now);
+        activeB2c.approve(new CommonId("reviewer-1"), now);
+
+        MerchantAccount draftB2c = MerchantAccount.startDraft(
+                new CommonId("merchant-2"),
+                new CommonId("applicant-2"),
+                MerchantType.THIRD_PARTY,
+                "SG",
+                "Draft Shop",
+                now
+        );
+
+        assertThat(service.supportsAutomaticProvisioning(activeB2c)).isTrue();
+        assertThat(service.supportsAutomaticProvisioning(draftB2c)).isFalse();
+        assertThat(service.supportsAutomaticProvisioning(null)).isFalse();
     }
 }

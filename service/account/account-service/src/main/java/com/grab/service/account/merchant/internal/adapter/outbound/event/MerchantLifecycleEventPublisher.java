@@ -52,10 +52,12 @@ public class MerchantLifecycleEventPublisher {
     @EventListener
     public void approved(MerchantApprovedEvent event) {
         String merchantId = event.merchantId();
+        String merchantType = event.merchantType();
         String primaryMarketCountryCode = event.primaryMarketCountryCode();
         int version = Math.toIntExact(event.aggregateVersion());
         MerchantApprovedIntegrationEvent integration = new MerchantApprovedIntegrationEvent(
                 merchantId,
+                merchantType,
                 primaryMarketCountryCode,
                 event.occurredAt(),
                 version

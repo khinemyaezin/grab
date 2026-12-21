@@ -20,9 +20,4 @@ public final class SellerSalesChannelApiLinks {
         return linkTo(methodOn(SellerSalesChannelController.class).listChannels(null, page, size))
                 .withRel("list-sales-channels");
     }
-
-    public static Link provisionMerchantWebsiteChannel() {
-        return linkTo(methodOn(SellerSalesChannelController.class).provisionMerchantWebsiteChannel(null, null))
-                .withRel("create-merchant-website-channel");
-    }
 }

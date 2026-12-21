@@ -7,11 +7,13 @@ import com.grab.framework.exception.DomainException;
 import com.grab.framework.exception.ErrorCategory;
 import com.grab.service.channel.saleschannel.internal.security.SalesChannelScopeTargetResolver;
 import com.merchant.application.security.MerchantScopeManifest;
+import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.FindWebsiteChannelHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.GetSalesChannelHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.ListSalesChannelsHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.ProvisionSalesChannelHttpMapper;
 import com.grab.service.contract.http.channel.saleschannel.ProvisionChannelHttpResponse;
 import com.grab.service.contract.http.channel.saleschannel.SalesChannelHttpResponse;
+import com.saleschannel.application.model.read.FindWebsiteChannelByMerchantQuery;
 import com.saleschannel.application.model.read.GetSalesChannelQuery;
 import com.saleschannel.application.model.read.ListSalesChannelsQuery;
 import com.saleschannel.application.model.read.SalesChannelResult;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/internal/v1/sales-channels")
@@ -39,18 +42,37 @@ public class SalesChannelManagementHttpAdapter {
     private final ProvisionSalesChannelHttpMapper provisionMapper;
     private final GetSalesChannelHttpMapper getChannelMapper;
     private final ListSalesChannelsHttpMapper listChannelsMapper;
+    private final FindWebsiteChannelHttpMapper findWebsiteChannelMapper;
 
     public SalesChannelManagementHttpAdapter(
             @Qualifier("channelCommandBus") CommandBus commandBus,
             @Qualifier("channelQueryBus") QueryBus queryBus,
             ProvisionSalesChannelHttpMapper provisionMapper,
             GetSalesChannelHttpMapper getChannelMapper,
-            ListSalesChannelsHttpMapper listChannelsMapper) {
+            ListSalesChannelsHttpMapper listChannelsMapper,
+            FindWebsiteChannelHttpMapper findWebsiteChannelMapper) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
         this.provisionMapper = provisionMapper;
         this.getChannelMapper = getChannelMapper;
         this.listChannelsMapper = listChannelsMapper;
+        this.findWebsiteChannelMapper = findWebsiteChannelMapper;
+    }
+
+    @GetMapping("/website")
+    public ResponseEntity<SalesChannelHttpResponse> findWebsiteChannelByMerchant(
+            @RequestParam String merchantId) {
+        if (merchantId == null || merchantId.isBlank()) {
+            return ResponseEntity.notFound().build();
+        }
+        FindWebsiteChannelByMerchantQuery query = findWebsiteChannelMapper.toQuery(merchantId);
+        Optional<SalesChannelResult> resultOpt = queryBus.dispatch(query);
+        if (resultOpt == null || resultOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        SalesChannelResult result = resultOpt.get();
+        SalesChannelHttpResponse response = findWebsiteChannelMapper.toResponse(result);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/provision-website")

@@ -6,12 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Seller Outbound Port for Sales Channels and Publishable Keys.
- */
 public interface SellerSalesChannelOutboundPort {
-
-    ProvisionOutboundResult provisionMerchantWebsiteChannel(Id merchantId, String countryCode);
 
     Optional<ChannelOutboundResult> findChannelById(String salesChannelId, String merchantId);
 
@@ -37,11 +32,6 @@ public interface SellerSalesChannelOutboundPort {
             String status
     ) {}
 
-    record ProvisionOutboundResult(
-            String salesChannelId,
-            boolean created
-    ) {}
-
     record PublishableKeyOutboundResult(
             String keyId,
             String salesChannelId,
@@ -57,4 +47,3 @@ public interface SellerSalesChannelOutboundPort {
             boolean keyActive
     ) {}
 }
-

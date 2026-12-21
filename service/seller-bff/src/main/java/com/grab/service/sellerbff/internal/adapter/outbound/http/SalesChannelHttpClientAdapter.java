@@ -2,7 +2,6 @@ package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
 import com.grab.framework.id.Id;
 import com.grab.service.contract.http.channel.saleschannel.KeyResolutionHttpResponse;
-import com.grab.service.contract.http.channel.saleschannel.ProvisionChannelHttpResponse;
 import com.grab.service.contract.http.channel.saleschannel.PublishableKeyHttpResponse;
 import com.grab.service.contract.http.channel.saleschannel.SalesChannelHttpResponse;
 import com.grab.service.sellerbff.internal.adapter.outbound.http.mapper.SalesChannelHttpClientMapper;
@@ -32,20 +31,6 @@ public class SalesChannelHttpClientAdapter implements SellerSalesChannelOutbound
         this.channelWebClient = channelWebClient;
         this.executor = executor;
         this.mapper = mapper;
-    }
-
-    @Override
-    public ProvisionOutboundResult provisionMerchantWebsiteChannel(Id merchantId, String countryCode) {
-        ProvisionChannelHttpResponse response = executor.call(SERVICE_NAME, () ->
-                channelWebClient.post()
-                        .uri(uriBuilder -> uriBuilder
-                                .path("/internal/v1/sales-channels/provision-website")
-                                .queryParam("merchantId", merchantId != null ? merchantId.getValue() : null)
-                                .queryParam("countryCode", countryCode)
-                                .build())
-                        .retrieve()
-                        .bodyToMono(ProvisionChannelHttpResponse.class));
-        return mapper.toProvisionResult(response);
     }
 
     @Override

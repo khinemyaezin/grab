@@ -6,6 +6,8 @@ import com.catalog.adapter.persistence.entity.MediaEntity;
 import com.catalog.adapter.persistence.entity.ProductEntity;
 import com.catalog.adapter.persistence.entity.ProductPublicationEntity;
 import com.catalog.adapter.persistence.entity.ProductVariantEntity;
+import com.catalog.adapter.persistence.entity.meta.CatalogMerchantAvailabilityEntity_;
+import com.catalog.adapter.persistence.entity.meta.MediaEntity_;
 import com.catalog.adapter.persistence.entity.meta.ProductEntity_;
 import com.catalog.adapter.persistence.entity.meta.ProductPublicationEntity_;
 import com.catalog.adapter.persistence.entity.meta.ProductVariantEntity_;
@@ -27,9 +29,18 @@ import org.springframework.util.StringUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class ProductSearchSpecification {
+    private static final Map<String, String> SORT_FIELDS = Map.of(
+            ProductEntity_.NAME, ProductEntity_.NAME,
+            ProductEntity_.STATUS, ProductEntity_.STATUS,
+            ProductEntity_.SLUG, ProductEntity_.SLUG,
+            ProductEntity_.FEATURED, ProductEntity_.FEATURED,
+            ProductEntity_.CREATED_AT, ProductEntity_.CREATED_AT,
+            ProductEntity_.UPDATED_AT, ProductEntity_.UPDATED_AT
+    );
 
     private final EntityManager entityManager;
 
@@ -91,7 +102,7 @@ public class ProductSearchSpecification {
 
         long total = countMatches(cb, criteria);
         if (total == 0) {
-            return new PageImpl<>(List.of(), pageable, 0);
+            return Page.empty(pageable);
         }
 
         CriteriaQuery<ProductView> dataQuery = cb.createQuery(ProductView.class);
@@ -109,21 +120,28 @@ public class ProductSearchSpecification {
                 product.get(ProductEntity_.LISTING_CONDITION)
         ));
         dataQuery.where(toPredicates(cb, dataQuery, product, criteria).toArray(new Predicate[0]));
+        List<Order> orders = new ArrayList<>();
         if (pageable.getSort() != null && pageable.getSort().isSorted()) {
-            List<Order> orders = new ArrayList<>();
             for (Sort.Order order : pageable.getSort()) {
+                String attribute = SORT_FIELDS.get(order.getProperty());
+                if (attribute == null) {
+                    continue;
+                }
                 orders.add(order.isAscending()
-                        ? cb.asc(product.get(order.getProperty()))
-                        : cb.desc(product.get(order.getProperty())));
+                        ? cb.asc(product.get(attribute))
+                        : cb.desc(product.get(attribute)));
             }
-            dataQuery.orderBy(orders);
-        } else {
-            dataQuery.orderBy(cb.desc(product.get(ProductEntity_.UPDATED_AT)));
         }
+        if (orders.isEmpty()) {
+            orders.add(cb.desc(product.get(ProductEntity_.UPDATED_AT)));
+        }
+        dataQuery.orderBy(orders);
 
         TypedQuery<ProductView> typedQuery = entityManager.createQuery(dataQuery);
-        typedQuery.setFirstResult((int) pageable.getOffset());
-        typedQuery.setMaxResults(pageable.getPageSize());
+        if (pageable.isPaged()) {
+            typedQuery.setFirstResult(Math.toIntExact(pageable.getOffset()));
+            typedQuery.setMaxResults(pageable.getPageSize());
+        }
 
         List<ProductView> content = typedQuery.getResultList();
         return new PageImpl<>(content, pageable, total);
@@ -142,14 +160,14 @@ public class ProductSearchSpecification {
         query.select(cb.construct(
                 ProductHeroMediaView.class,
                 product.get(ProductEntity_.UUID),
-                media.get("uuid"),
-                cb.coalesce(media.get("storageKey"), media.get("path")),
-                cb.coalesce(media.get("contentType"), media.get("type")),
-                media.get("rank")
+                media.get(MediaEntity_.UUID),
+                cb.coalesce(media.get(MediaEntity_.STORAGE_KEY), media.get(MediaEntity_.PATH)),
+                cb.coalesce(media.get(MediaEntity_.CONTENT_TYPE), media.get(MediaEntity_.TYPE)),
+                media.get(MediaEntity_.RANK)
         ));
         query.where(
                 product.get(ProductEntity_.UUID).in(productIds),
-                cb.equal(media.get("rank"), 0)
+                cb.equal(media.get(MediaEntity_.RANK), 0)
         );
 
         return entityManager.createQuery(query).getResultList();
@@ -309,8 +327,9 @@ public class ProductSearchSpecification {
         Root<CatalogMerchantAvailabilityEntity> availability = subquery.from(CatalogMerchantAvailabilityEntity.class);
         subquery.select(cb.literal(1));
         subquery.where(
-                cb.equal(availability.get("merchantId"), product.get(ProductEntity_.MERCHANT_ID)),
-                cb.equal(availability.get("status"), "ACTIVE")
+                cb.equal(availability.get(CatalogMerchantAvailabilityEntity_.MERCHANT_ID),
+                        product.get(ProductEntity_.MERCHANT_ID)),
+                cb.equal(availability.get(CatalogMerchantAvailabilityEntity_.STATUS), "ACTIVE")
         );
         return cb.exists(subquery);
     }

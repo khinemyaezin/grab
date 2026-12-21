@@ -13,6 +13,7 @@ public sealed interface MerchantDomainError extends MessageSource permits
         MerchantDomainError.DuplicateRegistration,
         MerchantDomainError.ApplicantAccessForbidden,
         MerchantDomainError.DuplicateSlug,
+        MerchantDomainError.DuplicateDefaultStorefront,
         MerchantDomainError.MerchantNotOperational,
         MerchantDomainError.InvalidStorefrontTransition,
         MerchantDomainError.StorefrontChannelAlreadyAttached,
@@ -72,6 +73,12 @@ public sealed interface MerchantDomainError extends MessageSource permits
         public ErrorCategory kind() { return ErrorCategory.CONFLICT; }
         public String code() { return "mer.domain.storefront.slug_duplicate"; }
         public Map<String, Object> args() { return Map.of("slug", slug); }
+    }
+
+    record DuplicateDefaultStorefront(String merchantId) implements MerchantDomainError {
+        public ErrorCategory kind() { return ErrorCategory.CONFLICT; }
+        public String code() { return "mer.domain.storefront.default_duplicate"; }
+        public Map<String, Object> args() { return Map.of("merchantId", merchantId); }
     }
 
     record MerchantNotOperational(String merchantId, String status) implements MerchantDomainError {

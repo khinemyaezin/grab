@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 public record StorefrontSlug(String value) {
-    private static final int MAX_LENGTH = 255;
+    public static final int MAX_LENGTH = 255;
     private static final Pattern KEBAB_CASE = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
 
     public StorefrontSlug {

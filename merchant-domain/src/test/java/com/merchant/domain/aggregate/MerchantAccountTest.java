@@ -69,7 +69,8 @@ class MerchantAccountTest {
         merchant.approve(user("reviewer-1"), now.plusSeconds(30));
 
         assertThat(merchant.isOperational()).isTrue();
-        assertThat(merchant.getEvents().getLast()).isInstanceOf(MerchantApprovedEvent.class);
+        MerchantApprovedEvent event = (MerchantApprovedEvent) merchant.getEvents().getLast();
+        assertThat(event.merchantType()).isEqualTo(MerchantType.THIRD_PARTY.name());
     }
 
     @Test

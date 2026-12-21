@@ -12,6 +12,8 @@ public interface StorefrontRepository {
 
     List<Storefront> findByMerchantId(Id merchantId);
 
+    Optional<Storefront> findDefaultByMerchantId(Id merchantId);
+
     boolean existsSlug(StorefrontSlug slug, Id excludingId);
 
     Storefront save(Storefront storefront);

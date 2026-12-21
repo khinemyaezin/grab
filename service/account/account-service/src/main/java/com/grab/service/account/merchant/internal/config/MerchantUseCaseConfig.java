@@ -14,6 +14,7 @@ import com.merchant.application.port.inbound.GetBusinessMerchantApplicationUseCa
 import com.merchant.application.port.inbound.GetMerchantUseCase;
 import com.merchant.application.port.inbound.GetStorefrontUseCase;
 import com.merchant.application.port.inbound.InviteMerchantMemberUseCase;
+import com.merchant.application.port.inbound.LinkDefaultStorefrontChannelUseCase;
 import com.merchant.application.port.inbound.ListAssignableMerchantAuthoritiesUseCase;
 import com.merchant.application.port.inbound.ListMerchantMembersUseCase;
 import com.merchant.application.port.inbound.ListMerchantReviewQueueUseCase;
@@ -21,6 +22,7 @@ import com.merchant.application.port.inbound.ListMerchantRolesUseCase;
 import com.merchant.application.port.inbound.ListMyPendingInvitationsUseCase;
 import com.merchant.application.port.inbound.ListMyMerchantsUseCase;
 import com.merchant.application.port.inbound.ListStorefrontsByMerchantUseCase;
+import com.merchant.application.port.inbound.ProvisionDefaultStorefrontUseCase;
 import com.merchant.application.port.inbound.ProvisionMerchantAdminUseCase;
 import com.merchant.application.port.inbound.RemoveMerchantMemberUseCase;
 import com.merchant.application.port.inbound.RemoveMerchantRoleUseCase;
@@ -38,6 +40,7 @@ import com.merchant.application.port.outbound.MerchantAccountQueryPort;
 import com.merchant.application.port.outbound.MerchantMemberQueryPort;
 import com.merchant.application.port.outbound.MerchantRoleDirectoryPort;
 import com.merchant.application.port.outbound.MerchantUserDirectoryPort;
+import com.merchant.application.port.outbound.MerchantWebsiteChannelLookupPort;
 import com.merchant.application.port.outbound.PrimaryMarketRegionPort;
 import com.merchant.application.port.outbound.StorefrontQueryPort;
 import com.merchant.application.service.AcceptMerchantMemberInvitationService;
@@ -53,6 +56,7 @@ import com.merchant.application.service.GetBusinessMerchantApplicationService;
 import com.merchant.application.service.GetMerchantService;
 import com.merchant.application.service.GetStorefrontService;
 import com.merchant.application.service.InviteMerchantMemberService;
+import com.merchant.application.service.LinkDefaultStorefrontChannelService;
 import com.merchant.application.service.ListAssignableMerchantAuthoritiesService;
 import com.merchant.application.service.ListMerchantMembersService;
 import com.merchant.application.service.ListMerchantReviewQueueService;
@@ -60,6 +64,7 @@ import com.merchant.application.service.ListMerchantRolesService;
 import com.merchant.application.service.ListMyPendingInvitationsService;
 import com.merchant.application.service.ListMyMerchantsService;
 import com.merchant.application.service.ListStorefrontsByMerchantService;
+import com.merchant.application.service.ProvisionDefaultStorefrontService;
 import com.merchant.application.service.ProvisionMerchantAdminService;
 import com.merchant.application.service.RemoveMerchantMemberService;
 import com.merchant.application.service.RemoveMerchantRoleService;
@@ -72,14 +77,16 @@ import com.merchant.application.service.UpdateMerchantRoleService;
 import com.merchant.application.service.UpdateStorefrontProfileService;
 import com.merchant.domain.policy.MerchantApprovalPolicy;
 import com.merchant.domain.policy.MerchantRegistrationPolicy;
+import com.merchant.domain.policy.StorefrontChannelBrandPolicy;
 import com.merchant.domain.policy.impl.SystemDefaultMerchantApprovalPolicy;
 import com.merchant.domain.port.outbound.MerchantAccountRepository;
 import com.merchant.domain.port.outbound.MerchantMemberRepository;
+import com.merchant.domain.port.outbound.StorefrontChannelBrandRepository;
 import com.merchant.domain.port.outbound.StorefrontRepository;
 import com.merchant.domain.service.MerchantAuthorityDelegationService;
 import com.merchant.domain.service.MerchantTeamGovernanceService;
 import com.merchant.domain.service.StorefrontProvisioningService;
-import com.merchant.domain.service.StorefrontSlugPolicy;
+import com.merchant.domain.service.StorefrontSlugGenerator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -97,8 +104,13 @@ public class MerchantUseCaseConfig {
     }
 
     @Bean
-    public StorefrontSlugPolicy storefrontSlugPolicy(StorefrontRepository storefronts) {
-        return new StorefrontSlugPolicy(storefronts);
+    public StorefrontSlugGenerator storefrontSlugGenerator() {
+        return new StorefrontSlugGenerator();
+    }
+
+    @Bean
+    public StorefrontChannelBrandPolicy storefrontChannelBrandPolicy() {
+        return new StorefrontChannelBrandPolicy();
     }
 
     @Bean
@@ -138,10 +150,32 @@ public class MerchantUseCaseConfig {
             MerchantAccountRepository merchants,
             StorefrontRepository storefronts,
             StorefrontProvisioningService provisioningService,
-            StorefrontSlugPolicy slugPolicy,
             IdGenerator ids
     ) {
-        return new CreateStorefrontService(merchants, storefronts, provisioningService, slugPolicy, ids);
+        return new CreateStorefrontService(merchants, storefronts, provisioningService, ids);
+    }
+
+    @Bean
+    public ProvisionDefaultStorefrontUseCase provisionDefaultStorefrontUseCase(
+            MerchantAccountRepository merchants,
+            StorefrontRepository storefronts,
+            StorefrontProvisioningService provisioningService,
+            StorefrontSlugGenerator slugGenerator,
+            IdGenerator ids
+    ) {
+        return new ProvisionDefaultStorefrontService(merchants, storefronts, provisioningService, slugGenerator, ids);
+    }
+
+    @Bean
+    public LinkDefaultStorefrontChannelUseCase linkDefaultStorefrontChannelUseCase(
+            StorefrontRepository storefronts,
+            StorefrontChannelBrandRepository channelBrands,
+            StorefrontChannelBrandPolicy brandPolicy,
+            MerchantWebsiteChannelLookupPort websiteChannelLookup,
+            IdGenerator idGenerator
+    ) {
+        return new LinkDefaultStorefrontChannelService(
+                storefronts, channelBrands, brandPolicy, websiteChannelLookup, idGenerator);
     }
 
     @Bean
@@ -210,10 +244,9 @@ public class MerchantUseCaseConfig {
     @Bean
     public UpdateStorefrontProfileUseCase updateStorefrontProfileUseCase(
             MerchantAccountRepository merchants,
-            StorefrontRepository storefronts,
-            StorefrontSlugPolicy slugPolicy
+            StorefrontRepository storefronts
     ) {
-        return new UpdateStorefrontProfileService(merchants, storefronts, slugPolicy);
+        return new UpdateStorefrontProfileService(merchants, storefronts);
     }
 
     @Bean

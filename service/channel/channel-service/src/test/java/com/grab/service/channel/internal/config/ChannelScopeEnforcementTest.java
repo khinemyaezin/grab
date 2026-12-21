@@ -5,6 +5,7 @@ import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.cqrs.query.QueryBus;
 import com.grab.service.channel.internal.adapter.inbound.http.exception.InternalHttpExceptionHandler;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.SalesChannelManagementHttpAdapter;
+import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.FindWebsiteChannelHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.GetSalesChannelHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.ListSalesChannelsHttpMapper;
 import com.grab.service.channel.saleschannel.internal.adapter.inbound.http.mapper.ProvisionSalesChannelHttpMapper;
@@ -76,6 +77,9 @@ class ChannelScopeEnforcementTest {
 
     @MockitoBean
     private ListSalesChannelsHttpMapper listChannelsMapper;
+
+    @MockitoBean
+    private FindWebsiteChannelHttpMapper findWebsiteChannelMapper;
 
     @MockitoBean
     private SalesChannelQueryPort salesChannelQueryPort;

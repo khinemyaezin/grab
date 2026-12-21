@@ -22,8 +22,6 @@ final class SellerSalesChannelSecurityConfigurer implements SellerModuleSecurity
                         "/api/v1/sales-channels/root",
                         "/api/v1/sales-channels/{salesChannelId}")
                 .hasAuthority(SalesChannelAuthorityManifest.READ);
-        access.requestMatchers(POST, "/api/v1/sales-channels/merchant-website")
-                .hasAuthority(SalesChannelAuthorityManifest.WRITE);
         access.requestMatchers(GET, "/api/v1/sales-channels/publishable-keys/resolve")
                 .hasAuthority(SalesChannelAuthorityManifest.KEY_READ);
         access.requestMatchers(HEAD, "/api/v1/sales-channels/publishable-keys/resolve")

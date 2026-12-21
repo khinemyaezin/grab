@@ -125,7 +125,7 @@ class AccountScopeEnforcementTest {
         GetStorefrontQuery query = mock(GetStorefrontQuery.class);
         StorefrontResult result = mock(StorefrontResult.class);
         StorefrontHttpResponse response = new StorefrontHttpResponse(
-                "sf-1", "mer-9", "Main Storefront", "main-sf", "ACTIVE", null, null, null, 1L
+                "sf-1", "mer-9", "ch-1", "Main Storefront", "main-sf", "ACTIVE", null, null, null, 1L
         );
         when(getStorefrontMapper.toQuery("sf-1", "mer-9")).thenReturn(query);
         when(queryBus.dispatch(query)).thenReturn(result);

@@ -34,7 +34,8 @@ class StorefrontChannelBrandJpaAssemblerImplTest {
 
     @Test
     void buildFullEntityGraph_withNoExistingEntity_createsNewEntity() {
-        StorefrontChannelBrand brand = StorefrontChannelBrand.restore(
+        StorefrontChannelBrand brand = new StorefrontChannelBrand(
+                new CommonId("sf-1:channel-1"),
                 new CommonId("sf-1"),
                 new CommonId("channel-1"));
         StorefrontEntity storefront = storefrontEntity(20L, "sf-1");
@@ -48,7 +49,8 @@ class StorefrontChannelBrandJpaAssemblerImplTest {
 
     @Test
     void buildFullEntityGraph_withExistingEntity_mergesIntoExistingEntity() {
-        StorefrontChannelBrand brand = StorefrontChannelBrand.restore(
+        StorefrontChannelBrand brand = new StorefrontChannelBrand(
+                new CommonId("sf-1:channel-1"),
                 new CommonId("sf-1"),
                 new CommonId("channel-1"));
         StorefrontEntity storefront = storefrontEntity(20L, "sf-1");
@@ -68,7 +70,8 @@ class StorefrontChannelBrandJpaAssemblerImplTest {
         entity.setStorefrontId(20L);
         entity.setSalesChannelId("channel-1");
         StorefrontEntity storefront = storefrontEntity(20L, "sf-1");
-        StorefrontChannelBrand expected = StorefrontChannelBrand.restore(
+        StorefrontChannelBrand expected = new StorefrontChannelBrand(
+                new CommonId("sf-1:channel-1"),
                 new CommonId("sf-1"),
                 new CommonId("channel-1"));
         when(domainMapper.toDomain(entity, storefront)).thenReturn(expected);

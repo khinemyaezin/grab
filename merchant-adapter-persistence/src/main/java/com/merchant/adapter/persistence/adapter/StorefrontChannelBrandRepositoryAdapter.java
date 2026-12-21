@@ -59,7 +59,7 @@ public class StorefrontChannelBrandRepositoryAdapter implements StorefrontChanne
                     brand,
                     existingEntity.orElse(null),
                     storefront);
-            jpaRepository.save(entity);
+            jpaRepository.saveAndFlush(entity);
             List<Event> events = brand.pullEvents();
             domainEventProducer.produce(
                     brand.getClass().getSimpleName(),

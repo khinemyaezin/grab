@@ -38,6 +38,9 @@ public class StorefrontEntity {
     @Column(nullable = false)
     private StorefrontStatus status;
 
+    @Column(name = "is_default", nullable = false)
+    private boolean defaultStorefront;
+
     @Column(name = "lifecycle_reason", length = 1000)
     private String lifecycleReason;
 

@@ -10,10 +10,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 
-/**
- * Ensures the default marketplace sales channel exists. Idempotent through the ensure pattern: find, create, and on
- * a {@code uq_sales_channels_marketplace} violation retry in a new transaction, which re-reads the winner's row.
- */
 @Component
 @Order(10)
 public class MarketplaceChannelBootstrapTask implements BootstrapTask {
@@ -46,7 +42,7 @@ public class MarketplaceChannelBootstrapTask implements BootstrapTask {
 
     @Override
     public void execute() {
-        var command = new EnsureMarketplaceChannelCommand();
+        EnsureMarketplaceChannelCommand command = new EnsureMarketplaceChannelCommand();
         commandBus.dispatch(command);
     }
 

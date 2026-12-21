@@ -22,6 +22,7 @@ public class Storefront extends AggregateRoot<Id> {
     private StorefrontName name;
     private StorefrontSlug slug;
     private StorefrontStatus status;
+    private final boolean defaultStorefront;
     private LifecycleReason lifecycleReason;
     private final Instant createdAt;
     private Instant updatedAt;
@@ -33,6 +34,7 @@ public class Storefront extends AggregateRoot<Id> {
             StorefrontName name,
             StorefrontSlug slug,
             StorefrontStatus status,
+            boolean defaultStorefront,
             LifecycleReason lifecycleReason,
             Instant createdAt,
             Instant updatedAt,
@@ -43,6 +45,7 @@ public class Storefront extends AggregateRoot<Id> {
         this.name = Objects.requireNonNull(name, "storefront name is required");
         this.slug = Objects.requireNonNull(slug, "storefront slug is required");
         this.status = Objects.requireNonNull(status, "storefront status is required");
+        this.defaultStorefront = defaultStorefront;
         this.lifecycleReason = lifecycleReason;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt is required");
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt is required");
@@ -62,12 +65,13 @@ public class Storefront extends AggregateRoot<Id> {
                 name,
                 slug,
                 StorefrontStatus.DRAFT,
+                false,
                 null,
                 now,
                 now,
                 0
         );
-        storefront.addEvent(new StorefrontCreatedEvent(
+        StorefrontCreatedEvent event = new StorefrontCreatedEvent(
                 id.getValue(),
                 merchantId.getValue(),
                 name.value(),
@@ -75,7 +79,40 @@ public class Storefront extends AggregateRoot<Id> {
                 StorefrontStatus.DRAFT.name(),
                 1,
                 now
-        ));
+        );
+        storefront.addEvent(event);
+        return storefront;
+    }
+
+    public static Storefront createDefaultActive(
+            Id id,
+            Id merchantId,
+            StorefrontName name,
+            StorefrontSlug slug,
+            Instant now
+    ) {
+        Storefront storefront = new Storefront(
+                id,
+                merchantId,
+                name,
+                slug,
+                StorefrontStatus.ACTIVE,
+                true,
+                null,
+                now,
+                now,
+                0
+        );
+        StorefrontCreatedEvent event = new StorefrontCreatedEvent(
+                id.getValue(),
+                merchantId.getValue(),
+                name.value(),
+                slug.value(),
+                StorefrontStatus.ACTIVE.name(),
+                1,
+                now
+        );
+        storefront.addEvent(event);
         return storefront;
     }
 

@@ -23,7 +23,25 @@ class StorefrontTest {
         Storefront storefront = draft();
 
         assertThat(storefront.getStatus()).isEqualTo(StorefrontStatus.DRAFT);
+        assertThat(storefront.isDefaultStorefront()).isFalse();
         assertThat(storefront.getEvents().getFirst()).isInstanceOf(StorefrontCreatedEvent.class);
+    }
+
+    @Test
+    void createDefaultActive_shouldStartActiveAsDefaultAndEmitActiveCreatedEvent() {
+        Storefront storefront = Storefront.createDefaultActive(
+                new CommonId("storefront-default"),
+                new CommonId("merchant-1"),
+                new StorefrontName("Urban Wear"),
+                new StorefrontSlug("urban-wear"),
+                now
+        );
+
+        assertThat(storefront.getStatus()).isEqualTo(StorefrontStatus.ACTIVE);
+        assertThat(storefront.isDefaultStorefront()).isTrue();
+        StorefrontCreatedEvent event = (StorefrontCreatedEvent) storefront.getEvents().getFirst();
+        assertThat(event.status()).isEqualTo("ACTIVE");
+        assertThat(event.slug()).isEqualTo("urban-wear");
     }
 
     @Test

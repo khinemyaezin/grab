@@ -12,6 +12,7 @@ import com.merchant.application.port.outbound.MerchantUserDirectoryPort.UserDire
 import com.merchant.application.security.MerchantScopeManifest;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
+import com.merchant.domain.enums.AccessProvisioningStatus;
 import com.merchant.domain.enums.MemberStatus;
 import com.merchant.domain.enums.MerchantType;
 import com.merchant.domain.exception.MerchantDomainError;
@@ -122,7 +123,8 @@ class InviteMerchantMemberServiceTest {
 
         MerchantMember adminMember = new MerchantMember(
                 new CommonId("mem-admin"), merchantId, adminMemberUserId,
-                MerchantRole.merchantAdmin(), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0
+                MerchantRole.merchantAdmin(), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findByMerchantIdAndUserId(merchantId, adminMemberUserId)).thenReturn(Optional.of(adminMember));
 
@@ -144,7 +146,8 @@ class InviteMerchantMemberServiceTest {
 
         MerchantMember nonAdminMember = new MerchantMember(
                 new CommonId("mem-non-admin"), merchantId, nonAdminUserId,
-                MerchantRole.of("VIEWER"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0
+                MerchantRole.of("VIEWER"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findByMerchantIdAndUserId(merchantId, nonAdminUserId)).thenReturn(Optional.of(nonAdminMember));
 
@@ -210,7 +213,8 @@ class InviteMerchantMemberServiceTest {
         when(merchants.findById(merchantId)).thenReturn(Optional.of(activeMerchant()));
         MerchantMember activeMember = new MerchantMember(
                 new CommonId("mem-active"), merchantId, targetUserId,
-                MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 1
+                MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 1,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findByMerchantIdAndUserId(merchantId, targetUserId)).thenReturn(Optional.of(activeMember));
 
@@ -234,7 +238,8 @@ class InviteMerchantMemberServiceTest {
         when(userDirectory.findByEmail("newcomer@store.test")).thenReturn(Optional.empty());
         MerchantMember removedMember = new MerchantMember(
                 new CommonId("mem-removed"), merchantId, targetUserId,
-                MerchantRole.of("OPERATOR"), MemberStatus.REMOVED, applicantId, null, now, now, now, 1
+                MerchantRole.of("OPERATOR"), MemberStatus.REMOVED, applicantId, null, now, now, now, 1,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findByMerchantIdAndUserId(merchantId, targetUserId)).thenReturn(Optional.of(removedMember));
 

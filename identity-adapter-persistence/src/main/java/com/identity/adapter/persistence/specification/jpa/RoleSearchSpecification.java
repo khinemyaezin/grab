@@ -2,6 +2,8 @@ package com.identity.adapter.persistence.specification.jpa;
 
 import com.identity.adapter.persistence.entity.AuthorityEntity;
 import com.identity.adapter.persistence.entity.RoleEntity;
+import com.identity.adapter.persistence.entity.meta.AuthorityEntity_;
+import com.identity.adapter.persistence.entity.meta.RoleEntity_;
 import com.identity.application.model.read.RoleSearchCriteria;
 import com.identity.domain.enums.RoleKind;
 import com.identity.domain.valueobject.AccessScope;
@@ -64,28 +66,28 @@ public final class RoleSearchSpecification {
         String scopeKey = scope.key().value();
         String scopeId = scope.scopeId();
         return (root, criteriaQuery, cb) -> {
-            Predicate matchesScopeKey = cb.equal(root.get("scopeKey"), scopeKey);
-            Predicate matchesScopeId = cb.equal(root.get("scopeId"), scopeId);
+            Predicate matchesScopeKey = cb.equal(root.get(RoleEntity_.SCOPE_KEY), scopeKey);
+            Predicate matchesScopeId = cb.equal(root.get(RoleEntity_.SCOPE_ID), scopeId);
             Predicate exactScope = cb.and(matchesScopeKey, matchesScopeId);
             if (!includeUnscoped) {
                 return exactScope;
             }
             if (allowedUnscopedSystemRoleCodes == null) {
-                Predicate unscoped = cb.isNull(root.get("scopeKey"));
+                Predicate unscoped = cb.isNull(root.get(RoleEntity_.SCOPE_KEY));
                 return cb.or(unscoped, exactScope);
             }
             Set<String> normalizedCodes = allowedUnscopedSystemRoleCodes.stream()
                     .filter(code -> code != null && !code.isBlank())
                     .map(code -> code.trim().toUpperCase(Locale.ROOT))
                     .collect(Collectors.toUnmodifiableSet());
-            Predicate scopedCustom = cb.and(exactScope, cb.equal(root.get("kind"), RoleKind.CUSTOM));
+            Predicate scopedCustom = cb.and(exactScope, cb.equal(root.get(RoleEntity_.KIND), RoleKind.CUSTOM));
             if (normalizedCodes.isEmpty()) {
                 return scopedCustom;
             }
             Predicate unscopedSystem = cb.and(
-                    cb.isNull(root.get("scopeKey")),
-                    cb.equal(root.get("kind"), RoleKind.SYSTEM),
-                    cb.upper(root.get("code")).in(normalizedCodes)
+                    cb.isNull(root.get(RoleEntity_.SCOPE_KEY)),
+                    cb.equal(root.get(RoleEntity_.KIND), RoleKind.SYSTEM),
+                    cb.upper(root.get(RoleEntity_.CODE)).in(normalizedCodes)
             );
             return cb.or(scopedCustom, unscopedSystem);
         };
@@ -97,8 +99,8 @@ public final class RoleSearchSpecification {
         }
         String pattern = "%" + escapeLike(query.trim().toLowerCase(Locale.ROOT)) + "%";
         return (root, criteriaQuery, cb) -> cb.or(
-                cb.like(cb.lower(root.get("name")), pattern, '\\'),
-                cb.like(cb.lower(root.get("code")), pattern, '\\')
+                cb.like(cb.lower(root.get(RoleEntity_.NAME)), pattern, '\\'),
+                cb.like(cb.lower(root.get(RoleEntity_.CODE)), pattern, '\\')
         );
     }
 
@@ -107,28 +109,28 @@ public final class RoleSearchSpecification {
             return null;
         }
         String normalized = code.trim().toLowerCase(Locale.ROOT);
-        return (root, criteriaQuery, cb) -> cb.equal(cb.lower(root.get("code")), normalized);
+        return (root, criteriaQuery, cb) -> cb.equal(cb.lower(root.get(RoleEntity_.CODE)), normalized);
     }
 
     public static Specification<RoleEntity> hasKind(RoleKind kind) {
         if (kind == null) {
             return null;
         }
-        return (root, criteriaQuery, cb) -> cb.equal(root.get("kind"), kind);
+        return (root, criteriaQuery, cb) -> cb.equal(root.get(RoleEntity_.KIND), kind);
     }
 
     public static Specification<RoleEntity> isActive(Boolean active) {
         if (active == null) {
             return null;
         }
-        return (root, criteriaQuery, cb) -> cb.equal(root.get("active"), active);
+        return (root, criteriaQuery, cb) -> cb.equal(root.get(RoleEntity_.ACTIVE), active);
     }
 
     public static Specification<RoleEntity> isAssignable(Boolean assignable) {
         if (assignable == null) {
             return null;
         }
-        return (root, criteriaQuery, cb) -> cb.equal(root.get("assignable"), assignable);
+        return (root, criteriaQuery, cb) -> cb.equal(root.get(RoleEntity_.ASSIGNABLE), assignable);
     }
 
     public static Specification<RoleEntity> hasAuthorityCode(String authorityCode) {
@@ -139,10 +141,10 @@ public final class RoleSearchSpecification {
         return (root, criteriaQuery, cb) -> {
             Subquery<Long> subquery = criteriaQuery.subquery(Long.class);
             Root<RoleEntity> subRoot = subquery.from(RoleEntity.class);
-            Join<RoleEntity, AuthorityEntity> authority = subRoot.join("authorities");
+            Join<RoleEntity, AuthorityEntity> authority = subRoot.join(RoleEntity_.AUTHORITIES);
             subquery.select(cb.literal(1L)).where(
-                    cb.equal(subRoot.get("id"), root.get("id")),
-                    cb.equal(cb.lower(authority.get("code")), normalized)
+                    cb.equal(subRoot.get(RoleEntity_.ID), root.get(RoleEntity_.ID)),
+                    cb.equal(cb.lower(authority.get(AuthorityEntity_.CODE)), normalized)
             );
             return cb.exists(subquery);
         };

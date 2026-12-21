@@ -8,6 +8,7 @@ import com.saleschannel.application.port.inbound.CreatePublishableKeyUseCase;
 import com.saleschannel.application.port.inbound.EnsureMarketplaceChannelUseCase;
 import com.saleschannel.application.port.inbound.FindDefaultSalesChannelRegionUseCase;
 import com.saleschannel.application.port.inbound.FindSalesChannelSliceUseCase;
+import com.saleschannel.application.port.inbound.FindWebsiteChannelByMerchantUseCase;
 import com.saleschannel.application.port.inbound.GetSalesChannelUseCase;
 import com.saleschannel.application.port.inbound.ListEnabledSalesChannelRegionsUseCase;
 import com.saleschannel.application.port.inbound.ListPublishableKeysUseCase;
@@ -29,6 +30,7 @@ import com.saleschannel.application.service.CreatePublishableKeyService;
 import com.saleschannel.application.service.EnsureMarketplaceChannelService;
 import com.saleschannel.application.service.FindDefaultSalesChannelRegionService;
 import com.saleschannel.application.service.FindSalesChannelSliceService;
+import com.saleschannel.application.service.FindWebsiteChannelByMerchantService;
 import com.saleschannel.application.service.GetSalesChannelService;
 import com.saleschannel.application.service.ListEnabledSalesChannelRegionsService;
 import com.saleschannel.application.service.ListPublishableKeysService;
@@ -37,10 +39,10 @@ import com.saleschannel.application.service.ProvisionMerchantWebsiteChannelServi
 import com.saleschannel.application.service.ResolvePublishableKeyService;
 import com.saleschannel.application.service.RevokePublishableKeyService;
 import com.saleschannel.application.service.ServesSalesChannelRegionService;
+import com.saleschannel.domain.policy.MerchantWebsiteChannelPolicy;
 import com.saleschannel.domain.policy.PublishableKeyManagementPolicy;
 import com.saleschannel.domain.port.outbound.PublishableKeyRepository;
 import com.saleschannel.domain.port.outbound.SalesChannelRepository;
-import com.saleschannel.domain.service.SalesChannelUniquenessService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -60,13 +62,20 @@ public class SalesChannelUseCaseConfig {
     }
 
     @Bean
-    public SalesChannelUniquenessService salesChannelUniquenessService(SalesChannelRepository salesChannelRepository) {
-        return new SalesChannelUniquenessService(salesChannelRepository);
+    public MerchantWebsiteChannelPolicy merchantWebsiteChannelPolicy() {
+        return new MerchantWebsiteChannelPolicy();
     }
 
     @Bean
     public GetSalesChannelUseCase getSalesChannelUseCase(SalesChannelQueryPort salesChannelQueryPort) {
         return new GetSalesChannelService(salesChannelQueryPort);
+    }
+
+    @Bean
+    public FindWebsiteChannelByMerchantUseCase findWebsiteChannelByMerchantUseCase(
+            SalesChannelQueryPort salesChannelQueryPort
+    ) {
+        return new FindWebsiteChannelByMerchantService(salesChannelQueryPort);
     }
 
     @Bean
@@ -103,9 +112,11 @@ public class SalesChannelUseCaseConfig {
     public ProvisionMerchantWebsiteChannelUseCase provisionMerchantWebsiteChannelUseCase(
             SalesChannelRepository salesChannelRepository,
             IdGenerator idGenerator,
-            PrimaryMarketRegionPort primaryMarketRegionPort
+            PrimaryMarketRegionPort primaryMarketRegionPort,
+            MerchantWebsiteChannelPolicy websiteChannelPolicy
     ) {
-        return new ProvisionMerchantWebsiteChannelService(salesChannelRepository, idGenerator, primaryMarketRegionPort);
+        return new ProvisionMerchantWebsiteChannelService(
+                salesChannelRepository, idGenerator, primaryMarketRegionPort, websiteChannelPolicy);
     }
 
     @Bean

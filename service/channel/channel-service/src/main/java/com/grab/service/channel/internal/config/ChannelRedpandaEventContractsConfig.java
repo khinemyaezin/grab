@@ -1,8 +1,12 @@
 package com.grab.service.channel.internal.config;
 
-import com.grab.security.core.SecurityManifestDeclaredIntegrationEvent;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContract;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractContributor;
+import com.grab.security.core.SecurityManifestDeclaredIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.SalesChannelDisabledIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.SalesChannelEnabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelSecurityManifestDeclaredIntegrationEvent;
 import com.grab.workflow.infrastructure.event.WorkflowTaskDispatchEvent;
 import com.grab.workflow.infrastructure.event.WorkflowTaskOutcomeEvent;
@@ -15,6 +19,10 @@ import java.util.List;
 public class ChannelRedpandaEventContractsConfig {
 
     public static final String SALES_CHANNEL_SECURITY_MANIFEST_DECLARED = "channel.saleschannel.security-manifest-declared";
+    public static final String SALES_CHANNEL_CREATED = "channel.saleschannel.created";
+    public static final String SALES_CHANNEL_ENABLED = "channel.saleschannel.enabled";
+    public static final String SALES_CHANNEL_DISABLED = "channel.saleschannel.disabled";
+    public static final String MERCHANT_APPROVED = "account.merchant.approved";
     public static final String WORKFLOW_TASK_DISPATCHED = "workflow.task.dispatched";
     public static final String WORKFLOW_TASK_OUTCOME = "workflow.task.outcome";
     private static final int SCHEMA_VERSION_V1 = 1;
@@ -27,6 +35,34 @@ public class ChannelRedpandaEventContractsConfig {
                         SCHEMA_VERSION_V1,
                         SalesChannelSecurityManifestDeclaredIntegrationEvent.class,
                         SecurityManifestDeclaredIntegrationEvent::moduleKey
+                );
+        RedpandaEventContract<SalesChannelCreatedIntegrationEvent> salesChannelCreated =
+                RedpandaEventContract.of(
+                        SALES_CHANNEL_CREATED,
+                        SCHEMA_VERSION_V1,
+                        SalesChannelCreatedIntegrationEvent.class,
+                        SalesChannelCreatedIntegrationEvent::salesChannelId
+                );
+        RedpandaEventContract<SalesChannelEnabledIntegrationEvent> salesChannelEnabled =
+                RedpandaEventContract.of(
+                        SALES_CHANNEL_ENABLED,
+                        SCHEMA_VERSION_V1,
+                        SalesChannelEnabledIntegrationEvent.class,
+                        SalesChannelEnabledIntegrationEvent::salesChannelId
+                );
+        RedpandaEventContract<SalesChannelDisabledIntegrationEvent> salesChannelDisabled =
+                RedpandaEventContract.of(
+                        SALES_CHANNEL_DISABLED,
+                        SCHEMA_VERSION_V1,
+                        SalesChannelDisabledIntegrationEvent.class,
+                        SalesChannelDisabledIntegrationEvent::salesChannelId
+                );
+        RedpandaEventContract<MerchantApprovedIntegrationEvent> merchantApproved =
+                RedpandaEventContract.of(
+                        MERCHANT_APPROVED,
+                        SCHEMA_VERSION_V1,
+                        MerchantApprovedIntegrationEvent.class,
+                        MerchantApprovedIntegrationEvent::merchantId
                 );
         RedpandaEventContract<WorkflowTaskDispatchEvent> workflowTaskDispatched =
                 RedpandaEventContract.of(
@@ -44,6 +80,10 @@ public class ChannelRedpandaEventContractsConfig {
                 );
         List<RedpandaEventContract<?>> contracts = List.of(
                 salesChannelManifest,
+                salesChannelCreated,
+                salesChannelEnabled,
+                salesChannelDisabled,
+                merchantApproved,
                 workflowTaskDispatched,
                 workflowTaskOutcome
         );

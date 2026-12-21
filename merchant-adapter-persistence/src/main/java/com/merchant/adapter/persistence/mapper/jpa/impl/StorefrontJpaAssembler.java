@@ -27,6 +27,7 @@ public class StorefrontJpaAssembler {
                 new StorefrontName(source.getName()),
                 new StorefrontSlug(source.getSlug()),
                 source.getStatus(),
+                source.isDefaultStorefront(),
                 source.getLifecycleReason() == null ? null : new LifecycleReason(source.getLifecycleReason()),
                 source.getCreatedAt(),
                 source.getUpdatedAt(),
