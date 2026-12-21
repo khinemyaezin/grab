@@ -123,7 +123,8 @@ class MerchantMemberTest {
     void changeRole_whenInvited_shouldThrowException() {
         MerchantMember member = new MerchantMember(
                 memberId, merchantId, userId, MerchantRole.of("OPERATOR"),
-                MemberStatus.INVITED, adminUserId, now.plusSeconds(3600), null, now, now, 0
+                MemberStatus.INVITED, adminUserId, now.plusSeconds(3600), null, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
 
         assertThatThrownBy(() -> member.changeRole(MerchantRole.of("ANALYST"), 2L, now.plusSeconds(10)))
@@ -144,7 +145,8 @@ class MerchantMemberTest {
     void remove_whenInvitedAdmin_shouldSucceedEvenIfActiveAdminCountIsOne() {
         MerchantMember invitedAdmin = new MerchantMember(
                 memberId, merchantId, userId, MerchantRole.merchantAdmin(),
-                MemberStatus.INVITED, adminUserId, now.plusSeconds(3600), null, now, now, 0
+                MemberStatus.INVITED, adminUserId, now.plusSeconds(3600), null, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
 
         invitedAdmin.remove(1L, now.plusSeconds(120));
@@ -186,7 +188,8 @@ class MerchantMemberTest {
     void activateFromInvitation_whenLegacyInvitedOrRemoved_shouldEmitCreatedEventNotRoleChangedEvent() {
         MerchantMember legacyInvited = new MerchantMember(
                 memberId, merchantId, userId, MerchantRole.of("OPERATOR"),
-                MemberStatus.INVITED, adminUserId, now.plusSeconds(3600), null, now, now, 0
+                MemberStatus.INVITED, adminUserId, now.plusSeconds(3600), null, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
         legacyInvited.activateFromInvitation(MerchantRole.of("SUPERVISOR"), adminUserId, now.plusSeconds(60));
         assertThat(legacyInvited.getStatus()).isEqualTo(MemberStatus.ACTIVE);

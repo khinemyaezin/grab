@@ -6,6 +6,7 @@ import com.merchant.application.model.write.RemoveMerchantMemberCommand;
 import com.merchant.application.port.outbound.IdentityAccessInvitationPort;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
+import com.merchant.domain.enums.AccessProvisioningStatus;
 import com.merchant.domain.enums.MemberStatus;
 import com.merchant.domain.enums.MerchantType;
 import com.merchant.domain.exception.MerchantDomainError;
@@ -73,7 +74,8 @@ class RemoveMerchantMemberServiceTest {
     void remove_soleActiveAdmin_shouldFail() {
         MerchantMember soleAdmin = new MerchantMember(
                 targetMemberId, merchantId, targetUserId,
-                MerchantRole.of("MERCHANT_ADMIN"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0
+                MerchantRole.of("MERCHANT_ADMIN"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findById(targetMemberId)).thenReturn(Optional.of(soleAdmin));
         when(members.countActiveAdmins(merchantId)).thenReturn(1L);
@@ -93,7 +95,8 @@ class RemoveMerchantMemberServiceTest {
     void remove_invitedAdmin_shouldSucceedWithoutSoleAdminError() {
         MerchantMember invitedAdmin = new MerchantMember(
                 targetMemberId, merchantId, targetUserId,
-                MerchantRole.of("MERCHANT_ADMIN"), MemberStatus.INVITED, applicantId, now.plusSeconds(3600), null, now, now, 0
+                MerchantRole.of("MERCHANT_ADMIN"), MemberStatus.INVITED, applicantId, now.plusSeconds(3600), null, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findById(targetMemberId)).thenReturn(Optional.of(invitedAdmin));
         when(members.countActiveAdmins(merchantId)).thenReturn(1L);
@@ -109,7 +112,8 @@ class RemoveMerchantMemberServiceTest {
     void remove_secondActiveAdmin_whenTwoExist_shouldSucceed() {
         MerchantMember secondAdmin = new MerchantMember(
                 targetMemberId, merchantId, targetUserId,
-                MerchantRole.of("MERCHANT_ADMIN"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0
+                MerchantRole.of("MERCHANT_ADMIN"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findById(targetMemberId)).thenReturn(Optional.of(secondAdmin));
         when(members.countActiveAdmins(merchantId)).thenReturn(2L);

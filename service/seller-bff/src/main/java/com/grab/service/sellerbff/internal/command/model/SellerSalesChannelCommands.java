@@ -1,18 +1,12 @@
 package com.grab.service.sellerbff.internal.command.model;
 
-import com.grab.service.sellerbff.port.outbound.SellerSalesChannelOutboundPort.ProvisionOutboundResult;
-import com.grab.service.sellerbff.port.outbound.SellerSalesChannelOutboundPort.PublishableKeyOutboundResult;
 import com.grab.framework.cqrs.command.Command;
 import com.grab.framework.id.Id;
+import com.grab.service.sellerbff.port.outbound.SellerSalesChannelOutboundPort.PublishableKeyOutboundResult;
 
 public final class SellerSalesChannelCommands {
 
     private SellerSalesChannelCommands() {}
-
-    public record ProvisionSellerMerchantWebsiteChannelCommand(
-            Id merchantId,
-            String countryCode
-    ) implements Command<ProvisionOutboundResult> {}
 
     public record CreateSellerPublishableKeyCommand(
             Id salesChannelId,
@@ -24,4 +18,3 @@ public final class SellerSalesChannelCommands {
             Id keyId
     ) implements Command<Void> {}
 }
-

@@ -271,7 +271,7 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
       REDPANDA_CONSUMER_ENABLED: "${CHANNEL_REDPANDA_CONSUMER_ENABLED:-true}"
       REDPANDA_CONSUMER_GROUP_ID: "${CHANNEL_REDPANDA_CONSUMER_GROUP_ID:-grab.channel.events.v1}"
-      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${CHANNEL_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched}"
+      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${CHANNEL_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched,account.merchant.approved}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8083/actuator/health/readiness || exit 1"]
       interval: 10s

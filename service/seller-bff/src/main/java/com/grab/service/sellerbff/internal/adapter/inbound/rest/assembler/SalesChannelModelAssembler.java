@@ -33,8 +33,6 @@ public class SalesChannelModelAssembler implements RepresentationModelAssembler<
                 .map(this::toModel)
                 .toList();
         Link collection = SellerSalesChannelApiLinks.listChannels(page, size).expand();
-        CollectionModel<EntityModel<SalesChannelResponse>> model = CollectionModel.of(items, collection.withSelfRel(), collection);
-        model.add(SellerSalesChannelApiLinks.provisionMerchantWebsiteChannel());
-        return model;
+        return CollectionModel.of(items, collection.withSelfRel(), collection);
     }
 }

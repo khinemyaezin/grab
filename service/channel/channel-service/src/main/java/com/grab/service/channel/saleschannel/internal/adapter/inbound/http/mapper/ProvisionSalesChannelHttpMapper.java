@@ -6,10 +6,13 @@ import com.grab.service.contract.http.channel.saleschannel.ProvisionChannelHttpR
 import com.saleschannel.application.model.write.ProvisionMerchantWebsiteChannelCommand;
 import com.saleschannel.application.model.write.ProvisionSalesChannelResult;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 @Mapper(config = CentralMapperConfig.class, uses = IdMapper.class)
 public abstract class ProvisionSalesChannelHttpMapper {
 
+    @Mapping(target = "merchantType", ignore = true)
+    @Mapping(source = "countryCode", target = "primaryMarketCountryCode")
     public abstract ProvisionMerchantWebsiteChannelCommand toCommand(String merchantId, String countryCode);
 
     public abstract ProvisionChannelHttpResponse toResponse(ProvisionSalesChannelResult result);

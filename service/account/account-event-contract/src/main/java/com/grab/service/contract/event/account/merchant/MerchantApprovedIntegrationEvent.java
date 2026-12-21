@@ -6,6 +6,7 @@ import java.time.Instant;
 
 public record MerchantApprovedIntegrationEvent(
         String merchantId,
+        String merchantType,
         String primaryMarketCountryCode,
         Instant occurredAt,
         int version

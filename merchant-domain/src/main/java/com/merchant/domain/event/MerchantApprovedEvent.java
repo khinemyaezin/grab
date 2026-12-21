@@ -4,6 +4,7 @@ import java.time.Instant;
 
 public record MerchantApprovedEvent(
         String merchantId,
+        String merchantType,
         String merchantName,
         String applicantUserId,
         String status,

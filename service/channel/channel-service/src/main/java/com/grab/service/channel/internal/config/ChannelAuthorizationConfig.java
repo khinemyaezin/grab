@@ -23,6 +23,7 @@ public class ChannelAuthorizationConfig {
         return InternalHttpPublicRoutes.of(
                 "/internal/v1/storefront-discovery/**",
                 "/internal/v1/sales-channels/*/context/**",
+                "/internal/v1/sales-channels/website",
                 "/internal/v1/regions/**"
         );
     }

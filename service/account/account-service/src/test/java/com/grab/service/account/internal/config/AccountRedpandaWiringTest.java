@@ -26,8 +26,13 @@ import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
 import com.grab.service.contract.event.account.identity.IdentitySecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.account.identity.UserRegisteredIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.MerchantReactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantRoleDeclarationDeclaredIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSecurityManifestDeclaredIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontCreatedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontStatusChangedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.SalesChannelEnabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.catalog.CatalogSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.inventory.InventorySecurityManifestDeclaredIntegrationEvent;
@@ -141,16 +146,61 @@ class AccountRedpandaWiringTest {
                             "saleschannel"
                     );
 
+                    Instant now = Instant.parse("2026-12-21T00:00:00Z");
+                    verifyManifestContract(
+                            registry,
+                            MerchantApprovedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.MERCHANT_APPROVED,
+                            new MerchantApprovedIntegrationEvent("mer-1", "THIRD_PARTY", "SG", now, 1),
+                            "mer-1"
+                    );
+                    verifyManifestContract(
+                            registry,
+                            MerchantReactivatedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.MERCHANT_REACTIVATED,
+                            new MerchantReactivatedIntegrationEvent(
+                                    "mer-1", "user-1", "Urban Wear", "THIRD_PARTY", "ACTIVE", now, 1),
+                            "mer-1"
+                    );
+                    verifyManifestContract(
+                            registry,
+                            StorefrontCreatedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.STOREFRONT_CREATED,
+                            new StorefrontCreatedIntegrationEvent(
+                                    "sf-1", "mer-1", "Urban Wear", "urban-wear", "ACTIVE", now, 1),
+                            "sf-1"
+                    );
+                    verifyManifestContract(
+                            registry,
+                            StorefrontStatusChangedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.STOREFRONT_STATUS_CHANGED,
+                            new StorefrontStatusChangedIntegrationEvent(
+                                    "sf-1", "mer-1", "urban-wear", "DRAFT", "ACTIVE", now, 1),
+                            "sf-1"
+                    );
+                    verifyManifestContract(
+                            registry,
+                            SalesChannelCreatedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.SALES_CHANNEL_CREATED,
+                            new SalesChannelCreatedIntegrationEvent(
+                                    "ch-1", "Website", "WEBSITE", "SELLER", "mer-1", "ENABLED", "reg-1", "SGD", now, 1),
+                            "ch-1"
+                    );
+                    verifyManifestContract(
+                            registry,
+                            SalesChannelEnabledIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.SALES_CHANNEL_ENABLED,
+                            new SalesChannelEnabledIntegrationEvent("ch-1", "WEBSITE", "mer-1", now, 1),
+                            "ch-1"
+                    );
+
                     Optional<RedpandaEventContract<?>> roleDeclarationContract =
                             registry.findByEventClass(MerchantRoleDeclarationDeclaredIntegrationEvent.class);
                     Optional<RedpandaEventContract<?>> userRegisteredContract =
                             registry.findByEventClass(UserRegisteredIntegrationEvent.class);
-                    Optional<RedpandaEventContract<?>> merchantApprovedContract =
-                            registry.findByEventClass(MerchantApprovedIntegrationEvent.class);
 
                     assertThat(roleDeclarationContract).isEmpty();
                     assertThat(userRegisteredContract).isEmpty();
-                    assertThat(merchantApprovedContract).isEmpty();
                 });
     }
 

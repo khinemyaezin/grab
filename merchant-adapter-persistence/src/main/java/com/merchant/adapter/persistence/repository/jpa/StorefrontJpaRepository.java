@@ -13,6 +13,8 @@ public interface StorefrontJpaRepository extends JpaRepository<StorefrontEntity,
 
     List<StorefrontEntity> findByMerchantIdOrderByCreatedAtDesc(String merchantId);
 
+    Optional<StorefrontEntity> findByMerchantIdAndDefaultStorefrontTrue(String merchantId);
+
     boolean existsBySlug(String slug);
 
     @Query("""

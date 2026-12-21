@@ -60,7 +60,7 @@ public class SalesChannelRepositoryAdapter implements SalesChannelRepository {
                 assembler.clearDefaultRegions(existing);
                 salesChannels.saveAndFlush(existing);
             }
-            SalesChannelEntity saved = salesChannels.save(assembler.toEntity(salesChannel, existing));
+            SalesChannelEntity saved = salesChannels.saveAndFlush(assembler.toEntity(salesChannel, existing));
             List<Event> pending = salesChannel.pullEvents();
             events.produce("SalesChannel", salesChannel.getId().getValue(), pending);
             return assembler.toDomain(saved);

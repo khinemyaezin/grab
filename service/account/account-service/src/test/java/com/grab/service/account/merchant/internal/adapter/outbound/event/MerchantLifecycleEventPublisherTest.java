@@ -28,6 +28,7 @@ class MerchantLifecycleEventPublisherTest {
         Instant occurredAt = Instant.parse("2026-12-21T00:00:00Z");
         MerchantApprovedEvent event = new MerchantApprovedEvent(
                 "mer-1",
+                "THIRD_PARTY",
                 "Urban Wear",
                 "user-1",
                 "ACTIVE",
@@ -46,6 +47,7 @@ class MerchantLifecycleEventPublisherTest {
         assertThat(produced).hasSize(1);
         MerchantApprovedIntegrationEvent integration = (MerchantApprovedIntegrationEvent) produced.getFirst();
         assertThat(integration.merchantId()).isEqualTo("mer-1");
+        assertThat(integration.merchantType()).isEqualTo("THIRD_PARTY");
         assertThat(integration.primaryMarketCountryCode()).isEqualTo("SG");
         assertThat(integration.occurredAt()).isEqualTo(occurredAt);
         assertThat(integration.version()).isEqualTo(2);

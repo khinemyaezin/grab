@@ -11,4 +11,6 @@ public interface SalesChannelQueryPort {
     Page<SalesChannelView> list(SalesChannelQueryCriteria criteria, Pageable pageable);
 
     Optional<SalesChannelView> findById(String id);
+
+    Optional<SalesChannelView> findWebsiteByMerchantId(String merchantId);
 }

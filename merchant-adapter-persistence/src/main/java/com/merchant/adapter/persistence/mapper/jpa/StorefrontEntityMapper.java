@@ -16,6 +16,7 @@ public abstract class StorefrontEntityMapper {
     @Mapping(source = "name.value", target = "name")
     @Mapping(source = "slug.value", target = "slug")
     @Mapping(source = "status", target = "status")
+    @Mapping(source = "defaultStorefront", target = "defaultStorefront")
     @Mapping(source = "lifecycleReason.value", target = "lifecycleReason")
     @Mapping(source = "createdAt", target = "createdAt")
     @Mapping(source = "updatedAt", target = "updatedAt")

@@ -7,6 +7,16 @@ import com.merchant.domain.exception.MerchantDomainException;
 import java.util.Objects;
 
 public final class StorefrontProvisioningService {
+    public boolean supportsAutomaticProvisioning(MerchantAccount merchant) {
+        if (merchant == null) {
+            return false;
+        }
+        if (!merchant.isOperational()) {
+            return false;
+        }
+        return merchant.getType().supportsSellerOnboarding();
+    }
+
     public void requireOperational(MerchantAccount merchant) {
         Objects.requireNonNull(merchant, "merchant is required");
         if (!merchant.isOperational()) {

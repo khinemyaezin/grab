@@ -200,6 +200,7 @@ public class MerchantAccount extends AggregateRoot<Id> {
         transition(MerchantStatus.ACTIVE, null, reviewerId, now);
         addEvent(new MerchantApprovedEvent(
                 getId().getValue(),
+                type.name(),
                 this.name.displayName(),
                 applicantUserId.getValue(),
                 status.name(),

@@ -25,4 +25,9 @@ public class SalesChannelQueryAdapter implements SalesChannelQueryPort {
     public Optional<SalesChannelView> findById(String id) {
         return executor.query("SalesChannel", () -> specification.findById(id));
     }
+
+    @Override
+    public Optional<SalesChannelView> findWebsiteByMerchantId(String merchantId) {
+        return executor.query("SalesChannel", () -> specification.findWebsiteByMerchantId(merchantId));
+    }
 }

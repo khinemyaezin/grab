@@ -5,6 +5,7 @@ import com.grab.framework.id.Id;
 
 public record ProvisionMerchantWebsiteChannelCommand(
         Id merchantId,
+        String merchantType,
         String primaryMarketCountryCode
 ) implements Command<ProvisionSalesChannelResult> {
 }

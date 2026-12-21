@@ -18,7 +18,6 @@ public class SellerSalesChannelRootController {
 
         model.add(SellerSalesChannelApiLinks.listChannels(0, 20));
         model.add(SellerSalesChannelApiLinks.getChannel(null));
-        model.add(SellerSalesChannelApiLinks.provisionMerchantWebsiteChannel());
 
         model.add(SellerPublishableKeyApiLinks.resolveKey(null));
 

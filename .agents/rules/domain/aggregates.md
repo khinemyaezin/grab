@@ -7,6 +7,7 @@ Load when creating, modifying, or reviewing domain aggregates, aggregate roots, 
 - Aggregate roots extend `com.grab.framework.domain.AggregateRoot<Id>`.
 - Child entities inside an aggregate boundary extend `com.grab.framework.domain.Entity<Id>`.
 - Both use framework `Id` (`com.grab.framework.id.Id`) for identity (`equals`/`hashCode` is identity-based via `Entity`).
+- Do NOT instantiate concrete `new CommonId(...)` inside `{bc}-domain` classes; accept `Id` from the caller/application layer (via `IdGenerator` or mapper). If a domain class needs to invoke itself or derive an instance/identity, expose a static factory method (passing the `Id` or delegating identity creation via a factory interface) rather than calling `new CommonId(...)`.
 - Keep `{bc}-domain` framework-agnostic: NO Spring, JPA/Hibernate, Jackson, MapStruct, SLF4J, Lombok logging (`@Slf4j` / `lombok.extern..`), Kafka/Redpanda, or AWS SDK imports/annotations.
 - Lombok `@Getter` is permitted for read-only accessors (matching `framework.domain.AggregateRoot` and `Entity`). Do NOT use `@Setter`, `@Data`, or `@Builder` on aggregates or entities when it bypasses invariant checks.
 
@@ -33,8 +34,9 @@ Standardize new domain modules (and align existing ones when refactoring) under 
   - Never expose public setters that mutate invariant-bearing fields.
   - Return unmodifiable views/copies of internal collections (`Collections.unmodifiableList(...)` / `List.copyOf(...)`).
 - **Creation vs. Reconstitution**:
-  - Use static factory methods (e.g. `create(...)`) for new domain instances: validate all creation invariants and record creation domain events via `addEvent(...)`.
-  - Use explicit reconstitution factories or constructors (e.g. `reconstitute(...)` / `restore(...)`) when persistence mappers rebuild existing state from storage: do NOT emit creation events during reconstitution.
+  - For **reconstitution from the database** (persistence mappers/assemblers rebuilding existing state), use a `public` full-state constructor directly (like `Product(id, merchantId, name, categoryId, listingCondition, status, slug, descriptions, medias, variants)`): do NOT emit domain events or apply new-instance creation behavior.
+  - For **creating a new aggregate**, use named static factory methods (e.g. `create(...)`, `createDraft(...)`, `createDefaultActive(...)`, `createWebsite(...)`, `startDraft(...)`) backed by a `private` minimal creation constructor when applicable: validate creation invariants, initialize defaults, and record creation domain events via `addEvent(...)`.
+  - Never call a creation factory from persistence mappers, and never emit domain events during reconstitution.
 - **Domain Events**: Accumulate state-change facts inside aggregate methods via `addEvent(Event)`. Persistence write adapters drain them via `pullEvents()` (never `getDomainEvents()`). See `domain/events.md`.
 - **Errors**: Throw domain exceptions carrying sealed `{Bc}DomainError` records (`com.grab.framework.exception.MessageSource`) for violated business invariants.
 
@@ -56,6 +58,7 @@ Standardize new domain modules (and align existing ones when refactoring) under 
 - Enforce all state invariants inside aggregate methods, value objects, or domain policies before mutating state.
 - Accumulate domain events via `addEvent()` and pull them via `pullEvents()`.
 - Use ubiquitous language names for aggregate methods and domain transitions.
+- Pass `Id` into domain aggregates, entities, and static factory methods from callers (application/mapping layer via `IdGenerator` or mapper). When a domain class needs to construct or invoke itself, use a static factory method.
 
 ## MUST NOT
 
@@ -66,6 +69,7 @@ Standardize new domain modules (and align existing ones when refactoring) under 
 - Mutate multiple aggregate roots inside a single command transaction as a routine pattern (use events / sagas instead).
 - Put business rules in CQRS handlers, use case services, controllers, HTTP adapters, or mappers.
 - Emit creation domain events when reconstituting aggregates from persistence.
+- Instantiate `new CommonId(...)` inside `{bc}-domain` classes; if self-invocation or derived construction is required, use the factory pattern (passing `Id` or delegating ID creation through a factory/port) instead of coupling the domain to a concrete `Id` implementation.
 
 ## Good vs. Bad Example
 

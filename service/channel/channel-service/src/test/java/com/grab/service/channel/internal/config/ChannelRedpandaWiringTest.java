@@ -7,6 +7,10 @@ import com.grab.outbox.redpanda.adapter.OutboxRedpandaAutoConfiguration;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractRegistry;
 import com.grab.outbox.redpanda.adapter.RedpandaOutboxEventDispatcher;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
+import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.SalesChannelDisabledIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.SalesChannelEnabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelSecurityManifestDeclaredIntegrationEvent;
 import com.grab.workflow.infrastructure.event.WorkflowTaskDispatchEvent;
 import com.grab.workflow.infrastructure.event.WorkflowTaskOutcomeEvent;
@@ -50,6 +54,38 @@ class ChannelRedpandaWiringTest {
                     RedpandaEventContractRegistry registry = context.getBean(RedpandaEventContractRegistry.class);
                     assertThat(registry.findByEventClass(SalesChannelSecurityManifestDeclaredIntegrationEvent.class))
                             .isPresent();
+                    assertThat(registry.findByEventClass(SalesChannelCreatedIntegrationEvent.class))
+                            .isPresent()
+                            .get()
+                            .satisfies(contract -> {
+                                assertThat(contract.eventType())
+                                        .isEqualTo(ChannelRedpandaEventContractsConfig.SALES_CHANNEL_CREATED);
+                                assertThat(contract.schemaVersion()).isEqualTo(1);
+                            });
+                    assertThat(registry.findByEventClass(SalesChannelEnabledIntegrationEvent.class))
+                            .isPresent()
+                            .get()
+                            .satisfies(contract -> {
+                                assertThat(contract.eventType())
+                                        .isEqualTo(ChannelRedpandaEventContractsConfig.SALES_CHANNEL_ENABLED);
+                                assertThat(contract.schemaVersion()).isEqualTo(1);
+                            });
+                    assertThat(registry.findByEventClass(SalesChannelDisabledIntegrationEvent.class))
+                            .isPresent()
+                            .get()
+                            .satisfies(contract -> {
+                                assertThat(contract.eventType())
+                                        .isEqualTo(ChannelRedpandaEventContractsConfig.SALES_CHANNEL_DISABLED);
+                                assertThat(contract.schemaVersion()).isEqualTo(1);
+                            });
+                    assertThat(registry.findByEventClass(MerchantApprovedIntegrationEvent.class))
+                            .isPresent()
+                            .get()
+                            .satisfies(contract -> {
+                                assertThat(contract.eventType())
+                                        .isEqualTo(ChannelRedpandaEventContractsConfig.MERCHANT_APPROVED);
+                                assertThat(contract.schemaVersion()).isEqualTo(1);
+                            });
                     assertThat(registry.findByEventClass(WorkflowTaskDispatchEvent.class))
                             .isPresent()
                             .get()

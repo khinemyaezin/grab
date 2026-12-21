@@ -120,10 +120,14 @@ class AccountRedpandaPropertiesTest {
                     List<String> expectedWireTypes = List.of(
                             AccountRedpandaEventContractsConfig.IDENTITY_SECURITY_MANIFEST_DECLARED,
                             AccountRedpandaEventContractsConfig.MERCHANT_SECURITY_MANIFEST_DECLARED,
+                            AccountRedpandaEventContractsConfig.MERCHANT_APPROVED,
+                            AccountRedpandaEventContractsConfig.STOREFRONT_CREATED,
                             AccountRedpandaEventContractsConfig.CATALOG_SECURITY_MANIFEST_DECLARED,
                             AccountRedpandaEventContractsConfig.INVENTORY_SECURITY_MANIFEST_DECLARED,
                             AccountRedpandaEventContractsConfig.INVENTORY_LOCATION_DISPLAY_CHANGED,
-                            AccountRedpandaEventContractsConfig.SALES_CHANNEL_SECURITY_MANIFEST_DECLARED
+                            AccountRedpandaEventContractsConfig.SALES_CHANNEL_SECURITY_MANIFEST_DECLARED,
+                            AccountRedpandaEventContractsConfig.SALES_CHANNEL_CREATED,
+                            AccountRedpandaEventContractsConfig.SALES_CHANNEL_ENABLED
                     );
                     assertThat(subscribedEvents).containsExactlyInAnyOrderElementsOf(expectedWireTypes);
 

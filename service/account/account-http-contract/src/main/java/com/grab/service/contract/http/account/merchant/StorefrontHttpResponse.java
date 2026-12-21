@@ -5,6 +5,7 @@ import java.time.Instant;
 public record StorefrontHttpResponse(
         String storefrontId,
         String merchantId,
+        String salesChannelId,
         String name,
         String slug,
         String status,

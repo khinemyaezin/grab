@@ -5,6 +5,7 @@ import com.merchant.application.model.write.ChangeMerchantMemberRoleCommand;
 import com.merchant.application.model.write.MerchantMemberResult;
 import com.merchant.domain.aggregate.MerchantAccount;
 import com.merchant.domain.aggregate.MerchantMember;
+import com.merchant.domain.enums.AccessProvisioningStatus;
 import com.merchant.domain.enums.MemberStatus;
 import com.merchant.domain.enums.MerchantType;
 import com.merchant.domain.exception.MerchantDomainError;
@@ -58,7 +59,8 @@ class ChangeMerchantMemberRoleServiceTest {
 
         MerchantMember target = new MerchantMember(
                 targetMemberId, merchantId, targetUserId,
-                MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0
+                MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findById(targetMemberId)).thenReturn(Optional.of(target));
 
@@ -75,12 +77,14 @@ class ChangeMerchantMemberRoleServiceTest {
 
         MerchantMember target = new MerchantMember(
                 targetMemberId, merchantId, targetUserId,
-                MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0
+                MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findById(targetMemberId)).thenReturn(Optional.of(target));
         MerchantMember staffMember = new MerchantMember(
                 new CommonId("mem-staff"), merchantId, staffUserId,
-                MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0
+                MerchantRole.of("OPERATOR"), MemberStatus.ACTIVE, applicantId, null, now, now, now, 0,
+                AccessProvisioningStatus.ACTIVE, null
         );
         when(members.findByMerchantIdAndUserId(merchantId, staffUserId)).thenReturn(Optional.of(staffMember));
 

@@ -13,6 +13,8 @@ import com.grab.outbox.redpanda.adapter.OutboxRedpandaAutoConfiguration;
 import com.grab.framework.messaging.consumer.BrokerMessageHandler;
 import com.grab.framework.messaging.message.BrokerHeaders;
 import com.grab.framework.messaging.message.BrokerInboundMessage;
+import com.grab.framework.messaging.message.BrokerOutboundMessage;
+import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
 import com.grab.service.account.identity.internal.adapter.inbound.event.InventoryScopeDisplayProjectionListener;
 import com.grab.service.account.identity.internal.adapter.inbound.event.MerchantScopeDisplayProjectionListener;
@@ -81,6 +83,8 @@ class ScopeDisplayProjectionFlowTest {
         contextRunner.run(context -> {
             ApplicationEventPublisher publisher = context;
             CapturingOutboxProducer merchantOutbox = context.getBean(CapturingOutboxProducer.class);
+            CapturingBrokerPublisher brokerPublisher = context.getBean(CapturingBrokerPublisher.class);
+            BrokerMessageHandler brokerHandler = context.getBean(BrokerMessageHandler.class);
             OutboxEventDispatcher dispatcher = context.getBean(OutboxEventDispatcher.class);
             InMemoryScopeDisplayStore store = context.getBean(InMemoryScopeDisplayStore.class);
             Instant t1 = Instant.parse("2026-12-05T10:00:00Z");
@@ -106,6 +110,12 @@ class ScopeDisplayProjectionFlowTest {
             dispatchOutboxEvent(dispatcher, outboxed.get(0), firstDeliveryId);
             dispatchOutboxEvent(dispatcher, outboxed.get(1), UUID.randomUUID());
             dispatchOutboxEvent(dispatcher, outboxed.get(2), UUID.randomUUID());
+            List<BrokerOutboundMessage> brokerMessages = brokerPublisher.drain();
+            assertThat(brokerMessages).hasSize(1);
+            BrokerOutboundMessage storefrontOutbound = brokerMessages.getFirst();
+            assertThat(storefrontOutbound.eventType())
+                    .isEqualTo(AccountRedpandaEventContractsConfig.STOREFRONT_CREATED);
+            deliverOutboundToInbound(brokerHandler, storefrontOutbound);
             dispatchOutboxEvent(dispatcher, outboxed.get(3), UUID.randomUUID());
 
             DisplaySnapshot merchantSnapshot = store.get("merchant.account", "shared-1");
@@ -200,6 +210,47 @@ class ScopeDisplayProjectionFlowTest {
         handler.handle(message);
     }
 
+    private static void deliverOutboundToInbound(BrokerMessageHandler handler, BrokerOutboundMessage outbound) {
+        String payload = outbound.payload();
+        byte[] rawPayload = payload.getBytes(StandardCharsets.UTF_8);
+        BrokerInboundMessage inbound = new BrokerInboundMessage(
+                outbound.messageId(),
+                outbound.eventType(),
+                outbound.schemaVersion(),
+                outbound.partitionKey(),
+                outbound.occurredAt(),
+                outbound.traceId(),
+                outbound.contentType(),
+                outbound.headers(),
+                rawPayload,
+                payload,
+                TOPIC,
+                0,
+                1L
+        );
+        handler.handle(inbound);
+    }
+
+    static class CapturingBrokerPublisher implements MessageBrokerPublisher {
+        private final List<BrokerOutboundMessage> messages = new ArrayList<>();
+
+        @Override
+        public void publish(BrokerOutboundMessage message) {
+            messages.add(message);
+        }
+
+        @Override
+        public void publish(String topic, BrokerOutboundMessage message) {
+            messages.add(message);
+        }
+
+        List<BrokerOutboundMessage> drain() {
+            List<BrokerOutboundMessage> copy = List.copyOf(messages);
+            messages.clear();
+            return copy;
+        }
+    }
+
     record DisplaySnapshot(String scopeKey, String scopeId, String title, String subtitle, Long sourceRevision) {
     }
 
@@ -256,6 +307,11 @@ class ScopeDisplayProjectionFlowTest {
         @Bean("merchantDomainEventProducer")
         CapturingOutboxProducer merchantDomainEventProducer() {
             return new CapturingOutboxProducer();
+        }
+
+        @Bean
+        CapturingBrokerPublisher capturingBrokerPublisher() {
+            return new CapturingBrokerPublisher();
         }
 
         @Bean("identityTransactionManager")

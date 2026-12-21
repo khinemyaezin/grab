@@ -20,17 +20,21 @@ class StorefrontChannelBrandPolicyTest {
 
     @Test
     void requireAttachable_whenSameChannel_allowsIdempotentAttach() {
-        StorefrontChannelBrand existing = StorefrontChannelBrand.restore(
-                new CommonId("sf-1"), new CommonId("channel-1"));
+        CommonId storefrontId = new CommonId("sf-1");
+        CommonId channelId = new CommonId("channel-1");
+        StorefrontChannelBrand existing = new StorefrontChannelBrand(
+                new CommonId("sf-1:channel-1"), storefrontId, channelId);
 
-        assertThatCode(() -> policy.requireAttachable(existing, new CommonId("channel-1")))
+        assertThatCode(() -> policy.requireAttachable(existing, channelId))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void requireAttachable_whenDifferentChannel_rejects() {
-        StorefrontChannelBrand existing = StorefrontChannelBrand.restore(
-                new CommonId("sf-1"), new CommonId("channel-1"));
+        CommonId storefrontId = new CommonId("sf-1");
+        CommonId channelId = new CommonId("channel-1");
+        StorefrontChannelBrand existing = new StorefrontChannelBrand(
+                new CommonId("sf-1:channel-1"), storefrontId, channelId);
 
         assertThatThrownBy(() -> policy.requireAttachable(existing, new CommonId("channel-2")))
                 .isInstanceOf(MerchantDomainException.class);

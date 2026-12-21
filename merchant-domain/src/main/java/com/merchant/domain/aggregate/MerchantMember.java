@@ -41,36 +41,6 @@ public class MerchantMember extends AggregateRoot<Id> {
             Instant joinedAt,
             Instant createdAt,
             Instant updatedAt,
-            long version
-    ) {
-        this(
-                id,
-                merchantId,
-                userId,
-                role,
-                status,
-                invitedBy,
-                invitationExpiresAt,
-                joinedAt,
-                createdAt,
-                updatedAt,
-                version,
-                AccessProvisioningStatus.ACTIVE,
-                null
-        );
-    }
-
-    public MerchantMember(
-            Id id,
-            Id merchantId,
-            Id userId,
-            MerchantRole role,
-            MemberStatus status,
-            Id invitedBy,
-            Instant invitationExpiresAt,
-            Instant joinedAt,
-            Instant createdAt,
-            Instant updatedAt,
             long version,
             AccessProvisioningStatus accessProvisioningStatus,
             String accessProvisioningError
