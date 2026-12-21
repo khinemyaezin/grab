@@ -7,39 +7,131 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SellerOidcLoginFailureHandlerTest {
 
+    private static final URI UI_URI = URI.create("http://localhost:3000/");
+
+    private static SellerOidcProperties properties(URI ui) {
+        return new SellerOidcProperties(
+                "http://localhost:9000",
+                "grab-seller-api",
+                List.of("openid", "profile"),
+                "seller-bff",
+                "secret",
+                "seller-bff",
+                "secret",
+                "http://localhost:8080/login/oauth2/code/seller",
+                ui,
+                ui,
+                null, null, null, null, null, null, null, null, null,
+                false,
+                "GRAB_SELLER_SESSION",
+                "grab:seller",
+                Duration.ofDays(7),
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(6),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(5),
+                Duration.ofMinutes(10),
+                Duration.ofSeconds(60),
+                50
+        );
+    }
+
     @Test
-    void returnsUnauthorizedAndIncrementsMetricForOAuth2Rejection() throws Exception {
+    void redirectsToFailedReasonAndIncrementsMetricForOAuth2Rejection() throws Exception {
         SimpleMeterRegistry metrics = new SimpleMeterRegistry();
-        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics);
+        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics, properties(UI_URI));
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", SellerOidcRoutes.CALLBACK);
+        request.setParameter("code", "sensitive-code");
+        request.setParameter("state", "sensitive-state");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationFailure(
+                request,
+                response,
+                new OAuth2AuthenticationException(new OAuth2Error("invalid_token", "raw internal detail", null))
+        );
+
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FOUND);
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/login/error?reason=failed");
+        assertThat(response.getRedirectedUrl())
+                .doesNotContain("sensitive-code")
+                .doesNotContain("sensitive-state")
+                .doesNotContain("raw internal detail");
+        assertThat(metrics.counter(SellerOidcLoginFailureHandler.CALLBACK_FAILED_METRIC).count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void redirectsToExpiredReasonForMissingStateAndInvalidGrant() throws Exception {
+        SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics, properties(UI_URI));
+
+        for (String errorCode : List.of(
+                "authorization_request_not_found",
+                "invalid_state_parameter",
+                OAuth2ErrorCodes.INVALID_GRANT
+        )) {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", SellerOidcRoutes.CALLBACK);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            handler.onAuthenticationFailure(
+                    request,
+                    response,
+                    new OAuth2AuthenticationException(new OAuth2Error(errorCode))
+            );
+
+            assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FOUND);
+            assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/login/error?reason=expired");
+        }
+
+        assertThat(metrics.counter(SellerOidcLoginFailureHandler.CALLBACK_FAILED_METRIC).count()).isEqualTo(3.0);
+    }
+
+    @Test
+    void redirectsToDeniedReasonForAccessDenied() throws Exception {
+        SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics, properties(UI_URI));
         MockHttpServletRequest request = new MockHttpServletRequest("GET", SellerOidcRoutes.CALLBACK);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         handler.onAuthenticationFailure(
                 request,
                 response,
-                new OAuth2AuthenticationException(new OAuth2Error("invalid_token"))
+                new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.ACCESS_DENIED))
         );
 
-        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_UNAUTHORIZED);
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FOUND);
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/login/error?reason=denied");
         assertThat(metrics.counter(SellerOidcLoginFailureHandler.CALLBACK_FAILED_METRIC).count()).isEqualTo(1.0);
     }
 
     @Test
-    void returnsServiceUnavailableWhenUpstreamResourceAccessFails() throws Exception {
+    void redirectsToUnavailableReasonWhenUpstreamResourceAccessFails() throws Exception {
         SimpleMeterRegistry metrics = new SimpleMeterRegistry();
-        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics);
+        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics, properties(UI_URI));
         MockHttpServletRequest request = new MockHttpServletRequest("GET", SellerOidcRoutes.CALLBACK);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -50,14 +142,15 @@ class SellerOidcLoginFailureHandlerTest {
 
         handler.onAuthenticationFailure(request, response, exception);
 
-        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FOUND);
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/login/error?reason=unavailable");
         assertThat(metrics.counter(SellerOidcLoginFailureHandler.CALLBACK_FAILED_METRIC).count()).isEqualTo(1.0);
     }
 
     @Test
-    void returnsServiceUnavailableWhenUpstreamReturns5xx() throws Exception {
+    void redirectsToUnavailableReasonWhenUpstreamReturns5xx() throws Exception {
         SimpleMeterRegistry metrics = new SimpleMeterRegistry();
-        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics);
+        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics, properties(UI_URI));
         MockHttpServletRequest request = new MockHttpServletRequest("GET", SellerOidcRoutes.CALLBACK);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -75,7 +168,75 @@ class SellerOidcLoginFailureHandlerTest {
 
         handler.onAuthenticationFailure(request, response, exception);
 
-        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FOUND);
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/login/error?reason=unavailable");
         assertThat(metrics.counter(SellerOidcLoginFailureHandler.CALLBACK_FAILED_METRIC).count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void redirectsToUiWhenAuthenticatedSessionAlreadyExists() throws Exception {
+        SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics, properties(UI_URI));
+        MockHttpSession session = new MockHttpSession();
+        SecurityContext context = new SecurityContextImpl(
+                UsernamePasswordAuthenticationToken.authenticated("user-1", "", List.of())
+        );
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", SellerOidcRoutes.CALLBACK);
+        request.setSession(session);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationFailure(
+                request,
+                response,
+                new OAuth2AuthenticationException(new OAuth2Error("authorization_request_not_found"))
+        );
+
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FOUND);
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/");
+        assertThat(metrics.counter(SellerOidcLoginFailureHandler.CALLBACK_FAILED_METRIC).count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void redirectsToLoginErrorWhenSessionOnlyHasAnonymousAuthentication() throws Exception {
+        SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics, properties(UI_URI));
+        MockHttpSession session = new MockHttpSession();
+        SecurityContext context = new SecurityContextImpl(
+                new AnonymousAuthenticationToken("key", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS")))
+        );
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", SellerOidcRoutes.CALLBACK);
+        request.setSession(session);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationFailure(
+                request,
+                response,
+                new OAuth2AuthenticationException(new OAuth2Error("authorization_request_not_found"))
+        );
+
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FOUND);
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/login/error?reason=expired");
+        assertThat(metrics.counter(SellerOidcLoginFailureHandler.CALLBACK_FAILED_METRIC).count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void stripsExistingQueryAndFragmentFromUiWhenBuildingLoginErrorUrl() throws Exception {
+        SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+        SellerOidcProperties customProperties = properties(URI.create("http://localhost:3000/seller/?foo=bar#hash"));
+        SellerOidcLoginFailureHandler handler = new SellerOidcLoginFailureHandler(metrics, customProperties);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", SellerOidcRoutes.CALLBACK);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationFailure(
+                request,
+                response,
+                new OAuth2AuthenticationException(new OAuth2Error("authorization_request_not_found"))
+        );
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/seller/login/error?reason=expired");
     }
 }
