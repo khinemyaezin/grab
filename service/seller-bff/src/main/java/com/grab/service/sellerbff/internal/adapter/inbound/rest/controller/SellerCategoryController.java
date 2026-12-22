@@ -64,9 +64,10 @@ public class SellerCategoryController {
 
     @GetMapping("/leaf-nodes")
     public ResponseEntity<CollectionModel<EntityModel<CategoryResponse>>> getLeafNodes(
-            @RequestParam(required = false) String name) {
-        List<CategoryResponse> leaves = categoryQueryService.getLeafCategories(name);
-        return ResponseEntity.ok(categoryModelAssembler.getLeafNodesModel(leaves, name));
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String listingRestriction) {
+        List<CategoryResponse> leaves = categoryQueryService.getLeafCategories(name, listingRestriction);
+        return ResponseEntity.ok(categoryModelAssembler.getLeafNodesModel(leaves, name, listingRestriction));
     }
 
     @DeleteMapping("/{categoryId}")

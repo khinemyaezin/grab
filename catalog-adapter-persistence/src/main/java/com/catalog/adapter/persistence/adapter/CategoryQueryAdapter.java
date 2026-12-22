@@ -7,12 +7,14 @@ import com.catalog.application.model.read.CategoryNodeView;
 import com.catalog.adapter.persistence.repository.CategoryNodeRepository;
 import com.catalog.application.model.read.CategoryChildrenView;
 import com.catalog.application.model.read.CategoryView;
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.grab.framework.logger.Logger;
 import com.grab.framework.logger.Loggers;
 import com.grab.framework.support.PersistenceExecutor;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @RequiredArgsConstructor
@@ -61,17 +63,13 @@ public class CategoryQueryAdapter implements CategoryQueryPort {
     }
 
     @Override
-    public List<CategoryView> findLeafNodesByName(String name) {
-        log.debug("Searching leaf nodes by name={}", name);
-        return executor.query("Category", () -> categoryNodeRepository.findLeafNodeByName(name)
-                .stream()
-                .map(leaf -> toCategoryView(
-                        leaf,
-                        categoryNodeRepository.findParent(leaf)
-                                .map(CategoryEntity::getUuid)
-                                .orElse(null)
-                ))
-                .toList());
+    public List<CategoryView> findLeafNodesByName(String name, ListingRestriction listingRestriction) {
+        log.debug("Searching leaf nodes by name={} listingRestriction={}", name, listingRestriction);
+        String trimmedName = name == null ? null : name.trim();
+        String namePattern = (trimmedName == null || trimmedName.isEmpty())
+                ? null
+                : "%" + trimmedName.toLowerCase(Locale.ROOT) + "%";
+        return executor.query("Category", () -> categoryJpaRepo.findLeafViews(namePattern, listingRestriction));
     }
 
     @Override
@@ -100,7 +98,7 @@ public class CategoryQueryAdapter implements CategoryQueryPort {
                 parentId,
                 Boolean.TRUE.equals(entity.getActive()),
                 Boolean.TRUE.equals(entity.getListingAllowed()),
-                Boolean.TRUE.equals(entity.getC2cAllowed()),
+                ListingRestriction.defaultIfNull(entity.getListingRestriction()),
                 leaf
         );
     }

@@ -14,6 +14,7 @@ public record UpdateProductVariantInput(
         Long expectedProductVersion,
         Long expectedVariantVersion,
         String sku,
+        String barcode,
         Boolean manageInventory,
         PriceInput price,
         List<InventorySyncLineInput> inventoryLines,

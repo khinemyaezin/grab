@@ -1,6 +1,7 @@
 package com.catalog.adapter.persistence.repository.impl;
 
 import com.catalog.adapter.persistence.entity.CategoryEntity;
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.catalog.adapter.persistence.exception.CatalogInfraError;
 import com.catalog.adapter.persistence.exception.CatalogInfraException;
 import com.catalog.adapter.persistence.repository.*;
@@ -177,7 +178,7 @@ public class CategoryNodeRepositoryImplTest extends CategoryRepositoryTestConfig
         entity.setName(name);
         entity.setActive(true);
         entity.setListingAllowed(true);
-        entity.setC2cAllowed(true);
+        entity.setListingRestriction(ListingRestriction.OPEN);
         categoryNodeRepository.insert(entity, parentUuid);
     }
 

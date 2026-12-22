@@ -25,6 +25,9 @@ import com.inventory.application.port.inbound.DeallocateStockUseCase;
 import com.inventory.application.port.inbound.DeleteBinUseCase;
 import com.inventory.application.port.inbound.DeleteLocationUseCase;
 import com.inventory.application.port.inbound.DeleteZoneUseCase;
+import com.inventory.application.port.inbound.EnsureHomeDispatchChannelRouteUseCase;
+import com.inventory.application.port.inbound.GetHomeDispatchReadinessUseCase;
+import com.inventory.application.port.inbound.ProvisionHomeDispatchLocationUseCase;
 import com.inventory.application.port.inbound.DiscontinueInventoryForDeletedVariantUseCase;
 import com.inventory.application.port.inbound.DiscontinueInventoryItemsBatchUseCase;
 import com.inventory.application.port.inbound.DiscontinueInventoryUseCase;
@@ -70,6 +73,7 @@ import com.inventory.application.port.outbound.BinQueryPort;
 import com.inventory.application.port.outbound.InventoryQueryPort;
 import com.inventory.application.port.outbound.InventoryReservationQueryPort;
 import com.inventory.application.port.outbound.LocationQueryPort;
+import com.inventory.application.port.outbound.MerchantWebsiteChannelPort;
 import com.inventory.application.port.outbound.ProductVariantViewQueryPort;
 import com.inventory.application.port.outbound.StockMovementQueryPort;
 import com.inventory.application.port.outbound.ZoneQueryPort;
@@ -96,6 +100,9 @@ import com.inventory.application.service.DeallocateStockService;
 import com.inventory.application.service.DeleteBinService;
 import com.inventory.application.service.DeleteLocationService;
 import com.inventory.application.service.DeleteZoneService;
+import com.inventory.application.service.EnsureHomeDispatchChannelRouteService;
+import com.inventory.application.service.GetHomeDispatchReadinessService;
+import com.inventory.application.service.ProvisionHomeDispatchLocationService;
 import com.inventory.application.service.DiscontinueInventoryForDeletedVariantService;
 import com.inventory.application.service.DiscontinueInventoryItemsBatchService;
 import com.inventory.application.service.DiscontinueInventoryService;
@@ -517,8 +524,47 @@ public class InventoryUseCaseConfig {
 
     @Bean
     public AdjustInventoryItemsBatchUseCase adjustInventoryItemsBatchUseCase(
-            AdjustStockUseCase adjustStockUseCase
+            AdjustStockUseCase adjustStockUseCase,
+            CreateInventoryUseCase createInventoryUseCase,
+            InventoryRepository inventoryRepository
     ) {
-        return new AdjustInventoryItemsBatchService(adjustStockUseCase);
+        return new AdjustInventoryItemsBatchService(adjustStockUseCase, createInventoryUseCase, inventoryRepository);
+    }
+
+    @Bean
+    public ProvisionHomeDispatchLocationUseCase provisionHomeDispatchLocationUseCase(
+            LocationRepository locationRepository,
+            ChannelFulfillmentRouteRepository channelFulfillmentRouteRepository,
+            MerchantWebsiteChannelPort merchantWebsiteChannelPort,
+            IdGenerator idGenerator
+    ) {
+        return new ProvisionHomeDispatchLocationService(
+                locationRepository,
+                channelFulfillmentRouteRepository,
+                merchantWebsiteChannelPort,
+                idGenerator
+        );
+    }
+
+    @Bean
+    public EnsureHomeDispatchChannelRouteUseCase ensureHomeDispatchChannelRouteUseCase(
+            LocationRepository locationRepository,
+            ChannelFulfillmentRouteRepository channelFulfillmentRouteRepository,
+            MerchantWebsiteChannelPort merchantWebsiteChannelPort,
+            IdGenerator idGenerator
+    ) {
+        return new EnsureHomeDispatchChannelRouteService(
+                locationRepository,
+                channelFulfillmentRouteRepository,
+                merchantWebsiteChannelPort,
+                idGenerator
+        );
+    }
+
+    @Bean
+    public GetHomeDispatchReadinessUseCase getHomeDispatchReadinessUseCase(
+            LocationQueryPort locationQueryPort
+    ) {
+        return new GetHomeDispatchReadinessService(locationQueryPort);
     }
 }

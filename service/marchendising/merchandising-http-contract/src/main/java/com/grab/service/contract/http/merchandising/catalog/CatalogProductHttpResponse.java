@@ -9,6 +9,7 @@ public record CatalogProductHttpResponse(
         String categoryName,
         Category category,
         String condition,
+        String conditionNote,
         String status,
         String slug,
         long version,

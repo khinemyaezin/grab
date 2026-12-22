@@ -64,6 +64,9 @@ class GetCurrentCartServiceTest {
                                 "seller-1",
                                 "Item",
                                 "SKU-1",
+                                null,
+                                "NEW",
+                                null,
                                 new BigDecimal("10000"),
                                 1
                         ))

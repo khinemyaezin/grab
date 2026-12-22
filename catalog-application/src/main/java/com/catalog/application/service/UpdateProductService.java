@@ -31,7 +31,6 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-@lombok.RequiredArgsConstructor
 public class UpdateProductService implements UpdateProductUseCase {
 
     private static final Logger log = Loggers.getLogger(UpdateProductService.class);
@@ -44,8 +43,32 @@ public class UpdateProductService implements UpdateProductUseCase {
     private final MatrixCombinationService matrixCombinationService;
     private final MatrixCombinationSynchronizer matrixCombinationSynchronizer;
     private final MatrixKeyGenerator matrixKeyGenerator;
+    private final CategoryEligibilityValidator categoryEligibilityValidator;
 
-        public UpdateProductResult execute(UpdateProductCommand command) {
+    public UpdateProductService(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            UniqueSlugResolver uniqueSlugResolver,
+            IdGenerator idGenerator,
+            SkuGenerator skuGenerator,
+            MatrixCombinationService matrixCombinationService,
+            MatrixCombinationSynchronizer matrixCombinationSynchronizer,
+            MatrixKeyGenerator matrixKeyGenerator,
+            CategoryEligibilityValidator categoryEligibilityValidator
+    ) {
+        this.productRepository = Objects.requireNonNull(productRepository, "productRepository");
+        this.categoryRepository = Objects.requireNonNull(categoryRepository, "categoryRepository");
+        this.uniqueSlugResolver = Objects.requireNonNull(uniqueSlugResolver, "uniqueSlugResolver");
+        this.idGenerator = Objects.requireNonNull(idGenerator, "idGenerator");
+        this.skuGenerator = Objects.requireNonNull(skuGenerator, "skuGenerator");
+        this.matrixCombinationService = Objects.requireNonNull(matrixCombinationService, "matrixCombinationService");
+        this.matrixCombinationSynchronizer = Objects.requireNonNull(matrixCombinationSynchronizer, "matrixCombinationSynchronizer");
+        this.matrixKeyGenerator = Objects.requireNonNull(matrixKeyGenerator, "matrixKeyGenerator");
+        this.categoryEligibilityValidator = Objects.requireNonNull(categoryEligibilityValidator, "categoryEligibilityValidator");
+    }
+
+    @Override
+    public UpdateProductResult execute(UpdateProductCommand command) {
         log.debug("Handling UpdateProductCommand for productId={}", command.productId());
 
         Product product = findProductOrElseThrow(command.productId(), command.merchantId());
@@ -56,7 +79,7 @@ public class UpdateProductService implements UpdateProductUseCase {
             );
         }
         Category category = findCategoryOrElseThrow(command.categoryId());
-        CatalogPolicyValidator.validateCategoryPolicy(category);
+        categoryEligibilityValidator.validate(category, command.merchantId());
 
         ProductBeforeSnapshot beforeSnapshot = captureBeforeSnapshot(product);
         ProductMetadata next = getProductMetadata(command, product, category);
@@ -79,6 +102,7 @@ public class UpdateProductService implements UpdateProductUseCase {
                 product.getName(),
                 product.getCategoryId() != null ? product.getCategoryId().getValue() : "",
                 product.getListingCondition() != null ? product.getListingCondition().name() : null,
+                product.getConditionNote(),
                 product.getStatus() != null ? product.getStatus().name() : null,
                 product.getSlug(),
                 mapPayloadDescriptions(product.getDescriptions()),
@@ -104,10 +128,15 @@ public class UpdateProductService implements UpdateProductUseCase {
 
     private ProductMetadata getProductMetadata(UpdateProductCommand command, Product existingProduct, Category category) {
         ProductMetadata current = existingProduct.metadata();
+        ListingCondition nextCondition = ListingConditionParser.parseOrDefault(command.condition(), current.condition());
+        String nextConditionNote = command.conditionNote() != null
+                ? command.conditionNote()
+                : current.conditionNote();
         return new ProductMetadata(
                 command.name() != null ? command.name() : current.name(),
                 category.getId(),
-                mapConditionCached(command.condition(), current.condition()),
+                nextCondition,
+                nextConditionNote,
                 resolveSlug(command, existingProduct)
         );
     }
@@ -210,9 +239,13 @@ public class UpdateProductService implements UpdateProductUseCase {
                 MatrixCombinationSynchronizer.VariantCombinationResult.MatchedType.UNCHANGED)) {
             ProductVariant existingVariant = combinationResult.productVariants().getFirst();
 
+            String nextBarcode = overrideVariant.barcode() != null
+                    ? overrideVariant.barcode()
+                    : existingVariant.getBarcode();
             return new ProductVariant(
                     existingVariant.getId(),
                     overrideVariant.sku(),
+                    nextBarcode,
                     ProductVariantStatus.ACTIVE,
                     new ArrayList<>(existingVariant.getVariations()),
                     Boolean.TRUE.equals(overrideVariant.manageInventory()),
@@ -238,6 +271,7 @@ public class UpdateProductService implements UpdateProductUseCase {
         return ProductVariant.create(
                 variantId,
                 sku,
+                overrideVariant.barcode(),
                 variations,
                 Boolean.TRUE.equals(overrideVariant.manageInventory())
         );
@@ -312,9 +346,13 @@ public class UpdateProductService implements UpdateProductUseCase {
             String sku = override != null && hasText(override.sku())
                     ? override.sku()
                     : existing.getSku();
+            String nextBarcode = override != null && override.barcode() != null
+                    ? override.barcode()
+                    : existing.getBarcode();
             return new ProductVariant(
                     existing.getId(),
                     sku,
+                    nextBarcode,
                     ProductVariantStatus.ACTIVE,
                     new ArrayList<>(existing.getVariations()),
                     Boolean.TRUE.equals(override == null ? null : override.manageInventory()),
@@ -353,9 +391,11 @@ public class UpdateProductService implements UpdateProductUseCase {
                 ? variant.sku()
                 : generateSku(command.name(), variations);
 
+        String barcode = variant == null ? null : variant.barcode();
         return ProductVariant.create(
                 idGenerator.generateId(),
                 sku,
+                barcode,
                 variations,
                 Boolean.TRUE.equals(variant == null ? null : variant.manageInventory())
         );
@@ -459,6 +499,7 @@ public class UpdateProductService implements UpdateProductUseCase {
                 ProductVariant syncedVariant = new ProductVariant(
                         existing.getId(),
                         targetVariant.getSku(),
+                        targetVariant.getBarcode(),
                         ProductVariantStatus.ACTIVE,
                         new ArrayList<>(targetVariant.getVariations()),
                         targetVariant.isManageInventory(),
@@ -523,19 +564,6 @@ public class UpdateProductService implements UpdateProductUseCase {
                 .toList();
     }
 
-    private ListingCondition mapConditionCached(String condition, ListingCondition currentCondition) {
-        if (condition == null || condition.isBlank()) {
-            return currentCondition;
-        }
-        try {
-            return ListingCondition.valueOf(condition);
-        } catch (IllegalArgumentException e) {
-            throw new CatalogServiceException(
-                    new CatalogServiceError.InvalidEnumValue(ListingCondition.class.getSimpleName(), condition)
-            );
-        }
-    }
-
     private List<GetProductPayload.Description> mapPayloadDescriptions(List<Description> descriptions) {
         return descriptions.stream()
                 .map(d -> new GetProductPayload.Description(
@@ -590,6 +618,7 @@ public class UpdateProductService implements UpdateProductUseCase {
                 .map(v -> new ProductBeforeSnapshot.VariantSnapshot(
                         v.getId().getValue(),
                         v.getSku(),
+                        v.getBarcode(),
                         v.getStatus() == null ? null : v.getStatus().name(),
                         v.isManageInventory(),
                         v.getVariations().stream()
@@ -606,6 +635,7 @@ public class UpdateProductService implements UpdateProductUseCase {
                 product.getName(),
                 product.getCategoryId() == null ? null : product.getCategoryId().getValue(),
                 product.getListingCondition() == null ? null : product.getListingCondition().name(),
+                product.getConditionNote(),
                 product.getStatus() == null ? null : product.getStatus().name(),
                 product.getSlug(),
                 descriptions,

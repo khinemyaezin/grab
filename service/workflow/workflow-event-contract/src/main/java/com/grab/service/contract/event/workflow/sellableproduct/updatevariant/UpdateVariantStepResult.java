@@ -4,12 +4,10 @@ public record UpdateVariantStepResult(
         String productId,
         String variantId,
         String sku,
+        String barcode,
         String status,
         String previousSku,
+        String previousBarcode,
         boolean previousManageInventory
 ) {
-
-    public UpdateVariantStepResult(String productId, String variantId, String sku, String status) {
-        this(productId, variantId, sku, status, sku, false);
-    }
 }

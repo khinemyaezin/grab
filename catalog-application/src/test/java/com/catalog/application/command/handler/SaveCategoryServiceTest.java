@@ -4,6 +4,7 @@ import com.catalog.application.service.SaveCategoryService;
 
 import com.catalog.domain.aggregate.Category;
 import com.catalog.domain.port.outbound.CategoryRepository;
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.id.impl.CommonId;
@@ -53,7 +54,7 @@ class SaveCategoryServiceTest {
                 null,
                 false,
                 true,
-                true
+                ListingRestriction.OPEN
         ));
 
         verify(categoryRepository).save(categoryCaptor.capture());
@@ -63,7 +64,7 @@ class SaveCategoryServiceTest {
         assertThat(saved.getName()).isEqualTo("Electronics");
         assertThat(saved.isActive()).isTrue();
         assertThat(saved.isListingAllowed()).isFalse();
-        assertThat(saved.isC2cAllowed()).isFalse();
+        assertThat(saved.getListingRestriction()).isEqualTo(ListingRestriction.RESTRICTED);
         assertThat(result.categoryId()).isEqualTo("category-root");
     }
 
@@ -81,7 +82,7 @@ class SaveCategoryServiceTest {
                 parentId,
                 true,
                 true,
-                false
+                ListingRestriction.RESTRICTED
         ));
 
         verify(categoryRepository).save(categoryCaptor.capture());
@@ -91,7 +92,7 @@ class SaveCategoryServiceTest {
         assertThat(saved.getParentId()).contains(parentId);
         assertThat(saved.isActive()).isTrue();
         assertThat(saved.isListingAllowed()).isTrue();
-        assertThat(saved.isC2cAllowed()).isFalse();
+        assertThat(saved.getListingRestriction()).isEqualTo(ListingRestriction.RESTRICTED);
         assertThat(result.categoryId()).isEqualTo("category-child");
     }
 
@@ -106,7 +107,7 @@ class SaveCategoryServiceTest {
                 parentId,
                 true,
                 true,
-                false
+                ListingRestriction.RESTRICTED
         )))
                 .isInstanceOf(CatalogServiceException.class)
                 .satisfies(exception -> assertThat(((CatalogServiceException) exception).getMessageSource().code())

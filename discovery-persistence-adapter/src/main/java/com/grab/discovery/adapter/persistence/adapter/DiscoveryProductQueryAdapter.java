@@ -37,12 +37,24 @@ public class DiscoveryProductQueryAdapter implements DiscoveryProductQueryPort {
             Id categoryId,
             Pageable pageable
     ) {
+        return searchVisible(salesChannelId, keyword, categoryId, null, pageable);
+    }
+
+    @Override
+    public Page<DiscoveryProductView> searchVisible(
+            Id salesChannelId,
+            String keyword,
+            Id categoryId,
+            String condition,
+            Pageable pageable
+    ) {
         String channelIdValue = salesChannelId != null ? salesChannelId.getValue() : null;
         String categoryIdValue = categoryId != null ? categoryId.getValue() : null;
         Specification<DiscoveryProductEntity> spec = searchSpecification.visibleForSalesChannel(
                 channelIdValue,
                 keyword,
-                categoryIdValue
+                categoryIdValue,
+                condition
         );
         Sort productIdOrder = Sort.by("productId").ascending();
         Sort effectiveSort = pageable.getSort().isSorted()

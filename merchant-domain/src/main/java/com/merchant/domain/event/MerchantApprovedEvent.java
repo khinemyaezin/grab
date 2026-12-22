@@ -11,6 +11,12 @@ public record MerchantApprovedEvent(
         String actorId,
         long aggregateVersion,
         Instant occurredAt,
-        String primaryMarketCountryCode)
-        implements MerchantLifecycleEvent {
+        String primaryMarketCountryCode,
+        String addressLine1,
+        String addressLine2,
+        String addressCity,
+        String addressRegion,
+        String addressPostalCode,
+        String addressCountryCode
+) implements MerchantLifecycleEvent {
 }

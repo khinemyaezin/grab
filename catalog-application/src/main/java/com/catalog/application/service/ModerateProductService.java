@@ -10,15 +10,25 @@ import com.catalog.domain.aggregate.Product;
 import com.catalog.domain.port.outbound.CategoryRepository;
 import com.catalog.domain.port.outbound.ProductRepository;
 import com.catalog.domain.valueobject.ProductStatus;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Locale;
+import java.util.Objects;
 
-@RequiredArgsConstructor
 public class ModerateProductService implements ModerateProductUseCase {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final CategoryEligibilityValidator categoryEligibilityValidator;
+
+    public ModerateProductService(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            CategoryEligibilityValidator categoryEligibilityValidator
+    ) {
+        this.productRepository = Objects.requireNonNull(productRepository, "productRepository");
+        this.categoryRepository = Objects.requireNonNull(categoryRepository, "categoryRepository");
+        this.categoryEligibilityValidator = Objects.requireNonNull(categoryEligibilityValidator, "categoryEligibilityValidator");
+    }
 
     @Override
     public ModerateProductResult execute(ModerateProductCommand command) {
@@ -37,14 +47,14 @@ public class ModerateProductService implements ModerateProductUseCase {
 
         switch (action) {
             case PUBLISH -> {
-                CatalogPolicyValidator.validateCategoryPolicy(category);
+                categoryEligibilityValidator.validate(category, command.merchantId());
                 product.publish();
             }
             case SUSPEND -> product.suspend(command.reason());
             case RESTORE -> {
                 ProductStatus restoreTarget = resolveRestoreTarget(command.targetStatus());
                 if (restoreTarget == ProductStatus.ACTIVE) {
-                    CatalogPolicyValidator.validateCategoryPolicy(category);
+                    categoryEligibilityValidator.validate(category, command.merchantId());
                 }
                 product.restore(restoreTarget);
             }

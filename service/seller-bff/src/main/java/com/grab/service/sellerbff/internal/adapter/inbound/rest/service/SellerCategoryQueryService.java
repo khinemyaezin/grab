@@ -60,7 +60,11 @@ public class SellerCategoryQueryService {
     }
 
     public List<CategoryResponse> getLeafCategories(String name) {
-        GetSellerCategoryLeavesQuery query = getLeavesMapper.toQuery(name);
+        return getLeafCategories(name, null);
+    }
+
+    public List<CategoryResponse> getLeafCategories(String name, String listingRestriction) {
+        GetSellerCategoryLeavesQuery query = getLeavesMapper.toQuery(name, listingRestriction);
         List<CategoryOutboundResult> results = queryBus.dispatch(query);
         return results != null ? getLeavesMapper.toResponseList(results) : List.of();
     }

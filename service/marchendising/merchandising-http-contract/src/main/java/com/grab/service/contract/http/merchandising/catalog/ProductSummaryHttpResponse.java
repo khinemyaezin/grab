@@ -9,6 +9,8 @@ public record ProductSummaryHttpResponse(
         String slug,
         String categoryName,
         String categoryId,
+        String condition,
+        String conditionNote,
         Media thumbnail,
         List<Publication> publications
 ) {

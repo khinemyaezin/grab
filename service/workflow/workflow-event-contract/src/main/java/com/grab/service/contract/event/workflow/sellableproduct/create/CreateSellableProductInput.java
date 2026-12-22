@@ -25,16 +25,20 @@ public record CreateSellableProductInput(
             String name,
             String categoryId,
             String condition,
+            String conditionNote,
             String slug,
             String status,
             List<VariantInput> variants
-    ) {}
+    ) {
+    }
 
     public record VariantInput(
             String sku,
+            String barcode,
             List<VariationInput> variations,
             Boolean manageInventory
-    ) {}
+    ) {
+    }
 
     public record VariantTypeInput(
             String typeId,

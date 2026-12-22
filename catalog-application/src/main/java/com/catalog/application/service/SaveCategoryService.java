@@ -7,6 +7,7 @@ import com.grab.framework.logger.Loggers;
 
 import com.catalog.domain.aggregate.Category;
 import com.catalog.domain.port.outbound.CategoryRepository;
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.catalog.application.model.write.SaveCategoryCommand;
@@ -37,7 +38,7 @@ public class SaveCategoryService implements SaveCategoryUseCase {
 
     private Category buildCategory(Id categoryId, SaveCategoryCommand command) {
         if (isRoot(command.parentId())) {
-            return Category.createRoot(categoryId, command.name(), true, false, false);
+            return Category.createRoot(categoryId, command.name(), true, false, ListingRestriction.RESTRICTED);
         }
 
         Category parent = categoryRepository.find(command.parentId())
@@ -49,9 +50,9 @@ public class SaveCategoryService implements SaveCategoryUseCase {
                 categoryId,
                 command.name(),
                 parent,
-                command.active(),
-                command.listingAllowed(),
-                command.c2cAllowed());
+                Boolean.TRUE.equals(command.active()),
+                Boolean.TRUE.equals(command.listingAllowed()),
+                ListingRestriction.defaultIfNull(command.listingRestriction()));
     }
 
     private boolean isRoot(Id parentId) {

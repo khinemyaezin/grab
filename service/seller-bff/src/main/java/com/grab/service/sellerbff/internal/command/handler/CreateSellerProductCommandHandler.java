@@ -24,6 +24,7 @@ public class CreateSellerProductCommandHandler
                 command.name(),
                 command.categoryId(),
                 command.condition(),
+                command.conditionNote(),
                 command.slug(),
                 command.status(),
                 command.variants()

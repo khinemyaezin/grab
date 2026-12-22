@@ -5,8 +5,10 @@ import com.grab.outbox.redpanda.adapter.RedpandaEventContractContributor;
 import com.grab.security.core.SecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.account.identity.IdentitySecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.MerchantClosedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantReactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSecurityManifestDeclaredIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.MerchantSuspendedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontBrandingUpdatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontCreatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontStatusChangedIntegrationEvent;
@@ -27,7 +29,9 @@ public class AccountRedpandaEventContractsConfig {
     public static final String IDENTITY_SECURITY_MANIFEST_DECLARED = "account.identity.security-manifest-declared";
     public static final String MERCHANT_SECURITY_MANIFEST_DECLARED = "account.merchant.security-manifest-declared";
     public static final String MERCHANT_APPROVED = "account.merchant.approved";
+    public static final String MERCHANT_SUSPENDED = "account.merchant.suspended";
     public static final String MERCHANT_REACTIVATED = "account.merchant.reactivated";
+    public static final String MERCHANT_CLOSED = "account.merchant.closed";
     public static final String STOREFRONT_CREATED = "account.merchant.storefront-created";
     public static final String STOREFRONT_BRANDING_UPDATED = "account.merchant.storefront-branding-updated";
     public static final String STOREFRONT_STATUS_CHANGED = "account.merchant.storefront-status-changed";
@@ -62,12 +66,26 @@ public class AccountRedpandaEventContractsConfig {
                         MerchantApprovedIntegrationEvent.class,
                         MerchantApprovedIntegrationEvent::merchantId
                 );
+        RedpandaEventContract<MerchantSuspendedIntegrationEvent> merchantSuspended =
+                RedpandaEventContract.of(
+                        MERCHANT_SUSPENDED,
+                        SCHEMA_VERSION_V1,
+                        MerchantSuspendedIntegrationEvent.class,
+                        MerchantSuspendedIntegrationEvent::merchantId
+                );
         RedpandaEventContract<MerchantReactivatedIntegrationEvent> merchantReactivated =
                 RedpandaEventContract.of(
                         MERCHANT_REACTIVATED,
                         SCHEMA_VERSION_V1,
                         MerchantReactivatedIntegrationEvent.class,
                         MerchantReactivatedIntegrationEvent::merchantId
+                );
+        RedpandaEventContract<MerchantClosedIntegrationEvent> merchantClosed =
+                RedpandaEventContract.of(
+                        MERCHANT_CLOSED,
+                        SCHEMA_VERSION_V1,
+                        MerchantClosedIntegrationEvent.class,
+                        MerchantClosedIntegrationEvent::merchantId
                 );
         RedpandaEventContract<StorefrontCreatedIntegrationEvent> storefrontCreated =
                 RedpandaEventContract.of(
@@ -136,7 +154,9 @@ public class AccountRedpandaEventContractsConfig {
                 identityManifest,
                 merchantManifest,
                 merchantApproved,
+                merchantSuspended,
                 merchantReactivated,
+                merchantClosed,
                 storefrontCreated,
                 storefrontBrandingUpdated,
                 storefrontStatusChanged,

@@ -5,6 +5,7 @@ import com.catalog.application.model.read.CheckProductPublishableQuery;
 import com.catalog.application.model.read.CheckProductPublishableResult;
 import com.catalog.application.model.read.ProductView;
 import com.catalog.application.service.CheckProductPublishableService;
+import com.catalog.domain.valueobject.ProductStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,7 +33,7 @@ class CheckProductPublishableServiceTest {
     @Test
     void handle_whenOwnedAndActive_isPublishable() {
         when(productQueryPort.findByIdAndMerchantId("prod-1", "merchant-1"))
-                .thenReturn(Optional.of(new ProductView("prod-1", "Shirt", "ACTIVE", "shirt", "cat-1", "merchant-1", false, null)));
+                .thenReturn(Optional.of(new ProductView("prod-1", "Shirt", ProductStatus.ACTIVE, "shirt", "cat-1", "merchant-1", false, null, null)));
 
         CheckProductPublishableResult result = service.execute(
                 new CheckProductPublishableQuery("prod-1", "merchant-1")
@@ -47,7 +48,7 @@ class CheckProductPublishableServiceTest {
     @Test
     void handle_whenDraft_isNotPublishable() {
         when(productQueryPort.findByIdAndMerchantId("prod-1", "merchant-1"))
-                .thenReturn(Optional.of(new ProductView("prod-1", "Shirt", "DRAFT", "shirt", "cat-1", "merchant-1", false, null)));
+                .thenReturn(Optional.of(new ProductView("prod-1", "Shirt", ProductStatus.DRAFT, "shirt", "cat-1", "merchant-1", false, null, null)));
 
         CheckProductPublishableResult result = service.execute(
                 new CheckProductPublishableQuery("prod-1", "merchant-1")
@@ -61,7 +62,7 @@ class CheckProductPublishableServiceTest {
     @Test
     void handle_whenOwnedByAnotherMerchant_isNotPublishable() {
         when(productQueryPort.findByIdAndMerchantId("prod-1", "merchant-1"))
-                .thenReturn(Optional.of(new ProductView("prod-1", "Shirt", "ACTIVE", "shirt", "cat-1", "merchant-other", false, null)));
+                .thenReturn(Optional.of(new ProductView("prod-1", "Shirt", ProductStatus.ACTIVE, "shirt", "cat-1", "merchant-other", false, null, null)));
 
         CheckProductPublishableResult result = service.execute(
                 new CheckProductPublishableQuery("prod-1", "merchant-1")

@@ -12,6 +12,7 @@ import com.catalog.application.model.read.ProductView;
 import com.grab.framework.storage.FileStoragePort;
 import com.catalog.application.model.read.ProductSearchQuery;
 import com.catalog.application.model.read.ProductSearchResult;
+import com.catalog.domain.valueobject.ListingRestriction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,13 +50,13 @@ class ProductSearchServiceTest {
 
     @Test
     void handle_resolvesHeroThumbnailUrl_andLeavesMissingMediaNull() {
-        ProductView withHero = new ProductView("prod-1", "Shirt", "ACTIVE", "shirt", "cat-1");
-        ProductView withoutMedia = new ProductView("prod-2", "Hat", "DRAFT", "hat", "cat-1");
+        ProductView withHero = new ProductView("prod-1", "Shirt", "ACTIVE", "shirt", "cat-1", "merchant-1", false, "NEW", null);
+        ProductView withoutMedia = new ProductView("prod-2", "Hat", "DRAFT", "hat", "cat-1", "merchant-1", false, "NEW", null);
         PageRequest pageable = PageRequest.of(0, 10);
         when(productQueryRepository.search(any(ProductSearchCriteria.class), any()))
                 .thenReturn(new PageImpl<>(List.of(withHero, withoutMedia), pageable, 2));
         when(categoryRepository.findViewByIds(List.of("cat-1")))
-                .thenReturn(List.of(new CategoryView("cat-1", "Apparel", null, true, true, true, true)));
+                .thenReturn(List.of(new CategoryView("cat-1", "Apparel", null, true, true, ListingRestriction.OPEN, true)));
         when(productQueryRepository.findHeroMediasByProductIds(List.of("prod-1", "prod-2")))
                 .thenReturn(List.of(new ProductHeroMediaView(
                         "prod-1",
@@ -86,12 +87,12 @@ class ProductSearchServiceTest {
 
     @Test
     void handle_deduplicatesProductLevelSalesChannelIds() {
-        ProductView product = new ProductView("prod-1", "Shirt", "ACTIVE", "shirt", "cat-1");
+        ProductView product = new ProductView("prod-1", "Shirt", "ACTIVE", "shirt", "cat-1", "merchant-1", false, "NEW", null);
         PageRequest pageable = PageRequest.of(0, 10);
         when(productQueryRepository.search(any(ProductSearchCriteria.class), any()))
                 .thenReturn(new PageImpl<>(List.of(product), pageable, 1));
         when(categoryRepository.findViewByIds(List.of("cat-1")))
-                .thenReturn(List.of(new CategoryView("cat-1", "Apparel", null, true, true, true, true)));
+                .thenReturn(List.of(new CategoryView("cat-1", "Apparel", null, true, true, ListingRestriction.OPEN, true)));
         when(productQueryRepository.findHeroMediasByProductIds(List.of("prod-1")))
                 .thenReturn(List.of());
         when(productQueryRepository.findPublicationsByProductIds(List.of("prod-1")))

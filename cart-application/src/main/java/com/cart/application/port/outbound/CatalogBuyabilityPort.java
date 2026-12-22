@@ -10,7 +10,10 @@ public interface CatalogBuyabilityPort {
             String productId,
             String sellerId,
             String sku,
+            String barcode,
             String title,
+            String itemCondition,
+            String conditionNote,
             boolean untracked
     ) {
     }

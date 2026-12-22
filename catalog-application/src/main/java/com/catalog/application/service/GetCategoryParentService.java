@@ -42,7 +42,7 @@ public class GetCategoryParentService implements GetCategoryParentUseCase {
                 category.parentId(),
                 category.active(),
                 category.listingAllowed(),
-                category.c2cAllowed()
+                category.listingRestriction()
         );
     }
 }

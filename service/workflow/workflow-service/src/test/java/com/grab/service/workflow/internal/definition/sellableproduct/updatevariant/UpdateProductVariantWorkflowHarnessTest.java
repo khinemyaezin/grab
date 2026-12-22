@@ -69,6 +69,7 @@ class UpdateProductVariantWorkflowHarnessTest {
                 null,
                 null,
                 "SKU-1-NEW",
+                null,
                 true,
                 new UpdateProductVariantInput.PriceInput(
                         "Retail",
@@ -132,8 +133,10 @@ class UpdateProductVariantWorkflowHarnessTest {
                 "prod-100",
                 "var-100",
                 "SKU-1-NEW",
+                null,
                 "ACTIVE",
                 "SKU-1-OLD",
+                null,
                 false
         ));
 
@@ -176,6 +179,7 @@ class UpdateProductVariantWorkflowHarnessTest {
                 null,
                 null,
                 "SKU-1-NEW",
+                null,
                 true,
                 new UpdateProductVariantInput.PriceInput(
                         "Retail",
@@ -243,7 +247,7 @@ class UpdateProductVariantWorkflowHarnessTest {
         List<WorkflowDispatch> wave1 = newDispatches(cursor);
         cursor += wave1.size();
         succeed(executionId, findByOp(wave1, UpdateProductVariantStepDescriptors.OP_UPDATE_VARIANT),
-                new UpdateVariantStepResult("prod-100", "var-100", "SKU-1-NEW", "ACTIVE", "SKU-1-OLD", false));
+                new UpdateVariantStepResult("prod-100", "var-100", "SKU-1-NEW", null, "ACTIVE", "SKU-1-OLD", null, false));
 
         List<WorkflowDispatch> wave2 = newDispatches(cursor);
         cursor += wave2.size();
@@ -283,6 +287,7 @@ class UpdateProductVariantWorkflowHarnessTest {
                 null,
                 null,
                 "SKU-TAKEN",
+                null,
                 false,
                 null,
                 List.of(),
@@ -320,6 +325,7 @@ class UpdateProductVariantWorkflowHarnessTest {
                 null,
                 null,
                 "SKU-1-NEW",
+                null,
                 true,
                 null,
                 List.of(),
@@ -369,6 +375,7 @@ class UpdateProductVariantWorkflowHarnessTest {
                 null,
                 null,
                 "SKU-1",
+                null,
                 false,
                 null,
                 List.of(),
@@ -426,6 +433,7 @@ class UpdateProductVariantWorkflowHarnessTest {
                 null,
                 null,
                 "SKU-1-NEW",
+                null,
                 true,
                 new UpdateProductVariantInput.PriceInput(
                         "Retail",
@@ -482,7 +490,7 @@ class UpdateProductVariantWorkflowHarnessTest {
         List<WorkflowDispatch> wave1 = newDispatches(cursor);
         cursor += wave1.size();
         succeed(executionId, findByOp(wave1, UpdateProductVariantStepDescriptors.OP_UPDATE_VARIANT),
-                new UpdateVariantStepResult("prod-100", "var-100", "SKU-1-NEW", "ACTIVE", "SKU-1-OLD", false));
+                new UpdateVariantStepResult("prod-100", "var-100", "SKU-1-NEW", null, "ACTIVE", "SKU-1-OLD", null, false));
 
         List<WorkflowDispatch> wave2 = newDispatches(cursor);
         cursor += wave2.size();
@@ -557,6 +565,7 @@ class UpdateProductVariantWorkflowHarnessTest {
                 null,
                 null,
                 "SKU-1",
+                null,
                 true,
                 new UpdateProductVariantInput.PriceInput(
                         "Retail",
@@ -582,6 +591,7 @@ class UpdateProductVariantWorkflowHarnessTest {
                 null,
                 null,
                 "SKU-1",
+                null,
                 true,
                 null,
                 List.of(new InventorySyncLineInput(
@@ -607,6 +617,7 @@ class UpdateProductVariantWorkflowHarnessTest {
                 null,
                 null,
                 "SKU-1",
+                null,
                 true,
                 null,
                 List.of(

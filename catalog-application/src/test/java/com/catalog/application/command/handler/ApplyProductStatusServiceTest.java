@@ -157,6 +157,7 @@ class ApplyProductStatusServiceTest {
                 new CommonId(CATEGORY_ID),
                 null,
                 null,
+                null,
                 List.of(Description.create(new CommonId("desc-1"), "Default", "Title", "A description")),
                 List.of(new ProductMedia(
                         new CommonId("media-1"),

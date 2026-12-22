@@ -52,11 +52,14 @@ public class ProductDetailResultAssembler {
                 .map(this::mapToCategory)
                 .orElse(null);
 
+        String rawCondition = product.listingCondition();
+        String resolvedCondition = (rawCondition == null || rawCondition.isBlank()) ? "NEW" : rawCondition;
         return new GetProductResult(
                 product.id(),
                 product.name(),
                 category,
-                product.listingCondition(),
+                resolvedCondition,
+                product.conditionNote(),
                 product.status().name(),
                 product.slug(),
                 product.version(),
@@ -127,6 +130,7 @@ public class ProductDetailResultAssembler {
             return new GetProductResult.Variant(
                     variant.id(),
                     variant.sku(),
+                    variant.barcode(),
                     variant.status(),
                     matrixKey,
                     variations,

@@ -10,5 +10,15 @@ import java.util.Optional;
 public interface DiscoveryProductQueryPort {
     Page<DiscoveryProductView> searchVisible(Id salesChannelId, String keyword, Id categoryId, Pageable pageable);
 
+    default Page<DiscoveryProductView> searchVisible(
+            Id salesChannelId,
+            String keyword,
+            Id categoryId,
+            String condition,
+            Pageable pageable
+    ) {
+        return searchVisible(salesChannelId, keyword, categoryId, pageable);
+    }
+
     Optional<DiscoveryProductView> findVisibleBySlug(Id salesChannelId, String slug);
 }

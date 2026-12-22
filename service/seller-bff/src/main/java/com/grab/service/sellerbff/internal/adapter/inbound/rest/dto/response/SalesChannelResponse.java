@@ -6,6 +6,9 @@ public record SalesChannelResponse(
         String type,
         String owner,
         String merchantId,
-        String status
-) {}
+        String status,
+        String defaultRegionName,
+        String defaultCurrencyCode
+) {
+}
 

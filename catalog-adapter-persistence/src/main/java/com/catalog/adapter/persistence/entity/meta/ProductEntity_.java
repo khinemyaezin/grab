@@ -19,6 +19,7 @@ public class ProductEntity_ {
     public static volatile SingularAttribute<ProductEntity, String> merchantId;
     public static volatile SingularAttribute<ProductEntity, String> categoryId;
     public static volatile SingularAttribute<ProductEntity, String> listingCondition;
+    public static volatile SingularAttribute<ProductEntity, String> conditionNote;
     public static volatile SetAttribute<ProductEntity, MediaEntity> medias;
     public static volatile SetAttribute<ProductEntity, ProductDescriptionEntity> descriptions;
     public static volatile SetAttribute<ProductEntity, ProductVariantEntity> productVariants;
@@ -35,6 +36,7 @@ public class ProductEntity_ {
     public static final String MERCHANT_ID = "merchantId";
     public static final String CATEGORY_ENTITY = "categoryId";
     public static final String LISTING_CONDITION = "listingCondition";
+    public static final String CONDITION_NOTE = "conditionNote";
     public static final String MEDIA_ENTITIES = "medias";
     public static final String DESCRIPTION_ENTITIES = "descriptions";
     public static final String PRODUCT_VARIANT_ENTITIES = "productVariants";

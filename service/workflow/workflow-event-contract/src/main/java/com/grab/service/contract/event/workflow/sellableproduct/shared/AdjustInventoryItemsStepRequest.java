@@ -10,6 +10,9 @@ public record AdjustInventoryItemsStepRequest(
 
     public record AdjustLine(
             String inventoryItemId,
+            String variantId,
+            String sku,
+            String locationId,
             int newOnHandQuantity,
             String reason
     ) {}

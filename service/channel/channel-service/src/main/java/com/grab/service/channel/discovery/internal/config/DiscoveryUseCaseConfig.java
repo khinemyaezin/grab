@@ -8,11 +8,13 @@ import com.grab.discovery.application.port.inbound.ProjectDiscoveryProductUseCas
 import com.grab.discovery.application.port.inbound.RebuildDiscoveryProductsUseCase;
 import com.grab.discovery.application.port.inbound.ResolveShoppingContextUseCase;
 import com.grab.discovery.application.port.inbound.SearchBuyableOffersUseCase;
+import com.grab.discovery.application.port.inbound.SyncDiscoveryMerchantProfileUseCase;
 import com.grab.discovery.application.port.outbound.CatalogPort;
 import com.grab.discovery.application.port.outbound.DiscoveryProductQueryPort;
 import com.grab.discovery.application.port.outbound.DiscoveryProductRepository;
 import com.grab.discovery.application.port.outbound.DiscoveryRebuildRunRepository;
 import com.grab.discovery.application.port.outbound.InventoryPort;
+import com.grab.discovery.application.port.outbound.MerchantProfilePort;
 import com.grab.discovery.application.port.outbound.PricingPort;
 import com.grab.discovery.application.port.outbound.RegionContextPort;
 import com.grab.discovery.application.port.outbound.SalesChannelPublishableKeyPort;
@@ -23,6 +25,7 @@ import com.grab.discovery.application.service.ProjectDiscoveryProductService;
 import com.grab.discovery.application.service.RebuildDiscoveryProductsService;
 import com.grab.discovery.application.service.ResolveShoppingContextService;
 import com.grab.discovery.application.service.SearchBuyableOffersService;
+import com.grab.discovery.application.service.SyncDiscoveryMerchantProfileService;
 import com.grab.framework.id.IdGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -61,9 +64,17 @@ public class DiscoveryUseCaseConfig {
             @Autowired(required = false) InventoryPort inventory,
             @Autowired(required = false) SalesChannelQueryPort salesChannels,
             DiscoveryProductRepository projections,
-            DiscoveryProjectionPolicy policy
+            DiscoveryProjectionPolicy policy,
+            MerchantProfilePort merchantProfiles
     ) {
-        return new ProjectDiscoveryProductService(catalog, inventory, salesChannels, projections, policy);
+        return new ProjectDiscoveryProductService(catalog, inventory, salesChannels, projections, policy, merchantProfiles);
+    }
+
+    @Bean
+    public SyncDiscoveryMerchantProfileUseCase syncDiscoveryMerchantProfileUseCase(
+            MerchantProfilePort merchantProfiles
+    ) {
+        return new SyncDiscoveryMerchantProfileService(merchantProfiles);
     }
 
     @Bean

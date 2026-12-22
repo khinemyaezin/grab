@@ -32,7 +32,11 @@ public final class SellerCategoryApiLinks {
     }
 
     public static Link getLeafNodes(String name) {
-        return linkTo(methodOn(SellerCategoryController.class).getLeafNodes(name))
+        return getLeafNodes(name, null);
+    }
+
+    public static Link getLeafNodes(String name, String listingRestriction) {
+        return linkTo(methodOn(SellerCategoryController.class).getLeafNodes(name, listingRestriction))
                 .withRel("search-category-leaves");
     }
 

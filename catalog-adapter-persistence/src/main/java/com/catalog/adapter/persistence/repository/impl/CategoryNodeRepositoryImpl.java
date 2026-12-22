@@ -7,6 +7,7 @@ import com.catalog.adapter.persistence.repository.CategoryJpaRepo;
 import com.catalog.adapter.persistence.repository.CategoryNestedSetNodeRepository;
 import com.catalog.application.model.read.CategoryNodeView;
 import com.catalog.adapter.persistence.repository.CategoryNodeRepository;
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.nestedset.library.model.NodeComponent;
 import lombok.AllArgsConstructor;
 
@@ -99,7 +100,15 @@ public class CategoryNodeRepositoryImpl implements CategoryNodeRepository  {
                 .toList();
 
         CategoryEntity entity = node.getNode();
-        return new CategoryNodeView(entity.getUuid(), entity.getName(), parentId, children);
+        return new CategoryNodeView(
+                entity.getUuid(),
+                entity.getName(),
+                parentId,
+                Boolean.TRUE.equals(entity.getActive()),
+                Boolean.TRUE.equals(entity.getListingAllowed()),
+                ListingRestriction.defaultIfNull(entity.getListingRestriction()),
+                children
+        );
     }
 
     private Set<String> collectSubtreeIds(CategoryNodeView node) {

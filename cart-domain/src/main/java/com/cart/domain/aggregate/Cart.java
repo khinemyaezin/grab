@@ -85,6 +85,9 @@ public class Cart extends AggregateRoot<Id> {
             Id sellerId,
             String title,
             String sku,
+            String barcode,
+            String itemCondition,
+            String conditionNote,
             BigDecimal unitPrice,
             int quantity,
             Instant now
@@ -110,7 +113,19 @@ public class Cart extends AggregateRoot<Id> {
             line = existing.get();
             line.replaceQuantityAndPrice(line.getQuantity() + quantity, unitPrice);
         } else {
-            line = new CartLine(lineId, variantId, productId, sellerId, title, sku, unitPrice, quantity);
+            line = new CartLine(
+                    lineId,
+                    variantId,
+                    productId,
+                    sellerId,
+                    title,
+                    sku,
+                    barcode,
+                    itemCondition,
+                    conditionNote,
+                    unitPrice,
+                    quantity
+            );
             lines.add(line);
         }
         this.updatedAt = now;

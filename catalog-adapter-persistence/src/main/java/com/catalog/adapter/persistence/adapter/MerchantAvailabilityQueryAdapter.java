@@ -14,6 +14,6 @@ public class MerchantAvailabilityQueryAdapter implements MerchantAvailabilityQue
     @Override
     public Optional<MerchantAvailabilitySlice> findByMerchantId(String merchantId) {
         return availability.findByMerchantId(merchantId)
-                .map(entity -> new MerchantAvailabilitySlice(entity.getStatus(), entity.getMerchantType()));
+                .map(entity -> new MerchantAvailabilitySlice(entity.getStatus()));
     }
 }

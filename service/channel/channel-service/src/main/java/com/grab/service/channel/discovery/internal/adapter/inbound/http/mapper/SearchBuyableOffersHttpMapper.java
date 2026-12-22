@@ -19,6 +19,7 @@ public abstract class SearchBuyableOffersHttpMapper {
     @Mapping(target = "regionServed", source = "ctxResult.regionServed")
     @Mapping(target = "keyword", source = "request.keyword")
     @Mapping(target = "categoryId", source = "request.categoryId")
+    @Mapping(target = "condition", source = "request.condition")
     @Mapping(target = "pageable", expression = "java(PageRequest.of(request.page(), request.size()))")
     public abstract SearchBuyableOffersQuery toQuery(ResolveShoppingContextResult ctxResult, StorefrontSearchHttpRequest request);
 

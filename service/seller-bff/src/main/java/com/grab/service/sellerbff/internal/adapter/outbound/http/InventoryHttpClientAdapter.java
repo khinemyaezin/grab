@@ -1,6 +1,7 @@
 package com.grab.service.sellerbff.internal.adapter.outbound.http;
 
 import com.grab.service.contract.http.merchandising.inventory.FacilityBinHttpResponse;
+import com.grab.service.contract.http.merchandising.inventory.HomeDispatchLocationHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.FacilityLocationHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.FacilityLocationPageHttpResponse;
 import com.grab.service.contract.http.merchandising.inventory.FacilityZoneHttpResponse;
@@ -318,5 +319,36 @@ public class InventoryHttpClientAdapter implements SellerInventoryOutboundPort {
                         .uri("/internal/v1/inventory/facilities/bins/{binId}", binId)
                         .retrieve()
                         .bodyToMono(Void.class));
+    }
+
+    @Override
+    public Optional<HomeDispatchOutboundResult> getHomeDispatch(String merchantId, String websiteSalesChannelId) {
+        Optional<HomeDispatchLocationHttpResponse> response = executor.callOptional(SERVICE_NAME, () ->
+                merchandisingWebClient.get()
+                        .uri(uriBuilder -> {
+                            UriBuilder builder = uriBuilder
+                                    .path("/internal/v1/inventory/facilities/home-dispatch")
+                                    .queryParam("merchantId", merchantId);
+                            if (websiteSalesChannelId != null && !websiteSalesChannelId.isBlank()) {
+                                builder.queryParam("websiteSalesChannelId", websiteSalesChannelId);
+                            }
+                            return builder.build();
+                        })
+                        .retrieve()
+                        .bodyToMono(HomeDispatchLocationHttpResponse.class));
+        return response.map(this::toHomeDispatchResult);
+    }
+
+    private HomeDispatchOutboundResult toHomeDispatchResult(HomeDispatchLocationHttpResponse response) {
+        if (response == null) {
+            return null;
+        }
+        return new HomeDispatchOutboundResult(
+                response.locationId(),
+                response.code(),
+                response.name(),
+                response.active(),
+                response.routedToWebsite()
+        );
     }
 }

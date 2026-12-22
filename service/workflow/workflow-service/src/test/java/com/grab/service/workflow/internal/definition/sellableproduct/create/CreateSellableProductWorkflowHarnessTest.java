@@ -203,9 +203,10 @@ class CreateSellableProductWorkflowHarnessTest {
                         "Draft Shirt",
                         "cat-1",
                         "NEW",
+                        null,
                         "draft-shirt",
                         "DRAFT",
-                        List.of(new CreateSellableProductInput.VariantInput("SKU-DRAFT", List.of(), true))
+                        List.of(new CreateSellableProductInput.VariantInput("SKU-DRAFT", null, List.of(), true))
                 ),
                 List.of(),
                 List.of(),
@@ -360,9 +361,10 @@ class CreateSellableProductWorkflowHarnessTest {
                         "Digital Course",
                         "cat-1",
                         "NEW",
+                        null,
                         "digital-course",
                         "ACTIVE",
-                        List.of(new CreateSellableProductInput.VariantInput("SKU-DIG", List.of(), false))
+                        List.of(new CreateSellableProductInput.VariantInput("SKU-DIG", null, List.of(), false))
                 ),
                 List.of(),
                 List.of(),
@@ -446,9 +448,10 @@ class CreateSellableProductWorkflowHarnessTest {
                         "Shirt",
                         "cat-1",
                         "NEW",
+                        null,
                         "shirt",
                         "DRAFT",
-                        List.of(new CreateSellableProductInput.VariantInput(" ", List.of(), true))
+                        List.of(new CreateSellableProductInput.VariantInput(" ", null, List.of(), true))
                 ),
                 List.of(),
                 List.of(),
@@ -460,6 +463,96 @@ class CreateSellableProductWorkflowHarnessTest {
         assertThatThrownBy(() -> provider.validateStart(MERCHANT_ID, blankSku))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("sku");
+    }
+
+    @Test
+    void executesStandaloneAutoSkuHappyPathUsingCatalogGeneratedSku() {
+        String executionId = "exec-auto-sku-1";
+        CreateSellableProductInput input = new CreateSellableProductInput(
+                MERCHANT_ID,
+                ACTOR_ID,
+                new CreateSellableProductInput.ProductInput(
+                        "Vintage Jacket",
+                        "cat-open",
+                        "USED",
+                        "Minor cuff wear",
+                        null,
+                        "ACTIVE",
+                        List.of(new CreateSellableProductInput.VariantInput(null, "012345678905", List.of(), true))
+                ),
+                List.of(),
+                List.of(new CreateSellableProductInput.PricingLineInput(
+                        null, "Vintage Jacket", "USD", new BigDecimal("49.00"), 1, null, List.of()
+                )),
+                List.of(new CreateSellableProductInput.InventoryLineInput(
+                        null, "loc-home", 1, 0, 0, 0, null
+                )),
+                List.of(new PublicationLineInput(null, "sc-web")),
+                List.of(new MediaInput(null, "staged/jacket.jpg", "image/jpeg", 0)),
+                List.of(new DescriptionInput(null, "default", "Vintage Jacket", "Minor cuff wear"))
+        );
+
+        StartWorkflowCommand startCommand = startCommand(executionId, "idem-auto-sku-1", input);
+        harness.runtime().start(startCommand, NOW);
+
+        int cursor = 0;
+        List<WorkflowDispatch> wave0 = newDispatches(cursor);
+        cursor += wave0.size();
+        WorkflowDispatch assertStock = findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_STOCK_PATHS);
+        assertThat(((AssertStockPathsStepRequest) assertStock.input()).trackedSkus()).isNotEmpty();
+        succeed(executionId, findByOperation(wave0, SharedSellableProductStepDescriptors.OP_ASSERT_PUBLICATION_TARGETS), WorkflowUnit.INSTANCE);
+        succeed(executionId, assertStock, WorkflowUnit.INSTANCE);
+
+        List<WorkflowDispatch> wave1 = newDispatches(cursor);
+        cursor += wave1.size();
+        succeed(executionId, wave1.get(0), new CreateProductSetStepResult(
+                "prod-auto",
+                List.of(new ResolvedVariant("var-auto", "VNTG-0001"))
+        ));
+
+        List<WorkflowDispatch> wave2 = newDispatches(cursor);
+        cursor += wave2.size();
+        WorkflowDispatch pricingDispatch = findByOperation(wave2, CreateSellableProductStepDescriptors.OP_CREATE_VARIANT_PRICE_SETS);
+        WorkflowDispatch inventoryDispatch = findByOperation(wave2, CreateSellableProductStepDescriptors.OP_CREATE_INVENTORY_ITEMS);
+        WorkflowDispatch mediaDispatch = findByOperation(wave2, CreateSellableProductStepDescriptors.OP_REPLACE_MEDIA);
+
+        CreateVariantPriceSetsStepRequest pricingReq = (CreateVariantPriceSetsStepRequest) pricingDispatch.input();
+        assertThat(pricingReq.lines().getFirst().variantId()).isEqualTo("var-auto");
+        assertThat(pricingReq.lines().getFirst().sku()).isEqualTo("VNTG-0001");
+
+        CreateInventoryItemsStepRequest invReq = (CreateInventoryItemsStepRequest) inventoryDispatch.input();
+        assertThat(invReq.lines().getFirst().variantId()).isEqualTo("var-auto");
+        assertThat(invReq.lines().getFirst().sku()).isEqualTo("VNTG-0001");
+
+        succeed(executionId, mediaDispatch, WorkflowUnit.INSTANCE);
+        succeed(executionId, pricingDispatch, new CreateVariantPriceSetsStepResult(
+                List.of(new PricePair("var-auto", "VNTG-0001", "ps-auto"))
+        ));
+        succeed(executionId, inventoryDispatch, new CreateInventoryItemsStepResult(List.of("inv-auto")));
+
+        List<WorkflowDispatch> wave2b = newDispatches(cursor);
+        cursor += wave2b.size();
+        succeed(executionId, findByOperation(wave2b, CreateSellableProductStepDescriptors.OP_REPLACE_DESCRIPTIONS), WorkflowUnit.INSTANCE);
+
+        List<WorkflowDispatch> wave3 = newDispatches(cursor);
+        cursor += wave3.size();
+        succeed(executionId, findByOperation(wave3, CreateSellableProductStepDescriptors.OP_APPLY_STATUS), WorkflowUnit.INSTANCE);
+
+        List<WorkflowDispatch> wave4 = newDispatches(cursor);
+        cursor += wave4.size();
+        succeed(executionId, findByOperation(wave4, SharedSellableProductStepDescriptors.OP_ASSERT_PRODUCT_PUBLISHABLE), WorkflowUnit.INSTANCE);
+
+        List<WorkflowDispatch> wave5 = newDispatches(cursor);
+        WorkflowDispatch publishDispatch = findByOperation(wave5, SharedSellableProductStepDescriptors.OP_PUBLISH_TARGETS);
+        PublishTargetsStepRequest pubReq = (PublishTargetsStepRequest) publishDispatch.input();
+        assertThat(pubReq.targets()).containsExactly(new PublishedTarget("var-auto", "sc-web"));
+        RuntimeSignalResult done = succeed(executionId, publishDispatch, new PublishTargetsStepResult(pubReq.targets()));
+        assertThat(done.status()).isEqualTo(ExecutionStatus.COMPLETED);
+    }
+
+    @Test
+    void validatesUnknownSkuUnmanagedInventoryAndBatchLimits() {
+        CreateSellableProductInput valid = fullActiveInput();
 
         CreateSellableProductInput unknownPricingSku = new CreateSellableProductInput(
                 MERCHANT_ID,
@@ -485,9 +578,10 @@ class CreateSellableProductWorkflowHarnessTest {
                         "Digital",
                         "cat-1",
                         "NEW",
+                        null,
                         "digital",
                         "ACTIVE",
-                        List.of(new CreateSellableProductInput.VariantInput("SKU-DIG", List.of(), false))
+                        List.of(new CreateSellableProductInput.VariantInput("SKU-DIG", null, List.of(), false))
                 ),
                 List.of(),
                 List.of(),
@@ -637,10 +731,12 @@ class CreateSellableProductWorkflowHarnessTest {
                         "Classic Tee",
                         "cat-1",
                         "NEW",
+                        null,
                         "classic-tee",
                         "ACTIVE",
                         List.of(new CreateSellableProductInput.VariantInput(
                                 "SKU-1",
+                                null,
                                 List.of(new VariationInput("type-size", "opt-m")),
                                 true
                         ))

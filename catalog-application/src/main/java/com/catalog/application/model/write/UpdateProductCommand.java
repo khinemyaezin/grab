@@ -11,6 +11,7 @@ public record UpdateProductCommand(
         String name,
         Id categoryId,
         String condition,
+        String conditionNote,
         String slug,
         VariantSync variantSync,
         String status,
@@ -33,6 +34,7 @@ public record UpdateProductCommand(
 
     public record Variant(
             String sku,
+            String barcode,
             String matrixKey,
             List<Variation> variations,
             Boolean manageInventory

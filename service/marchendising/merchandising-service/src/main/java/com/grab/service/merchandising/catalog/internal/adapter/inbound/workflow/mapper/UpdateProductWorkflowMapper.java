@@ -21,6 +21,7 @@ public abstract class UpdateProductWorkflowMapper {
     @Mapping(target = "name", source = "product.name")
     @Mapping(target = "categoryId", source = "product.categoryId")
     @Mapping(target = "condition", source = "product.condition")
+    @Mapping(target = "conditionNote", source = "product.conditionNote")
     @Mapping(target = "slug", source = "product.slug")
     @Mapping(target = "variantSync", source = "product.variantSync")
     @Mapping(target = "status", source = "product.status")

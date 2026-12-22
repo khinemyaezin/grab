@@ -5,6 +5,7 @@ public record UpdateVariantStepRequest(
         String productId,
         String variantId,
         String sku,
+        String barcode,
         Boolean manageInventory,
         Long expectedProductVersion,
         Long expectedVariantVersion

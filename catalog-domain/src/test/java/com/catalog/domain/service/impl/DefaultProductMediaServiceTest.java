@@ -101,6 +101,7 @@ class DefaultProductMediaServiceTest {
                 new CommonId("merchant-1"),
                 "T-Shirt",
                 new CommonId("clothing"),
+                com.catalog.domain.valueobject.ListingCondition.NEW,
                 null,
                 null,
                 List.of(),

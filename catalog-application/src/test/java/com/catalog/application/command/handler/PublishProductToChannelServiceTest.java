@@ -149,6 +149,7 @@ class PublishProductToChannelServiceTest {
                 "Shirt",
                 new CommonId("cat-1"),
                 null,
+                null,
                 status,
                 "shirt",
                 List.of(),

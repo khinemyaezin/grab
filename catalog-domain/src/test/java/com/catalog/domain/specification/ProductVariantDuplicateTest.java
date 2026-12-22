@@ -52,12 +52,12 @@ public class ProductVariantDuplicateTest {
 
     @Test
     void shouldNotAddDuplicateVariantWithSameSKU() {
-        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("red"), new CommonId("color")),
                 new ProductVariation(new CommonId("small"), new CommonId("size"))
         ), true, List.of(), null, 0L);
 
-        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU001", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU001", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("red"), new CommonId("color")),
                 new ProductVariation(new CommonId("small"), new CommonId("size"))
         ), true, List.of(), null, 0L);
@@ -69,12 +69,12 @@ public class ProductVariantDuplicateTest {
 
     @Test
     void testAdded_sameVariations_returnFalse() {
-        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("red"), new CommonId("color")),
                 new ProductVariation(new CommonId("small"), new CommonId("size"))
         ), true, List.of(), null, 0L);
 
-        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU002", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU002", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("red"), new CommonId("color")),
                 new ProductVariation(new CommonId("small"), new CommonId("size"))
         ), true, List.of(), null, 0L);
@@ -85,12 +85,12 @@ public class ProductVariantDuplicateTest {
 
     @Test
     void shouldNotAddDuplicateVariantWithSameVariationsInDifferentOrder() {
-        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("red"), new CommonId("color")),
                 new ProductVariation(new CommonId("small"), new CommonId("size"))
         ), true, List.of(), null, 0L);
 
-        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU002", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU002", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("small"), new CommonId("size")),
                 new ProductVariation(new CommonId("red"), new CommonId("color"))
         ), true, List.of(), null, 0L);
@@ -102,12 +102,12 @@ public class ProductVariantDuplicateTest {
 
     @Test
     void shouldNotAddDuplicateVariantWithSameSku() {
-        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("red"), new CommonId("color")),
                 new ProductVariation(new CommonId("small"), new CommonId("size"))
         ), true, List.of(), null, 0L);
 
-        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU001", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU001", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("small"), new CommonId("size")),
                 new ProductVariation(new CommonId("red"), new CommonId("color"))
         ), true, List.of(), null, 0L);
@@ -119,12 +119,12 @@ public class ProductVariantDuplicateTest {
 
     @Test
     void shouldAddVariantWithDifferentVariations() {
-        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant1 = new ProductVariant(new CommonId("v1"), "SKU001", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("red"), new CommonId("color")),
                 new ProductVariation(new CommonId("small"), new CommonId("size"))
         ), true, List.of(), null, 0L);
 
-        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU002", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant variant2 = new ProductVariant(new CommonId("v2"), "SKU002", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("blue"), new CommonId("color")),
                 new ProductVariation(new CommonId("small"), new CommonId("size"))
         ), true, List.of(), null, 0L);

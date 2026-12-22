@@ -72,6 +72,7 @@ class GetVariantServiceTest {
                         List.of(new ProductDetailView.VariantView(
                                 VARIANT_ID,
                                 "TSHIRT-RED-L",
+                                null,
                                 ProductVariantStatus.ACTIVE.name(),
                                 true,
                                 0L,
@@ -107,6 +108,7 @@ class GetVariantServiceTest {
                         List.of(new ProductDetailView.VariantView(
                                 VARIANT_ID,
                                 "STANDALONE",
+                                null,
                                 ProductVariantStatus.ACTIVE.name(),
                                 true,
                                 0L,
@@ -161,6 +163,7 @@ class GetVariantServiceTest {
                         List.of(new ProductDetailView.VariantView(
                                 VARIANT_ID,
                                 "TSHIRT-RED-L",
+                                null,
                                 ProductVariantStatus.DELETED.name(),
                                 true,
                                 0L,
@@ -185,6 +188,7 @@ class GetVariantServiceTest {
                         List.of(new ProductDetailView.VariantView(
                                 VARIANT_ID,
                                 "TSHIRT-RED-L",
+                                null,
                                 ProductVariantStatus.ACTIVE.name(),
                                 true,
                                 0L,
@@ -210,6 +214,7 @@ class GetVariantServiceTest {
                 PRODUCT_ID,
                 ProductStatus.ACTIVE,
                 "classic-t-shirt",
+                null,
                 null,
                 CATEGORY_ID,
                 false,

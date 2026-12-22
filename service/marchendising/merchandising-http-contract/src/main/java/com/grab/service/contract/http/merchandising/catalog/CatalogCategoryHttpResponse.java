@@ -6,5 +6,5 @@ public record CatalogCategoryHttpResponse(
         String parentId,
         boolean active,
         boolean listingAllowed,
-        boolean c2cAllowed
+        String listingRestriction
 ) {}

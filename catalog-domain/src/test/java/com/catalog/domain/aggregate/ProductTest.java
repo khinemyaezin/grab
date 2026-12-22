@@ -1,6 +1,7 @@
 package com.catalog.domain.aggregate;
 
 import com.catalog.domain.exception.CatalogDomainValidationException;
+import com.catalog.domain.valueobject.ListingCondition;
 import com.catalog.domain.valueobject.ProductStatus;
 import com.catalog.domain.valueobject.ProductVariation;
 import com.grab.framework.id.impl.CommonId;
@@ -112,6 +113,7 @@ class ProductTest {
                 new CommonId("merchant-1"),
                 "T-Shirt",
                 new CommonId("clothing"),
+                ListingCondition.NEW,
                 null,
                 null,
                 List.of(),
@@ -138,6 +140,7 @@ class ProductTest {
                 new CommonId("merchant-1"),
                 "T-Shirt",
                 new CommonId("clothing"),
+                ListingCondition.NEW,
                 null,
                 null,
                 List.of(Description.create(new CommonId("desc-1"), "Default", "Title", "A description")),
@@ -211,6 +214,7 @@ class ProductTest {
                 new CommonId("merchant-1"),
                 "T-Shirt",
                 new CommonId("clothing"),
+                ListingCondition.NEW,
                 null,
                 null,
                 List.of(),
@@ -230,6 +234,7 @@ class ProductTest {
                 new CommonId("merchant-1"),
                 "T-Shirt",
                 new CommonId("clothing"),
+                ListingCondition.NEW,
                 null,
                 null,
                 List.of(Description.create(new CommonId("desc-1"), "Default", "Title", "A description")),

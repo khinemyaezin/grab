@@ -6,6 +6,8 @@ public record StorefrontSearchHttpRequest(
         String locale,
         String keyword,
         String categoryId,
+        String condition,
         int page,
         int size
-) {}
+) {
+}

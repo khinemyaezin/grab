@@ -27,6 +27,14 @@ public abstract class GetCategoryTreeHttpMapper {
                 children.add(toResponse(child));
             }
         }
-        return new CategoryTreeNodeHttpResponse(result.id(), result.name(), result.parentId(), children);
+        return new CategoryTreeNodeHttpResponse(
+                result.id(),
+                result.name(),
+                result.parentId(),
+                result.active(),
+                result.listingAllowed(),
+                result.listingRestriction() != null ? result.listingRestriction().name() : "OPEN",
+                children
+        );
     }
 }

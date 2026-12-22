@@ -24,7 +24,8 @@ public final class SellerCategoryQueries {
     ) implements Query<List<CategoryOutboundResult>> {}
 
     public record GetSellerCategoryLeavesQuery(
-            String name
+            String name,
+            String listingRestriction
     ) implements Query<List<CategoryOutboundResult>> {}
 }
 

@@ -78,8 +78,17 @@ public final class CartPeerHttpQueries
                 return Optional.empty();
             }
             CatalogVariantSliceHttpResponse slice = active.get();
-            variant = new BuyableVariant(slice.variantId(), slice.productId(),
-                    slice.merchantId(), slice.sku(), slice.title(), slice.untracked());
+            variant = new BuyableVariant(
+                    slice.variantId(),
+                    slice.productId(),
+                    slice.merchantId(),
+                    slice.sku(),
+                    slice.barcode(),
+                    slice.title(),
+                    slice.itemCondition(),
+                    slice.conditionNote(),
+                    slice.untracked()
+            );
             return Optional.of(variant);
         } catch (DownstreamServiceException | RemoteDomainException | IllegalArgumentException exception) {
             var error = new CartDomainError.NotPublished(variantId, salesChannelId);

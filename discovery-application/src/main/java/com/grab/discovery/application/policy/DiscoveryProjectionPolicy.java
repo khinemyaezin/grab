@@ -35,19 +35,63 @@ public class DiscoveryProjectionPolicy {
             Instant watermark,
             long version
     ) {
-        boolean published = !variants.isEmpty();
-        boolean hasStock = variants.stream().anyMatch(variant ->
-                "ACTIVE".equals(variant.status()) && variant.inStock()
-        );
-        return new DiscoveryProductProjection(
+        return compose(
                 salesChannelId,
                 productId,
                 merchantId,
+                null,
                 categoryId,
                 title,
                 slug,
                 description,
                 thumbnail,
+                "NEW",
+                null,
+                productStatus,
+                channelEnabled,
+                options,
+                variants,
+                watermark,
+                version
+        );
+    }
+
+    public DiscoveryProductProjection compose(
+            Id salesChannelId,
+            Id productId,
+            Id merchantId,
+            String sellerType,
+            Id categoryId,
+            String title,
+            String slug,
+            String description,
+            String thumbnail,
+            String condition,
+            String conditionNote,
+            String productStatus,
+            boolean channelEnabled,
+            List<DiscoveryProductProjection.ProductOption> options,
+            List<DiscoveryProductProjection.VariantFact> variants,
+            Instant watermark,
+            long version
+    ) {
+        boolean published = !variants.isEmpty();
+        boolean hasStock = variants.stream().anyMatch(variant ->
+                "ACTIVE".equals(variant.status()) && variant.inStock()
+        );
+        String effectiveCondition = condition == null || condition.isBlank() ? "NEW" : condition;
+        return new DiscoveryProductProjection(
+                salesChannelId,
+                productId,
+                merchantId,
+                sellerType,
+                categoryId,
+                title,
+                slug,
+                description,
+                thumbnail,
+                effectiveCondition,
+                conditionNote,
                 productStatus,
                 published,
                 channelEnabled,
@@ -65,11 +109,14 @@ public class DiscoveryProjectionPolicy {
                 stored.salesChannelId(),
                 stored.productId(),
                 stored.merchantId(),
+                stored.sellerType(),
                 stored.categoryId(),
                 stored.title(),
                 null,
                 stored.description(),
                 stored.thumbnail(),
+                stored.condition(),
+                stored.conditionNote(),
                 stored.productStatus(),
                 false,
                 stored.channelEnabled(),

@@ -9,5 +9,7 @@ public record RestoreVariantCommand(
         Id variantId,
         String expectedCurrentSku,
         String previousSku,
+        String previousBarcode,
         boolean previousManageInventory
-) implements Command<Void> {}
+) implements Command<Void> {
+}

@@ -48,10 +48,18 @@ public class CategoryModelAssembler implements RepresentationModelAssembler<Cate
     }
 
     public CollectionModel<EntityModel<CategoryResponse>> getLeafNodesModel(List<CategoryResponse> responses, String name) {
+        return getLeafNodesModel(responses, name, null);
+    }
+
+    public CollectionModel<EntityModel<CategoryResponse>> getLeafNodesModel(
+            List<CategoryResponse> responses,
+            String name,
+            String listingRestriction
+    ) {
         List<EntityModel<CategoryResponse>> items = responses.stream()
                 .map(this::toModel)
                 .toList();
-        Link collection = SellerCategoryApiLinks.getLeafNodes(name).expand();
+        Link collection = SellerCategoryApiLinks.getLeafNodes(name, listingRestriction).expand();
         CollectionModel<EntityModel<CategoryResponse>> model = CollectionModel.of(items, collection.withSelfRel(), collection);
         model.add(SellerCategoryApiLinks.saveCategory());
         return model;

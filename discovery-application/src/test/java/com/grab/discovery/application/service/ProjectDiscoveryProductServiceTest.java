@@ -12,6 +12,7 @@ import com.grab.discovery.application.policy.DiscoveryProjectionPolicy;
 import com.grab.discovery.application.port.outbound.CatalogPort;
 import com.grab.discovery.application.port.outbound.DiscoveryProductRepository;
 import com.grab.discovery.application.port.outbound.InventoryPort;
+import com.grab.discovery.application.port.outbound.MerchantProfilePort;
 import com.grab.discovery.application.port.outbound.SalesChannelQueryPort;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.impl.CommonId;
@@ -56,6 +57,8 @@ class ProjectDiscoveryProductServiceTest {
     private SalesChannelQueryPort salesChannels;
     @Mock
     private DiscoveryProductRepository projections;
+    @Mock
+    private MerchantProfilePort merchantProfiles;
     @Captor
     private ArgumentCaptor<DiscoveryProductProjection> projectionCaptor;
 
@@ -64,7 +67,7 @@ class ProjectDiscoveryProductServiceTest {
     @BeforeEach
     void setUp() {
         DiscoveryProjectionPolicy policy = new DiscoveryProjectionPolicy();
-        service = new ProjectDiscoveryProductService(catalog, inventory, salesChannels, projections, policy);
+        service = new ProjectDiscoveryProductService(catalog, inventory, salesChannels, projections, policy, merchantProfiles);
     }
 
     @Test
@@ -315,28 +318,29 @@ class ProjectDiscoveryProductServiceTest {
 
     private CatalogPort.ProductFacts productWithVariants(Id salesChannelId) {
         CatalogPort.VariantFacts activeTracked = new CatalogPort.VariantFacts(
-                PRODUCT_ID, VARIANT_ID, "SKU-A", "Tracked variant", "ACTIVE", true,
+                PRODUCT_ID, VARIANT_ID, "SKU-A", null, "Tracked variant", "ACTIVE", true,
                 Map.of("Color", "Blue"), List.of(salesChannelId)
         );
         CatalogPort.VariantFacts inactiveUntracked = new CatalogPort.VariantFacts(
-                PRODUCT_ID, UNTRACKED_VARIANT_ID, "SKU-B", "Untracked variant", "INACTIVE", false,
+                PRODUCT_ID, UNTRACKED_VARIANT_ID, "SKU-B", null, "Untracked variant", "INACTIVE", false,
                 Map.of("Color", "Red"), List.of(salesChannelId)
         );
         CatalogPort.ProductOption size = new CatalogPort.ProductOption("Size", List.of("XL", "S"));
         CatalogPort.ProductOption option = new CatalogPort.ProductOption("Color", List.of("Blue", "Red"));
         return new CatalogPort.ProductFacts(
                 PRODUCT_ID, MERCHANT_ID, CATEGORY_ID, "Product", "product-slug", "Description",
-                "https://example.com/product.jpg", "ACTIVE", List.of(size, option), List.of(inactiveUntracked, activeTracked)
+                "https://example.com/product.jpg", "NEW", null, "ACTIVE",
+                List.of(size, option), List.of(inactiveUntracked, activeTracked)
         );
     }
 
     private DiscoveryProductProjection projection(Id salesChannelId, Instant watermark) {
         DiscoveryProductProjection.VariantFact fact = new DiscoveryProductProjection.VariantFact(
-                VARIANT_ID, "SKU-A", "Tracked variant", "ACTIVE", Map.of(), 0, true, false, false
+                VARIANT_ID, "SKU-A", null, "Tracked variant", "ACTIVE", Map.of(), 0, true, false, false
         );
         return new DiscoveryProductProjection(
-                salesChannelId, PRODUCT_ID, MERCHANT_ID, CATEGORY_ID, "Product", "old-slug", "Description",
-                null, "ACTIVE", true, true, false, List.of(), List.of(fact), watermark, 7
+                salesChannelId, PRODUCT_ID, MERCHANT_ID, null, CATEGORY_ID, "Product", "old-slug", "Description",
+                null, "NEW", null, "ACTIVE", true, true, false, List.of(), List.of(fact), watermark, 7
         );
     }
 }

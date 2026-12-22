@@ -93,8 +93,33 @@ public class ProductUseCaseConfig {
     }
 
     @Bean
-    public CreateProductSetUseCase createProductSetUseCase(ProductRepository productRepository, CategoryRepository categoryRepository, UniqueSlugResolver uniqueSlugResolver, IdGenerator idGenerator, SkuGenerator skuGenerator, MatrixCombinationService matrixCombinationService, MatrixKeyGenerator matrixKeyGenerator) {
-        return new CreateProductSetService(productRepository, categoryRepository, uniqueSlugResolver, idGenerator, skuGenerator, matrixCombinationService, matrixKeyGenerator);
+    public CategoryEligibilityValidator categoryEligibilityValidator(
+            SellerListingCapabilityPort sellerListingCapabilityPort
+    ) {
+        return new CategoryEligibilityValidator(sellerListingCapabilityPort);
+    }
+
+    @Bean
+    public CreateProductSetUseCase createProductSetUseCase(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            UniqueSlugResolver uniqueSlugResolver,
+            IdGenerator idGenerator,
+            SkuGenerator skuGenerator,
+            MatrixCombinationService matrixCombinationService,
+            MatrixKeyGenerator matrixKeyGenerator,
+            CategoryEligibilityValidator categoryEligibilityValidator
+    ) {
+        return new CreateProductSetService(
+                productRepository,
+                categoryRepository,
+                uniqueSlugResolver,
+                idGenerator,
+                skuGenerator,
+                matrixCombinationService,
+                matrixKeyGenerator,
+                categoryEligibilityValidator
+        );
     }
 
     @Bean
@@ -178,8 +203,12 @@ public class ProductUseCaseConfig {
     }
 
     @Bean
-    public ModerateProductUseCase moderateProductUseCase(ProductRepository productRepository, CategoryRepository categoryRepository) {
-        return new ModerateProductService(productRepository, categoryRepository);
+    public ModerateProductUseCase moderateProductUseCase(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            CategoryEligibilityValidator categoryEligibilityValidator
+    ) {
+        return new ModerateProductService(productRepository, categoryRepository, categoryEligibilityValidator);
     }
 
     @Bean
@@ -228,13 +257,37 @@ public class ProductUseCaseConfig {
     }
 
     @Bean
-    public UpdateProductUseCase updateProductUseCase(ProductRepository productRepository, CategoryRepository categoryRepository, UniqueSlugResolver uniqueSlugResolver, IdGenerator idGenerator, SkuGenerator skuGenerator, MatrixCombinationService matrixCombinationService, MatrixCombinationSynchronizer matrixCombinationSynchronizer, MatrixKeyGenerator matrixKeyGenerator) {
-        return new UpdateProductService(productRepository, categoryRepository, uniqueSlugResolver, idGenerator, skuGenerator, matrixCombinationService, matrixCombinationSynchronizer, matrixKeyGenerator);
+    public UpdateProductUseCase updateProductUseCase(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            UniqueSlugResolver uniqueSlugResolver,
+            IdGenerator idGenerator,
+            SkuGenerator skuGenerator,
+            MatrixCombinationService matrixCombinationService,
+            MatrixCombinationSynchronizer matrixCombinationSynchronizer,
+            MatrixKeyGenerator matrixKeyGenerator,
+            CategoryEligibilityValidator categoryEligibilityValidator
+    ) {
+        return new UpdateProductService(
+                productRepository,
+                categoryRepository,
+                uniqueSlugResolver,
+                idGenerator,
+                skuGenerator,
+                matrixCombinationService,
+                matrixCombinationSynchronizer,
+                matrixKeyGenerator,
+                categoryEligibilityValidator
+        );
     }
 
     @Bean
-    public UpdateProductStatusUseCase updateProductStatusUseCase(ProductRepository productRepository, CategoryRepository categoryRepository) {
-        return new UpdateProductStatusService(productRepository, categoryRepository);
+    public UpdateProductStatusUseCase updateProductStatusUseCase(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            CategoryEligibilityValidator categoryEligibilityValidator
+    ) {
+        return new UpdateProductStatusService(productRepository, categoryRepository, categoryEligibilityValidator);
     }
 
     @Bean
@@ -321,7 +374,11 @@ public class ProductUseCaseConfig {
             ProductQueryPort productQueryPort,
             ProductDetailResultAssembler productDetailResultAssembler
     ) {
-        return new GetCatalogProductFactsService(buyabilityQueryPort, productQueryPort, productDetailResultAssembler);
+        return new GetCatalogProductFactsService(
+                buyabilityQueryPort,
+                productQueryPort,
+                productDetailResultAssembler
+        );
     }
 
     @Bean
@@ -330,7 +387,11 @@ public class ProductUseCaseConfig {
             ProductQueryPort productQueryPort,
             ProductDetailResultAssembler productDetailResultAssembler
     ) {
-        return new GetCatalogVariantFactsService(buyabilityQueryPort, productQueryPort, productDetailResultAssembler);
+        return new GetCatalogVariantFactsService(
+                buyabilityQueryPort,
+                productQueryPort,
+                productDetailResultAssembler
+        );
     }
 
     @Bean
@@ -369,9 +430,10 @@ public class ProductUseCaseConfig {
     @Bean
     public AssertProductUpdatableUseCase assertProductUpdatableUseCase(
             ProductQueryPort productQueryPort,
-            CategoryQueryPort categoryQueryPort
+            CategoryQueryPort categoryQueryPort,
+            CategoryEligibilityValidator categoryEligibilityValidator
     ) {
-        return new AssertProductUpdatableService(productQueryPort, categoryQueryPort);
+        return new AssertProductUpdatableService(productQueryPort, categoryQueryPort, categoryEligibilityValidator);
     }
 
     @Bean

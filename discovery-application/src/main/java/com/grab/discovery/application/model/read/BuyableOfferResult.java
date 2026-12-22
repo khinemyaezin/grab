@@ -16,11 +16,14 @@ public record BuyableOfferResult(
         boolean regionServed,
         Id productId,
         Id merchantId,
+        String sellerType,
         Id categoryId,
         String title,
         String slug,
         String description,
         String thumbnail,
+        String condition,
+        String conditionNote,
         String productStatus,
         boolean published,
         boolean channelEnabled,
@@ -32,6 +35,7 @@ public record BuyableOfferResult(
         List<VariantOffer> variants
 ) {
     public BuyableOfferResult {
+        condition = condition == null || condition.isBlank() ? "NEW" : condition;
         options = options == null ? List.of() : List.copyOf(options);
         variants = variants == null ? List.of() : List.copyOf(variants);
     }
@@ -45,6 +49,7 @@ public record BuyableOfferResult(
     public record VariantOffer(
             Id variantId,
             String sku,
+            String barcode,
             String title,
             String status,
             Map<String, String> optionValues,

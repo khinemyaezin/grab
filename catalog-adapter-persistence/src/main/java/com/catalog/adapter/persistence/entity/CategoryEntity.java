@@ -6,6 +6,7 @@ import com.nestedset.library.annotation.NameColumn;
 import com.nestedset.library.annotation.RightColumn;
 import com.nestedset.library.model.NestedSet;
 import com.catalog.adapter.persistence.category.ICategory;
+import com.catalog.domain.valueobject.ListingRestriction;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -43,8 +44,9 @@ public class CategoryEntity implements NestedSet<Long>, ICategory {
     @Column(name = "listing_allowed", nullable = false)
     private Boolean listingAllowed = true;
 
-    @Column(name = "c2c_allowed", nullable = false)
-    private Boolean c2cAllowed = true;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "listing_restriction", nullable = false, length = 32)
+    private ListingRestriction listingRestriction = ListingRestriction.OPEN;
 
     public CategoryEntity() {
 

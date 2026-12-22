@@ -62,7 +62,13 @@ public class MerchantLifecycleEventPublisher {
                 merchantType,
                 primaryMarketCountryCode,
                 event.occurredAt(),
-                version
+                version,
+                event.addressLine1(),
+                event.addressLine2(),
+                event.addressCity(),
+                event.addressRegion(),
+                event.addressPostalCode(),
+                event.addressCountryCode()
         );
         List<Event> events = List.of(integration);
         outbox.produce("MerchantAccount", merchantId, events);

@@ -12,7 +12,7 @@ public final class SellerCategoryCommands {
             String parentId,
             Boolean active,
             Boolean listingAllowed,
-            Boolean c2cAllowed
+            String listingRestriction
     ) implements Command<CategoryOutboundResult> {}
 
     public record DeleteSellerCategoryCommand(

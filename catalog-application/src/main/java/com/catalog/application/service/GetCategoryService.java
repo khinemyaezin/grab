@@ -35,7 +35,7 @@ public class GetCategoryService implements GetCategoryUseCase {
                 category.parentId(),
                 category.active(),
                 category.listingAllowed(),
-                category.c2cAllowed()
+                category.listingRestriction()
         );
     }
 }

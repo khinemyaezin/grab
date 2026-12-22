@@ -48,6 +48,9 @@ public class CartJpaAssembler {
             lineEntity.setSellerId(line.getSellerId().getValue());
             lineEntity.setTitle(line.getTitle());
             lineEntity.setSku(line.getSku());
+            lineEntity.setBarcode(line.getBarcode());
+            lineEntity.setItemCondition(line.getItemCondition() == null ? "NEW" : line.getItemCondition());
+            lineEntity.setConditionNote(line.getConditionNote());
             lineEntity.setUnitPrice(line.getUnitPrice());
             lineEntity.setQuantity(line.getQuantity());
         }
@@ -78,6 +81,9 @@ public class CartJpaAssembler {
                 ids.map(source.getSellerId()),
                 source.getTitle(),
                 source.getSku(),
+                source.getBarcode(),
+                source.getItemCondition(),
+                source.getConditionNote(),
                 source.getUnitPrice(),
                 source.getQuantity()
         );

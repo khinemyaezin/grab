@@ -32,6 +32,9 @@ class CartTest {
                 new CommonId("seller-1"),
                 "Shirt",
                 "SKU-1",
+                null,
+                "NEW",
+                null,
                 new BigDecimal("10000"),
                 1,
                 Instant.now()
@@ -43,6 +46,9 @@ class CartTest {
                 new CommonId("seller-1"),
                 "Shirt",
                 "SKU-1",
+                null,
+                "NEW",
+                null,
                 new BigDecimal("12000"),
                 1,
                 Instant.now()
@@ -70,6 +76,9 @@ class CartTest {
                 new CommonId("seller-1"),
                 "Shirt",
                 "SKU-1",
+                null,
+                "NEW",
+                null,
                 new BigDecimal("10000"),
                 1,
                 Instant.now()
@@ -82,6 +91,9 @@ class CartTest {
                 new CommonId("seller-2"),
                 "Hat",
                 "SKU-2",
+                null,
+                "NEW",
+                null,
                 new BigDecimal("5000"),
                 1,
                 Instant.now()

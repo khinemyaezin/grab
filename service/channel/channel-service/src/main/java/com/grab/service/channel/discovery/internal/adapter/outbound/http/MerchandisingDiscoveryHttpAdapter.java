@@ -69,6 +69,8 @@ public class MerchandisingDiscoveryHttpAdapter implements CatalogPort, Inventory
                             result.slug(),
                             result.description(),
                             result.thumbnail(),
+                            result.condition(),
+                            result.conditionNote(),
                             result.status(),
                             options,
                             variants
@@ -244,6 +246,7 @@ public class MerchandisingDiscoveryHttpAdapter implements CatalogPort, Inventory
                 toId(result.productId()),
                 toId(result.variantId()),
                 result.sku(),
+                result.barcode(),
                 result.title(),
                 result.status(),
                 result.manageInventory(),

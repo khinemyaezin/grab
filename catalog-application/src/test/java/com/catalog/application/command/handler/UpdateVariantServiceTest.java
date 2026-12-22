@@ -66,7 +66,7 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null);
+        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null, null);
         UpdateVariantResult result = service.execute(command);
 
         verify(productRepository).save(productCaptor.capture());
@@ -97,6 +97,7 @@ class UpdateVariantServiceTest {
                 new CommonId(CATEGORY_ID),
                 null,
                 null,
+                null,
                 List.of(),
                 List.of(new ProductMedia(
                         mediaId,
@@ -111,6 +112,7 @@ class UpdateVariantServiceTest {
         ProductVariant variant = new ProductVariant(
                 variantId,
                 "OLD-SKU",
+                null,
                 ProductVariantStatus.ACTIVE,
                 List.of(variation),
                 false,
@@ -122,7 +124,7 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        service.execute(new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null));
+        service.execute(new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null, null));
 
         verify(productRepository).save(productCaptor.capture());
         Product saved = productCaptor.getValue();
@@ -140,7 +142,7 @@ class UpdateVariantServiceTest {
         Id productId = new CommonId(PRODUCT_ID);
         when(productRepository.find(productId, productId)).thenReturn(Optional.empty());
 
-        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, new CommonId(VARIANT_ID), "SKU", null, null, null);
+        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, new CommonId(VARIANT_ID), "SKU", null, null, null, null);
 
         assertThatThrownBy(() -> service.execute(command))
                 .isInstanceOf(CatalogServiceException.class)
@@ -157,7 +159,7 @@ class UpdateVariantServiceTest {
         Product product = Product.create(productId, productId, "Product", new CommonId(CATEGORY_ID));
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, new CommonId(VARIANT_ID), "SKU", null, null, null);
+        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, new CommonId(VARIANT_ID), "SKU", null, null, null, null);
 
         assertThatThrownBy(() -> service.execute(command))
                 .isInstanceOf(CatalogServiceException.class)
@@ -182,7 +184,7 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null);
+        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null, null);
 
         assertThatThrownBy(() -> service.execute(command))
                 .isInstanceOf(CatalogServiceException.class)
@@ -207,7 +209,7 @@ class UpdateVariantServiceTest {
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
         when(productRepository.isSkuTaken(productId, "NEW-SKU", VARIANT_ID)).thenReturn(true);
 
-        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null);
+        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null, null);
 
         assertThatThrownBy(() -> service.execute(command))
                 .isInstanceOf(CatalogServiceException.class)
@@ -231,7 +233,7 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, variantId, "SAME-SKU", null, null, null);
+        UpdateVariantCommand command = new UpdateVariantCommand(productId, productId, variantId, "SAME-SKU", null, null, null, null);
         UpdateVariantResult result = service.execute(command);
 
         verify(productRepository, never()).isSkuTaken(any(), any(), any());
@@ -247,7 +249,7 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        UpdateVariantResult result = service.execute(new UpdateVariantCommand(productId, productId, variantId, "SKU-1", true, null, null));
+        UpdateVariantResult result = service.execute(new UpdateVariantCommand(productId, productId, variantId, "SKU-1", null, true, null, null));
 
         verify(productRepository).save(productCaptor.capture());
         assertThat(productCaptor.getValue().findVariantById(variantId))
@@ -265,7 +267,7 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        UpdateVariantResult result = service.execute(new UpdateVariantCommand(productId, productId, variantId, "SKU-1", false, null, null));
+        UpdateVariantResult result = service.execute(new UpdateVariantCommand(productId, productId, variantId, "SKU-1", null, false, null, null));
 
         verify(productRepository).save(productCaptor.capture());
         assertThat(productCaptor.getValue().findVariantById(variantId))
@@ -283,7 +285,7 @@ class UpdateVariantServiceTest {
 
         when(productRepository.find(productId, productId)).thenReturn(Optional.of(product));
 
-        UpdateVariantResult result = service.execute(new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null));
+        UpdateVariantResult result = service.execute(new UpdateVariantCommand(productId, productId, variantId, "NEW-SKU", null, null, null, null));
 
         verify(productRepository).save(productCaptor.capture());
         assertThat(productCaptor.getValue().findVariantById(variantId))

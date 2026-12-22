@@ -14,17 +14,28 @@ import com.catalog.application.model.write.UpdateProductStatusResult;
 import com.catalog.application.exception.CatalogServiceError;
 import com.catalog.application.exception.CatalogServiceException;
 
+import java.util.Objects;
 import java.util.Optional;
 
-@lombok.RequiredArgsConstructor
 public class UpdateProductStatusService implements UpdateProductStatusUseCase {
 
     private static final Logger log = Loggers.getLogger(UpdateProductStatusService.class);
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final CategoryEligibilityValidator categoryEligibilityValidator;
 
-        public UpdateProductStatusResult execute(UpdateProductStatusCommand command) {
+    public UpdateProductStatusService(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            CategoryEligibilityValidator categoryEligibilityValidator
+    ) {
+        this.productRepository = Objects.requireNonNull(productRepository, "productRepository");
+        this.categoryRepository = Objects.requireNonNull(categoryRepository, "categoryRepository");
+        this.categoryEligibilityValidator = Objects.requireNonNull(categoryEligibilityValidator, "categoryEligibilityValidator");
+    }
+
+    public UpdateProductStatusResult execute(UpdateProductStatusCommand command) {
         log.debug("Handling UpdateProductStatusCommand for productId={}, status={}", command.productId(), command.status());
 
         Optional<Product> hasProduct = productRepository.find(command.productId(), command.merchantId());
@@ -44,7 +55,7 @@ public class UpdateProductStatusService implements UpdateProductStatusUseCase {
 
         ProductStatus newStatus = ProductStatus.valueOf(command.status());
         if (newStatus != ProductStatus.ARCHIVED) {
-            CatalogPolicyValidator.validateCategoryPolicy(category);
+            categoryEligibilityValidator.validate(category, command.merchantId());
         }
         product.changeStatus(newStatus);
 
@@ -54,4 +65,5 @@ public class UpdateProductStatusService implements UpdateProductStatusUseCase {
 
         return new UpdateProductStatusResult(product.getId().getValue(), oldStatus, newStatusName);
     }
+
 }

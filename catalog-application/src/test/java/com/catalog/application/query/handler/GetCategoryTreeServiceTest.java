@@ -7,6 +7,7 @@ import com.catalog.application.model.read.CategoryNodeView;
 import com.catalog.application.exception.CatalogServiceException;
 import com.catalog.application.model.read.CategoryNodeResult;
 import com.catalog.application.model.read.GetCategoryTreeQuery;
+import com.catalog.domain.valueobject.ListingRestriction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,7 +41,18 @@ class GetCategoryTreeServiceTest {
                         "cat-1",
                         "Electronics",
                         null,
-                        List.of(new CategoryNodeView("cat-2", "Smartphones", "cat-1", List.of()))
+                        true,
+                        true,
+                        ListingRestriction.OPEN,
+                        List.of(new CategoryNodeView(
+                                "cat-2",
+                                "Smartphones",
+                                "cat-1",
+                                true,
+                                true,
+                                ListingRestriction.OPEN,
+                                List.of()
+                        ))
                 )
         ));
 

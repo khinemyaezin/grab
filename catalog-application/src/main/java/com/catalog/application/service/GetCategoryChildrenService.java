@@ -47,7 +47,7 @@ public class GetCategoryChildrenService implements GetCategoryChildrenUseCase {
                 category.parentId(),
                 category.active(),
                 category.listingAllowed(),
-                category.c2cAllowed()
+                category.listingRestriction()
         );
     }
 }

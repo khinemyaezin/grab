@@ -22,6 +22,15 @@ public class DiscoveryProductSearchSpecification {
             String keyword,
             String categoryId
     ) {
+        return visibleForSalesChannel(salesChannelId, keyword, categoryId, null);
+    }
+
+    public Specification<DiscoveryProductEntity> visibleForSalesChannel(
+            String salesChannelId,
+            String keyword,
+            String categoryId,
+            String condition
+    ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get(DiscoveryProductEntity_.SALES_CHANNEL_ID), salesChannelId));
@@ -50,6 +59,10 @@ public class DiscoveryProductSearchSpecification {
             }
             if (categoryId != null) {
                 predicates.add(cb.equal(root.get(DiscoveryProductEntity_.CATEGORY_ID), categoryId));
+            }
+            if (condition != null && !condition.isBlank()) {
+                String normalizedCondition = condition.trim().toUpperCase(Locale.ROOT);
+                predicates.add(cb.equal(root.get(DiscoveryProductEntity_.CONDITION), normalizedCondition));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };

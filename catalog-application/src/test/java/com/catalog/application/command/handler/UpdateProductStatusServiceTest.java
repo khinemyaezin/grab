@@ -1,5 +1,6 @@
 package com.catalog.application.command.handler;
 
+import com.catalog.application.service.CategoryEligibilityValidator;
 import com.catalog.application.service.UpdateProductStatusService;
 
 import com.catalog.domain.aggregate.Description;
@@ -10,8 +11,11 @@ import com.catalog.domain.event.ProductStatusChangedEvent;
 import com.catalog.domain.exception.CatalogDomainValidationException;
 import com.catalog.domain.port.outbound.CategoryRepository;
 import com.catalog.domain.port.outbound.ProductRepository;
+import com.catalog.domain.valueobject.ListingCapability;
 import com.catalog.domain.valueobject.ProductStatus;
 import com.catalog.domain.valueobject.ProductVariation;
+
+import java.util.EnumSet;
 import com.grab.framework.exception.ErrorCategory;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.impl.CommonId;
@@ -52,7 +56,11 @@ class UpdateProductStatusServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UpdateProductStatusService(productRepository, categoryRepository);
+        service = new UpdateProductStatusService(
+                productRepository,
+                categoryRepository,
+                new CategoryEligibilityValidator(id -> EnumSet.allOf(ListingCapability.class))
+        );
     }
 
     @Test
@@ -150,6 +158,7 @@ class UpdateProductStatusServiceTest {
                 productId,
                 "Product",
                 new CommonId(CATEGORY_ID),
+                null,
                 null,
                 "product",
                 List.of(new Description(null, "default", "Product", "Description")),

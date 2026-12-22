@@ -53,6 +53,9 @@ public class CartQueryAdapter implements CartQueryPort {
                 line.getSellerId(),
                 line.getTitle(),
                 line.getSku(),
+                line.getBarcode(),
+                line.getItemCondition(),
+                line.getConditionNote(),
                 line.getUnitPrice(),
                 line.getQuantity()
         );

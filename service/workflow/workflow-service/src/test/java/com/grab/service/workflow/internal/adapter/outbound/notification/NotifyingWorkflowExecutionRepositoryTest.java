@@ -355,11 +355,12 @@ class NotifyingWorkflowExecutionRepositoryTest {
 
     private static CreateSellableProductInput createInput(String actorId) {
         CreateSellableProductInput.VariantInput variant =
-                new CreateSellableProductInput.VariantInput("SKU-1", List.of(), true);
+                new CreateSellableProductInput.VariantInput("SKU-1", null, List.of(), true);
         CreateSellableProductInput.ProductInput product = new CreateSellableProductInput.ProductInput(
                 "Tee",
                 "cat-1",
                 "NEW",
+                null,
                 "tee",
                 "ACTIVE",
                 List.of(variant)
@@ -384,6 +385,7 @@ class NotifyingWorkflowExecutionRepositoryTest {
                 "Tee Updated",
                 "cat-1",
                 "NEW",
+                null,
                 "tee",
                 "ACTIVE",
                 variantSync
@@ -412,6 +414,7 @@ class NotifyingWorkflowExecutionRepositoryTest {
                 null,
                 null,
                 "SKU-1",
+                null,
                 true,
                 null,
                 List.of(),

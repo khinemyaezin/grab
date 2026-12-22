@@ -52,6 +52,7 @@ public interface SellerProductCatalogOutboundPort {
             String name,
             Id categoryId,
             String condition,
+            String conditionNote,
             String slug,
             String status,
             List<CreateVariantRecord> variants
@@ -59,6 +60,7 @@ public interface SellerProductCatalogOutboundPort {
 
     record CreateVariantRecord(
             String sku,
+            String barcode,
             boolean manageInventory
     ) {}
 
@@ -66,6 +68,7 @@ public interface SellerProductCatalogOutboundPort {
             String name,
             Id categoryId,
             String condition,
+            String conditionNote,
             String slug,
             Long expectedProductVersion
     ) {}
@@ -206,6 +209,7 @@ public interface SellerProductCatalogOutboundPort {
             String categoryName,
             CategoryOutboundResult category,
             String condition,
+            String conditionNote,
             String status,
             String slug,
             long version,
@@ -253,6 +257,7 @@ public interface SellerProductCatalogOutboundPort {
             String productName,
             long productVersion,
             String sku,
+            String barcode,
             String status,
             String matrixKey,
             boolean manageInventory,
@@ -281,6 +286,8 @@ public interface SellerProductCatalogOutboundPort {
             String slug,
             String categoryName,
             String categoryId,
+            String condition,
+            String conditionNote,
             MediaOutboundResult thumbnail,
             List<VariantPublicationOutboundResult> publications
     ) {}

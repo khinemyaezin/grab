@@ -9,6 +9,7 @@ public record ProductResponse(
         String categoryName,
         Category category,
         String condition,
+        String conditionNote,
         String status,
         String slug,
         long version,

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,6 +27,7 @@ public record UpdateSellableProductRequest(
             @NotBlank String name,
             @NotBlank String categoryId,
             @NotBlank String condition,
+            @Size(max = 500) String conditionNote,
             String slug,
             String status,
             @Valid VariantSyncPayload variantSync
@@ -39,6 +41,7 @@ public record UpdateSellableProductRequest(
 
     public record VariantOverridePayload(
             @NotBlank String sku,
+            @Size(max = 32) String barcode,
             String matrixKey,
             @Valid List<CreateSellableProductRequest.VariationPayload> variations,
             Boolean manageInventory
@@ -59,7 +62,7 @@ public record UpdateSellableProductRequest(
             String variantId,
             String title,
             @NotBlank String currencyCode,
-            @NotNull @DecimalMin("0") BigDecimal amount,
+            @NotNull @DecimalMin(value = "0", inclusive = false) BigDecimal amount,
             @Min(1) Integer minQuantity,
             @Min(1) Integer maxQuantity,
             @Valid List<CreateSellableProductRequest.PriceRulePayload> rules

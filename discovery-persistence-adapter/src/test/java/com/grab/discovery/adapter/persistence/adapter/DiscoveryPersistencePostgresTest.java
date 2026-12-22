@@ -150,6 +150,7 @@ class DiscoveryPersistencePostgresTest {
         DiscoveryProductProjection.VariantFact soldOutVariant = new DiscoveryProductProjection.VariantFact(
                 projection.variants().getFirst().variantId(),
                 "SKU-100",
+                "",
                 "Variant",
                 "ACTIVE",
                 Map.of(),
@@ -267,6 +268,7 @@ class DiscoveryPersistencePostgresTest {
         DiscoveryProductProjection.VariantFact inactiveVariant = new DiscoveryProductProjection.VariantFact(
                 projection.variants().getFirst().variantId(),
                 "SKU-INACTIVE",
+                "",
                 "Inactive variant",
                 "INACTIVE",
                 Map.of(),
@@ -355,8 +357,8 @@ class DiscoveryPersistencePostgresTest {
     void findKeysAfter_multipleChannelProductPairs_returnsOrderedApplicationKeys() {
         DiscoveryProductProjection first = projection("variant-first", "SKU-FIRST", DiscoveryProductProjection.NEW_PROJECTION_VERSION);
         DiscoveryProductProjection second = new DiscoveryProductProjection(
-                new CommonId("channel-2"), first.productId(), first.merchantId(), first.categoryId(),
-                first.title(), null, first.description(), first.thumbnail(), first.productStatus(),
+                new CommonId("channel-2"), first.productId(), first.merchantId(), "", first.categoryId(),
+                first.title(), null, first.description(), first.thumbnail(), "NEW", null, first.productStatus(),
                 false, false, false, first.options(), List.of(), first.updatedAt(), DiscoveryProductProjection.NEW_PROJECTION_VERSION
         );
         DiscoveryProductProjection third = withProductFacts(
@@ -472,16 +474,19 @@ class DiscoveryPersistencePostgresTest {
 
     private DiscoveryProductProjection projection(String variantId, String sku, long version) {
         DiscoveryProductProjection.VariantFact variant = new DiscoveryProductProjection.VariantFact(
-                new CommonId(variantId), sku, "Variant", "ACTIVE", Map.of("Color", "Blue"), 0, true, false, false
+                new CommonId(variantId), sku, "", "Variant", "ACTIVE", Map.of("Color", "Blue"), 0, true, false, false
         );
         return new DiscoveryProductProjection(
                 new CommonId("channel-1"),
                 new CommonId("product-1"),
                 new CommonId("merchant-1"),
+                null,
                 new CommonId("category-1"),
                 "Factual product",
                 "factual-product",
                 "Description",
+                null,
+                "NEW",
                 null,
                 "ACTIVE",
                 true,
@@ -499,9 +504,10 @@ class DiscoveryPersistencePostgresTest {
             List<DiscoveryProductProjection.VariantFact> facts
     ) {
         return new DiscoveryProductProjection(
-                projection.salesChannelId(), projection.productId(), projection.merchantId(), projection.categoryId(),
-                projection.title(), projection.slug(), projection.description(), projection.thumbnail(),
-                projection.productStatus(), projection.published(), projection.channelEnabled(), projection.hasStock(),
+                projection.salesChannelId(), projection.productId(), projection.merchantId(), projection.sellerType(),
+                projection.categoryId(), projection.title(), projection.slug(), projection.description(),
+                projection.thumbnail(), projection.condition(), projection.conditionNote(), projection.productStatus(),
+                projection.published(), projection.channelEnabled(), projection.hasStock(),
                 projection.options(), facts, projection.updatedAt(), projection.version()
         );
     }
@@ -517,11 +523,14 @@ class DiscoveryPersistencePostgresTest {
                 projection.salesChannelId(),
                 new CommonId(productId),
                 projection.merchantId(),
+                projection.sellerType(),
                 new CommonId(categoryId),
                 title,
                 slug,
                 projection.description(),
                 projection.thumbnail(),
+                projection.condition(),
+                projection.conditionNote(),
                 projection.productStatus(),
                 projection.published(),
                 projection.channelEnabled(),
@@ -535,8 +544,9 @@ class DiscoveryPersistencePostgresTest {
 
     private DiscoveryProductProjection withTitle(DiscoveryProductProjection projection, String title) {
         return new DiscoveryProductProjection(
-                projection.salesChannelId(), projection.productId(), projection.merchantId(), projection.categoryId(),
-                title, projection.slug(), projection.description(), projection.thumbnail(), projection.productStatus(),
+                projection.salesChannelId(), projection.productId(), projection.merchantId(), projection.sellerType(),
+                projection.categoryId(), title, projection.slug(), projection.description(), projection.thumbnail(),
+                projection.condition(), projection.conditionNote(), projection.productStatus(),
                 projection.published(), projection.channelEnabled(), projection.hasStock(), projection.options(),
                 projection.variants(), projection.updatedAt(), projection.version()
         );

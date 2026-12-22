@@ -17,6 +17,7 @@ public abstract class ProductVariantMapper {
 
     @Mapping(source = "entity.uuid." , target="id")
     @Mapping(source = "entity.sku" , target="sku")
+    @Mapping(source = "entity.barcode" , target="barcode")
     @Mapping(source = "variations" , target="variations")
     @Mapping(source = "entity.status" , target="status")
     @Mapping(source = "entity.manageInventory", target = "manageInventory")

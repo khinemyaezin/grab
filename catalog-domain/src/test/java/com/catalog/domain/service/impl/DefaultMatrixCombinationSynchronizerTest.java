@@ -78,7 +78,7 @@ class DefaultMatrixCombinationSynchronizerTest {
     }
 
     protected static ProductVariant variant(ProductVariation... variations) {
-        return new ProductVariant(null, "SKU-TEST", ProductVariantStatus.ACTIVE, List.of(variations), true, List.of(), null, 0L);
+        return new ProductVariant(null, "SKU-TEST", null, ProductVariantStatus.ACTIVE, List.of(variations), true, List.of(), null, 0L);
     }
 
     protected static ProductVariation variation(Id optionId, Id typeId) {

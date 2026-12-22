@@ -198,6 +198,13 @@ public class MerchantAccount extends AggregateRoot<Id> {
     public void approve(Id reviewerId, Instant now) {
         requireStatus(MerchantStatus.PENDING_REVIEW);
         transition(MerchantStatus.ACTIVE, null, reviewerId, now);
+        RegisteredAddress addr = this.registeredAddress;
+        String addressLine1 = addr == null ? null : addr.line1();
+        String addressLine2 = addr == null ? null : addr.line2();
+        String addressCity = addr == null ? null : addr.city();
+        String addressRegion = addr == null ? null : addr.region();
+        String addressPostalCode = addr == null ? null : addr.postalCode();
+        String addressCountryCode = addr == null ? null : addr.countryCode();
         addEvent(new MerchantApprovedEvent(
                 getId().getValue(),
                 type.name(),
@@ -207,7 +214,13 @@ public class MerchantAccount extends AggregateRoot<Id> {
                 reviewerId.getValue(),
                 version + 1,
                 now,
-                primaryMarketCountryCode
+                primaryMarketCountryCode,
+                addressLine1,
+                addressLine2,
+                addressCity,
+                addressRegion,
+                addressPostalCode,
+                addressCountryCode
         ));
     }
 

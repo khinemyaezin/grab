@@ -193,6 +193,7 @@ class AssertVariantUpdatableServiceTest {
         ProductDetailView.VariantView variant = new ProductDetailView.VariantView(
                 VARIANT_ID,
                 sku,
+                null,
                 variantStatus,
                 manageInventory,
                 0L,
@@ -207,6 +208,7 @@ class AssertVariantUpdatableServiceTest {
                 ProductStatus.ACTIVE,
                 "product",
                 "NEW",
+                null,
                 "cat-1",
                 false,
                 0L,

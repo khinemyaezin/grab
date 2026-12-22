@@ -30,6 +30,7 @@ public abstract class CreateSellerProductMapper {
                 request.resolveName(),
                 request.resolveCategoryId() != null ? new CommonId(request.resolveCategoryId()) : null,
                 request.resolveCondition(),
+                request.resolveConditionNote(),
                 request.resolveSlug(),
                 request.resolveStatus(),
                 variants

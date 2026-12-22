@@ -94,6 +94,7 @@ public class GetVariantService implements GetVariantUseCase {
                 product.version(),
                 variant.id(),
                 variant.sku(),
+                variant.barcode(),
                 variant.status(),
                 matrixKey,
                 variations,

@@ -7,12 +7,15 @@ public record CreateProductHttpRequest(
         String name,
         String categoryId,
         String condition,
+        String conditionNote,
         String slug,
         String status,
         List<CreateVariantHttpRequest> variants
 ) {
     public record CreateVariantHttpRequest(
             String sku,
+            String barcode,
             boolean manageInventory
-    ) {}
+    ) {
+    }
 }

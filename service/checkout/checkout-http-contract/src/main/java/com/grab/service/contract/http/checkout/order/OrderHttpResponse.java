@@ -22,9 +22,13 @@ public record OrderHttpResponse(
             String id,
             String variantId,
             String sku,
+            String barcode,
             String title,
+            String itemCondition,
+            String conditionNote,
             int quantity,
             BigDecimal unitPrice,
             BigDecimal lineTotal
-    ) {}
+    ) {
+    }
 }

@@ -96,8 +96,8 @@ class SellerWorkflowHandlersTest {
                 "merchant-1",
                 "actor-1",
                 new CreateSellableProductInput.ProductInput(
-                        "Cap", "cat-1", "NEW", "cap", "ACTIVE",
-                        List.of(new CreateSellableProductInput.VariantInput("SKU-9", List.of(), true))
+                        "Cap", "cat-1", "NEW", null, "cap", "ACTIVE",
+                        List.of(new CreateSellableProductInput.VariantInput("SKU-9", null, List.of(), true))
                 ),
                 List.of(),
                 List.of(new CreateSellableProductInput.PricingLineInput(
@@ -201,7 +201,7 @@ class SellerWorkflowHandlersTest {
                 "actor-1",
                 "prod-11",
                 null,
-                new UpdateSellableProductInput.ProductInput("Cap", "cat-1", "NEW", "cap", "ACTIVE", null),
+                new UpdateSellableProductInput.ProductInput("Cap", "cat-1", "NEW", null, "cap", "ACTIVE", null),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -233,6 +233,7 @@ class SellerWorkflowHandlersTest {
                 null,
                 null,
                 "SKU-11",
+                null,
                 true,
                 null,
                 List.of(),

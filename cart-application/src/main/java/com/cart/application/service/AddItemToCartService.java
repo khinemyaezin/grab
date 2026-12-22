@@ -107,6 +107,9 @@ public class AddItemToCartService implements AddItemToCartUseCase {
                 ids.convertIdFrom(variant.sellerId()),
                 variant.title(),
                 variant.sku(),
+                variant.barcode(),
+                variant.itemCondition(),
+                variant.conditionNote(),
                 quote.amount(),
                 command.quantity(),
                 Instant.now()

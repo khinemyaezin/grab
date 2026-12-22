@@ -11,6 +11,7 @@ public class ProductVariantEntity_ {
     public static volatile SingularAttribute<ProductVariantEntity, Long> id;
     public static volatile SingularAttribute<ProductVariantEntity, String> merchantId;
     public static volatile SingularAttribute<ProductVariantEntity, String> sku;
+    public static volatile SingularAttribute<ProductVariantEntity, String> barcode;
     public static volatile SingularAttribute<ProductVariantEntity, String> uuid;
     public static volatile SingularAttribute<ProductVariantEntity, String> status;
     public static volatile SingularAttribute<ProductVariantEntity, Boolean> manageInventory;
@@ -29,6 +30,7 @@ public class ProductVariantEntity_ {
     public static final String ID = "id";
     public static final String MERCHANT_ID = "merchantId";
     public static final String SKU = "sku";
+    public static final String BARCODE = "barcode";
     public static final String UUID = "uuid";
     public static final String STATUS = "status";
     public static final String MANAGE_INVENTORY = "manageInventory";

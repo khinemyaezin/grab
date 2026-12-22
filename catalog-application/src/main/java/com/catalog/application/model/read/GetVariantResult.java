@@ -8,6 +8,7 @@ public record GetVariantResult(
         long productVersion,
         String variantId,
         String sku,
+        String barcode,
         String status,
         String matrixKey,
         List<Variation> variations,

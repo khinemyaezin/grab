@@ -23,6 +23,10 @@ public class ProductVariantEntity {
     private String sku;
 
     @Setter
+    @Column(name = "barcode", length = 32)
+    private String barcode;
+
+    @Setter
     @Column(name = "uuid", unique = true)
     private String uuid;
 

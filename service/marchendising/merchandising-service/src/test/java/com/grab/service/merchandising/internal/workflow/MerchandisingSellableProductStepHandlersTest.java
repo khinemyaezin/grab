@@ -190,8 +190,8 @@ class MerchandisingSellableProductStepHandlersTest {
         CreateProductSetStepRequest createReq = new CreateProductSetStepRequest(
                 MERCHANT_ID,
                 new CreateSellableProductInput.ProductInput(
-                        "Shirt", "cat-1", "NEW", "shirt", "DRAFT",
-                        List.of(new CreateSellableProductInput.VariantInput("SKU-1", List.of(), true))
+                        "Shirt", "cat-1", "NEW", null, "shirt", "DRAFT",
+                        List.of(new CreateSellableProductInput.VariantInput("SKU-1", null, List.of(), true))
                 ),
                 List.of()
         );
@@ -421,7 +421,7 @@ class MerchandisingSellableProductStepHandlersTest {
             public <R> R dispatch(Command<R> command) {
                 commands.add(command);
                 if (command instanceof UpdateVariantCommand) {
-                    return (R) new UpdateVariantResult("prod-1", "var-1", "SKU-NEW", "ACTIVE", "SKU-OLD", false);
+                    return (R) new UpdateVariantResult("prod-1", "var-1", "SKU-NEW", null, "ACTIVE", "SKU-OLD", null, false);
                 }
                 if (command instanceof UpsertVariantPricesBatchCommand) {
                     UpsertVariantPricesBatchResult.AssignedPair pair =
@@ -482,14 +482,14 @@ class MerchandisingSellableProductStepHandlersTest {
                 injectIdMapper(new RestoreVariantWorkflowMapperImpl())
         );
         UpdateVariantStepResult updated = updateHandler.invoke(
-                new UpdateVariantStepRequest(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW", true, null, null),
+                new UpdateVariantStepRequest(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW", null, true, null, null),
                 forwardCall
         );
         assertThat(updated.previousSku()).isEqualTo("SKU-OLD");
         assertThat(updated.previousManageInventory()).isFalse();
 
         updateHandler.compensate(
-                new RestoreVariantUndo(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW", "SKU-OLD", false),
+                new RestoreVariantUndo(MERCHANT_ID, "prod-1", "var-1", "SKU-NEW", "SKU-OLD", null, false),
                 compCall
         );
 
@@ -531,7 +531,7 @@ class MerchandisingSellableProductStepHandlersTest {
                 new AdjustInventoryItemsStepRequest(
                         MERCHANT_ID,
                         ACTOR_ID,
-                        List.of(new AdjustInventoryItemsStepRequest.AdjustLine("inv-1", 25, "CYCLE_COUNT"))
+                        List.of(new AdjustInventoryItemsStepRequest.AdjustLine("inv-1", null, null, null, 25, "CYCLE_COUNT"))
                 ),
                 forwardCall
         );
@@ -585,6 +585,7 @@ class MerchandisingSellableProductStepHandlersTest {
                             "Old Name",
                             "cat-old",
                             "NEW",
+                            null,
                             "DRAFT",
                             "old-slug",
                             List.of(),
@@ -596,6 +597,7 @@ class MerchandisingSellableProductStepHandlersTest {
                             "New Name",
                             "cat-new",
                             "NEW",
+                            null,
                             "DRAFT",
                             "new-slug",
                             List.of(),
@@ -628,6 +630,7 @@ class MerchandisingSellableProductStepHandlersTest {
                                 "New Name",
                                 "cat-new",
                                 "NEW",
+                                null,
                                 "new-slug",
                                 "ACTIVE",
                                 new UpdateSellableProductInput.VariantSyncInput("LEAVE_AS_IS", List.of(), List.of())

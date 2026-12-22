@@ -11,6 +11,8 @@ public record ProductFactsHttpResponse(
         String slug,
         String description,
         String thumbnail,
+        String condition,
+        String conditionNote,
         String status,
         List<ProductOptionHttpResponse> options,
         List<VariantFactsHttpResponse> variants
@@ -21,10 +23,12 @@ public record ProductFactsHttpResponse(
             String productId,
             String variantId,
             String sku,
+            String barcode,
             String title,
             String status,
             boolean manageInventory,
             Map<String, String> optionValues,
             List<String> salesChannelIds
-    ) {}
+    ) {
+    }
 }

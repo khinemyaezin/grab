@@ -1,5 +1,6 @@
 package com.catalog.application.model.write;
 
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.grab.framework.id.Id;
 import com.grab.framework.cqrs.command.Command;
 
@@ -8,6 +9,6 @@ public record SaveCategoryCommand(
         Id parentId,
         Boolean active,
         Boolean listingAllowed,
-        Boolean c2cAllowed
+        ListingRestriction listingRestriction
 ) implements Command<SaveCategoryResult> {
 }

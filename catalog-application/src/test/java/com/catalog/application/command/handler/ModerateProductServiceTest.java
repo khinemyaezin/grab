@@ -3,6 +3,7 @@ package com.catalog.application.command.handler;
 import com.catalog.application.exception.CatalogServiceException;
 import com.catalog.application.model.write.ModerateProductCommand;
 import com.catalog.application.model.write.ModerateProductResult;
+import com.catalog.application.service.CategoryEligibilityValidator;
 import com.catalog.application.service.ModerateProductService;
 import com.catalog.domain.aggregate.Category;
 import com.catalog.domain.aggregate.Description;
@@ -11,9 +12,12 @@ import com.catalog.domain.aggregate.ProductMedia;
 import com.catalog.domain.aggregate.ProductVariant;
 import com.catalog.domain.port.outbound.CategoryRepository;
 import com.catalog.domain.port.outbound.ProductRepository;
+import com.catalog.domain.valueobject.ListingCapability;
 import com.catalog.domain.valueobject.ListingCondition;
 import com.catalog.domain.valueobject.ProductStatus;
 import com.catalog.domain.valueobject.ProductVariation;
+
+import java.util.EnumSet;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.impl.CommonId;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +53,11 @@ class ModerateProductServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ModerateProductService(productRepository, categoryRepository);
+        service = new ModerateProductService(
+                productRepository,
+                categoryRepository,
+                new CategoryEligibilityValidator(id -> EnumSet.allOf(ListingCapability.class))
+        );
     }
 
     @Test
@@ -127,6 +135,7 @@ class ModerateProductServiceTest {
                 "Product",
                 categoryId,
                 ListingCondition.USED,
+                "Lightly used with minor scuffing on back.",
                 "product",
                 List.of(new Description(null, "default", "Product", "Description")),
                 List.of(new ProductMedia(null, "/images/product.jpg", "/images/product.jpg", "image/png", 0))

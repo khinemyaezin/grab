@@ -66,7 +66,8 @@ public class ProductSearchSpecification {
                 product.get(ProductEntity_.CATEGORY_ENTITY),
                 product.get(ProductEntity_.MERCHANT_ID),
                 product.get(ProductEntity_.FEATURED),
-                product.get(ProductEntity_.LISTING_CONDITION)
+                product.get(ProductEntity_.LISTING_CONDITION),
+                product.get(ProductEntity_.CONDITION_NOTE)
         ));
         dataQuery.where(cb.equal(product.get(ProductEntity_.UUID), productId));
         List<ProductView> results = entityManager.createQuery(dataQuery).setMaxResults(1).getResultList();
@@ -89,7 +90,8 @@ public class ProductSearchSpecification {
                 product.get(ProductEntity_.CATEGORY_ENTITY),
                 product.get(ProductEntity_.MERCHANT_ID),
                 product.get(ProductEntity_.FEATURED),
-                product.get(ProductEntity_.LISTING_CONDITION)
+                product.get(ProductEntity_.LISTING_CONDITION),
+                product.get(ProductEntity_.CONDITION_NOTE)
         ));
         dataQuery.where(
                 cb.equal(product.get(ProductEntity_.UUID), productId),
@@ -119,7 +121,8 @@ public class ProductSearchSpecification {
                 product.get(ProductEntity_.CATEGORY_ENTITY),
                 product.get(ProductEntity_.MERCHANT_ID),
                 product.get(ProductEntity_.FEATURED),
-                product.get(ProductEntity_.LISTING_CONDITION)
+                product.get(ProductEntity_.LISTING_CONDITION),
+                product.get(ProductEntity_.CONDITION_NOTE)
         ));
         dataQuery.where(toPredicates(cb, dataQuery, product, criteria).toArray(new Predicate[0]));
         List<Order> orders = new ArrayList<>();

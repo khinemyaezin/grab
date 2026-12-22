@@ -47,6 +47,7 @@ class ProductPublicationPolicyTest {
                 "Shirt",
                 id("cat-1"),
                 null,
+                null,
                 status,
                 null,
                 null,

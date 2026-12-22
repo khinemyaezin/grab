@@ -40,9 +40,13 @@ public class RestoreVariantService implements RestoreVariantUseCase {
                 ));
 
         String currentSku = existing.getSku();
+        String currentBarcode = existing.getBarcode();
         String previousSku = command.previousSku();
+        String previousBarcode = command.previousBarcode();
         boolean previousManageInventory = command.previousManageInventory();
+        boolean barcodeMatches = Objects.equals(currentBarcode, previousBarcode);
         boolean alreadyRestored = currentSku.equalsIgnoreCase(previousSku)
+                && barcodeMatches
                 && existing.isManageInventory() == previousManageInventory;
         if (alreadyRestored) {
             return;
@@ -69,6 +73,7 @@ public class RestoreVariantService implements RestoreVariantUseCase {
         ProductVariant restored = new ProductVariant(
                 existing.getId(),
                 previousSku,
+                previousBarcode,
                 status,
                 existing.getVariations().stream().toList(),
                 previousManageInventory,

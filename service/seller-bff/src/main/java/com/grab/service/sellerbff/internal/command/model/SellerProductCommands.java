@@ -23,6 +23,7 @@ public final class SellerProductCommands {
             String name,
             Id categoryId,
             String condition,
+            String conditionNote,
             String slug,
             String status,
             List<CreateVariantRecord> variants
@@ -34,6 +35,7 @@ public final class SellerProductCommands {
             String name,
             Id categoryId,
             String condition,
+            String conditionNote,
             String slug,
             Long expectedProductVersion
     ) implements Command<ProductOutboundResult> {}

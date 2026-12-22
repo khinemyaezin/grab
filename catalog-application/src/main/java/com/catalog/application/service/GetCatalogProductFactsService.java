@@ -8,17 +8,25 @@ import com.catalog.application.model.read.ProductPublicationView;
 import com.catalog.application.port.inbound.GetCatalogProductFactsUseCase;
 import com.catalog.application.port.outbound.BuyabilityQueryPort;
 import com.catalog.application.port.outbound.ProductQueryPort;
-import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 import java.util.Optional;
 
-@RequiredArgsConstructor
 public class GetCatalogProductFactsService implements GetCatalogProductFactsUseCase {
 
     private final BuyabilityQueryPort buyabilityQueryPort;
     private final ProductQueryPort productQueryPort;
     private final ProductDetailResultAssembler assembler;
+
+    public GetCatalogProductFactsService(
+            BuyabilityQueryPort buyabilityQueryPort,
+            ProductQueryPort productQueryPort,
+            ProductDetailResultAssembler assembler
+    ) {
+        this.buyabilityQueryPort = buyabilityQueryPort;
+        this.productQueryPort = productQueryPort;
+        this.assembler = assembler;
+    }
 
     @Override
     public Optional<GetCatalogProductFactsResult> execute(GetCatalogProductFactsQuery query) {

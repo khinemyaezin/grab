@@ -21,7 +21,11 @@ public record CartHttpResponse(
             String sellerId,
             String title,
             String sku,
+            String barcode,
+            String itemCondition,
+            String conditionNote,
             BigDecimal unitPrice,
             int quantity
-    ) {}
+    ) {
+    }
 }

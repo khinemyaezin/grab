@@ -5,5 +5,5 @@ public record CreateCategoryHttpRequest(
         String parentId,
         Boolean active,
         Boolean listingAllowed,
-        Boolean c2cAllowed
+        String listingRestriction
 ) {}

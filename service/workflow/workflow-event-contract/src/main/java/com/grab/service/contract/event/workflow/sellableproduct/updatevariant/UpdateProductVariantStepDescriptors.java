@@ -42,6 +42,7 @@ public final class UpdateProductVariantStepDescriptors {
         String variantId = result.variantId();
         String expectedCurrentSku = result.sku();
         String previousSku = result.previousSku();
+        String previousBarcode = result.previousBarcode();
         boolean previousManageInventory = result.previousManageInventory();
         return new RestoreVariantUndo(
                 merchantId,
@@ -49,6 +50,7 @@ public final class UpdateProductVariantStepDescriptors {
                 variantId,
                 expectedCurrentSku,
                 previousSku,
+                previousBarcode,
                 previousManageInventory
         );
     }

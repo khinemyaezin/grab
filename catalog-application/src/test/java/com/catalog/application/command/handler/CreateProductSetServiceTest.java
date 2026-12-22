@@ -12,6 +12,7 @@ import com.catalog.domain.service.SkuGenerator;
 import com.catalog.domain.service.MatrixCombinationSynchronizer;
 import com.catalog.domain.service.MatrixKeyGenerator;
 import com.catalog.domain.service.dto.VariantOptionSelection;
+import com.catalog.domain.valueobject.ListingCapability;
 import com.catalog.domain.valueobject.ProductStatus;
 import com.catalog.domain.valueobject.ProductVariantStatus;
 import com.catalog.domain.valueobject.ProductVariation;
@@ -24,16 +25,18 @@ import com.catalog.application.model.write.CreateProductSetCommand;
 import com.catalog.application.model.write.CreateProductSetResult;
 import com.grab.framework.exception.ErrorCategory;
 import com.catalog.application.exception.CatalogServiceException;
+import com.catalog.application.service.CategoryEligibilityValidator;
 import com.catalog.application.service.StandaloneVariationFactory;
 import com.catalog.application.service.UniqueSlugResolver;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -78,8 +81,21 @@ class CreateProductSetServiceTest {
     @Captor
     private ArgumentCaptor<Product> productCaptor;
 
-    @InjectMocks
     private CreateProductSetService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new CreateProductSetService(
+                productRepository,
+                categoryRepository,
+                uniqueSlugResolver,
+                idGenerator,
+                skuGenerator,
+                matrixCombinationService,
+                matrixKeyGenerator,
+                new CategoryEligibilityValidator(id -> EnumSet.allOf(ListingCapability.class))
+        );
+    }
 
     @Test
     void handle_withVariantTypesMaterializesMatchingMatrixVariants() {
@@ -97,9 +113,13 @@ class CreateProductSetServiceTest {
                         categoryId,
                         null,
                         null,
+                        null,
+                        null,
                         List.of(new CreateProductSetCommand.Variant(
                                 "SKU-RED-001",
-                                List.of(new CreateProductSetCommand.Variation(redOptionId, colorTypeId))
+                                null,
+                                List.of(new CreateProductSetCommand.Variation(redOptionId, colorTypeId)),
+                                null
                         ))
                 ),
                 List.of(new CreateProductSetCommand.VariantType(
@@ -145,6 +165,8 @@ class CreateProductSetServiceTest {
                         categoryId,
                         null,
                         null,
+                        null,
+                        null,
                         List.of()
                 ),
                 List.of()
@@ -169,6 +191,8 @@ class CreateProductSetServiceTest {
                 new CreateProductSetCommand.Product(
                         "Simple Product",
                         categoryId,
+                        null,
+                        null,
                         null,
                         null,
                         List.of()
@@ -215,7 +239,9 @@ class CreateProductSetServiceTest {
                         categoryId,
                         null,
                         null,
-                        List.of(new CreateProductSetCommand.Variant("SKU-DIGITAL", List.of(), false))
+                        null,
+                        null,
+                        List.of(new CreateProductSetCommand.Variant("SKU-DIGITAL", null, List.of(), false))
                 ),
                 List.of()
         );
@@ -251,14 +277,20 @@ class CreateProductSetServiceTest {
                         categoryId,
                         null,
                         null,
+                        null,
+                        null,
                         List.of(
                                 new CreateProductSetCommand.Variant(
                                         "SKU-RED-001",
-                                        List.of(new CreateProductSetCommand.Variation(redOptionId, colorTypeId))
+                                        null,
+                                        List.of(new CreateProductSetCommand.Variation(redOptionId, colorTypeId)),
+                                        null
                                 ),
                                 new CreateProductSetCommand.Variant(
                                         "SKU-RED-002",
-                                        List.of(new CreateProductSetCommand.Variation(redOptionId, colorTypeId))
+                                        null,
+                                        List.of(new CreateProductSetCommand.Variation(redOptionId, colorTypeId)),
+                                        null
                                 )
                         )
                 ),
@@ -296,9 +328,13 @@ class CreateProductSetServiceTest {
                         categoryId,
                         null,
                         null,
+                        null,
+                        null,
                         List.of(new CreateProductSetCommand.Variant(
                                 "SKU-RED-001",
-                                List.of(new CreateProductSetCommand.Variation(redOptionId, colorTypeId))
+                                null,
+                                List.of(new CreateProductSetCommand.Variation(redOptionId, colorTypeId)),
+                                null
                         ))
                 ),
                 List.of(new CreateProductSetCommand.VariantType(
@@ -337,6 +373,7 @@ class CreateProductSetServiceTest {
                 new CreateProductSetCommand.Product(
                         "Simple Product",
                         categoryId,
+                        null,
                         null,
                         null,
                         "ACTIVE",

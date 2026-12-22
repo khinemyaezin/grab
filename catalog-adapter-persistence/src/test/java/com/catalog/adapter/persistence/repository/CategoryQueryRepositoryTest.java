@@ -2,6 +2,7 @@ package com.catalog.adapter.persistence.repository;
 
 import com.catalog.application.port.outbound.CategoryQueryPort;
 import com.catalog.adapter.persistence.entity.CategoryEntity;
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.catalog.adapter.persistence.repository.config.CategoryRepositoryTestConfig;
 import com.catalog.application.model.read.CategoryChildrenView;
 import com.catalog.application.model.read.CategoryNodeView;
@@ -96,7 +97,7 @@ class CategoryQueryRepositoryTest extends CategoryRepositoryTestConfig {
         entity.setName(name);
         entity.setActive(true);
         entity.setListingAllowed(true);
-        entity.setC2cAllowed(true);
+        entity.setListingRestriction(ListingRestriction.OPEN);
         return entity;
     }
 }

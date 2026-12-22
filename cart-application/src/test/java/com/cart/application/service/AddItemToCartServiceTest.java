@@ -173,7 +173,10 @@ class AddItemToCartServiceTest {
                 "prod-1",
                 sellerId,
                 sku,
+                null,
                 "Item",
+                "NEW",
+                null,
                 false
         );
     }

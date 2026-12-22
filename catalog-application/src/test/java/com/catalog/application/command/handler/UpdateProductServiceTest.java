@@ -14,6 +14,7 @@ import com.catalog.domain.port.outbound.ProductRepository;
 import com.catalog.domain.service.MatrixCombinationSynchronizer;
 import com.catalog.domain.service.MatrixKeyGenerator;
 import com.catalog.domain.service.SkuGenerator;
+import com.catalog.domain.valueobject.ListingCapability;
 import com.catalog.domain.valueobject.ProductStatus;
 import com.catalog.domain.valueobject.ProductVariantStatus;
 import com.catalog.domain.valueobject.ProductVariation;
@@ -25,6 +26,7 @@ import com.grab.framework.id.impl.CommonId;
 import com.catalog.application.model.write.UpdateProductCommand;
 import com.catalog.application.model.write.UpdateProductResult;
 import com.catalog.application.exception.CatalogServiceException;
+import com.catalog.application.service.CategoryEligibilityValidator;
 import com.catalog.application.service.StandaloneVariationFactory;
 import com.catalog.application.service.UniqueSlugResolver;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +37,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -87,8 +90,9 @@ class UpdateProductServiceTest {
                 skuGenerator,
                 matrixCombinationService,
                 matrixCombinationSynchronizer,
-                matrixKeyGenerator
-                );
+                matrixKeyGenerator,
+                new CategoryEligibilityValidator(id -> EnumSet.allOf(ListingCapability.class))
+        );
     }
 
     @Test
@@ -106,6 +110,7 @@ class UpdateProductServiceTest {
                 productId,
                 "New Name",
                 newCategoryId,
+                null,
                 null,
                 null,
                 null,
@@ -148,6 +153,7 @@ class UpdateProductServiceTest {
                 null,
                 null,
                 null,
+                null,
                 "ACTIVE",
                 false,
                 null
@@ -176,6 +182,7 @@ class UpdateProductServiceTest {
                 null,
                 null,
                 null,
+                null,
                 false,
                 null
         );
@@ -196,6 +203,7 @@ class UpdateProductServiceTest {
                 productId,
                 "Name",
                 new CommonId(CATEGORY_ID),
+                null,
                 null,
                 null,
                 null,
@@ -228,6 +236,7 @@ class UpdateProductServiceTest {
                 productId,
                 "New Name",
                 missingCategoryId,
+                null,
                 null,
                 null,
                 null,
@@ -358,9 +367,10 @@ class UpdateProductServiceTest {
                 categoryId,
                 null,
                 null,
+                null,
                 new UpdateProductCommand.VariantSync(
                         UpdateProductCommand.VariantSyncIntent.COLLAPSE_TO_STANDALONE,
-                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, "", List.of(), null)),
+                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, null, "", List.of(), null)),
                         List.of()
                 ),
                 null,
@@ -413,9 +423,10 @@ class UpdateProductServiceTest {
                 categoryId,
                 null,
                 null,
+                null,
                 new UpdateProductCommand.VariantSync(
                         UpdateProductCommand.VariantSyncIntent.COLLAPSE_TO_STANDALONE,
-                        List.of(new UpdateProductCommand.Variant("SKU-SHARED", "", List.of(), null)),
+                        List.of(new UpdateProductCommand.Variant("SKU-SHARED", null, "", List.of(), null)),
                         List.of()
                 ),
                 null,
@@ -450,6 +461,7 @@ class UpdateProductServiceTest {
         existing.addVariant(new ProductVariant(
                 standaloneVariantId,
                 STANDALONE_SKU,
+                null,
                 ProductVariantStatus.DELETED,
                 List.of(new ProductVariation(
                         new CommonId(StandaloneVariationFactory.OPTION_ID),
@@ -471,9 +483,10 @@ class UpdateProductServiceTest {
                 categoryId,
                 null,
                 null,
+                null,
                 new UpdateProductCommand.VariantSync(
                         UpdateProductCommand.VariantSyncIntent.COLLAPSE_TO_STANDALONE,
-                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, "", List.of(), null)),
+                        List.of(new UpdateProductCommand.Variant(STANDALONE_SKU, null, "", List.of(), null)),
                         List.of()
                 ),
                 null,
@@ -515,6 +528,7 @@ class UpdateProductServiceTest {
                 categoryId,
                 null,
                 null,
+                null,
                 List.of(Description.create(new CommonId("desc-1"), "Default", "Title", "A description")),
                 List.of(new ProductMedia(
                         new CommonId("media-1"),
@@ -549,9 +563,10 @@ class UpdateProductServiceTest {
                 categoryId,
                 null,
                 null,
+                null,
                 new UpdateProductCommand.VariantSync(
                         UpdateProductCommand.VariantSyncIntent.FULL_SYNC,
-                        List.of(new UpdateProductCommand.Variant(sku, "", variations, null)),
+                        List.of(new UpdateProductCommand.Variant(sku, null, "", variations, null)),
                         variantTypes
                 ),
                 null,

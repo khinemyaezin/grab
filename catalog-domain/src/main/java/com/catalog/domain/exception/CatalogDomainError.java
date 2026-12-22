@@ -11,8 +11,7 @@ public sealed interface CatalogDomainError extends MessageSource permits
         CatalogDomainError.CannotDeleteLastActiveVariant,
         CatalogDomainError.TooManyVariantCombinations,
         CatalogDomainError.ListingIncomplete,
-        CatalogDomainError.C2CConditionRequired,
-        CatalogDomainError.OfferEligibilityOnlyForC2C,
+        CatalogDomainError.ListingConditionRequired,
         CatalogDomainError.InvalidVariantTypeName,
         CatalogDomainError.InvalidVariantOptionName,
         CatalogDomainError.DuplicateVariantOption,
@@ -30,7 +29,12 @@ public sealed interface CatalogDomainError extends MessageSource permits
         CatalogDomainError.DuplicateProductMedia,
         CatalogDomainError.VariantMediaNotOwnedByProduct,
         CatalogDomainError.VariantNotFound,
-        CatalogDomainError.ProductNotPublishable {
+        CatalogDomainError.ProductNotPublishable,
+        CatalogDomainError.ConditionNoteRequired,
+        CatalogDomainError.InvalidConditionNote,
+        CatalogDomainError.InvalidBarcode,
+        CatalogDomainError.CategoryListingRestricted,
+        CatalogDomainError.CategoryListingProhibited {
 
     record InvalidProductStatusTransition(String currentStatus, String newStatus) implements CatalogDomainError {
         @Override
@@ -123,7 +127,7 @@ public sealed interface CatalogDomainError extends MessageSource permits
         }
     }
 
-    record C2CConditionRequired() implements CatalogDomainError {
+    record ListingConditionRequired() implements CatalogDomainError {
         @Override
         public ErrorCategory kind() {
             return ErrorCategory.BUSINESS_RULE;
@@ -131,24 +135,7 @@ public sealed interface CatalogDomainError extends MessageSource permits
 
         @Override
         public String code() {
-            return "cat.domain.c2c_condition_required";
-        }
-
-        @Override
-        public Map<String, Object> args() {
-            return Map.of();
-        }
-    }
-
-    record OfferEligibilityOnlyForC2C() implements CatalogDomainError {
-        @Override
-        public ErrorCategory kind() {
-            return ErrorCategory.BUSINESS_RULE;
-        }
-
-        @Override
-        public String code() {
-            return "cat.domain.offer_eligibility_only_for_c2c";
+            return "cat.domain.listing_condition_required";
         }
 
         @Override
@@ -482,6 +469,91 @@ public sealed interface CatalogDomainError extends MessageSource permits
                     "resourceType", resourceType,
                     "resourceId", resourceId
             );
+        }
+    }
+
+    record ConditionNoteRequired(String condition) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BUSINESS_RULE;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.product.condition_note_required";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("condition", condition);
+        }
+    }
+
+    record InvalidConditionNote(int maxLength) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.product.invalid_condition_note";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("maxLength", maxLength);
+        }
+    }
+
+    record InvalidBarcode(String barcode) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.variant.invalid_barcode";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("barcode", barcode);
+        }
+    }
+
+    record CategoryListingRestricted(String categoryId) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BUSINESS_RULE;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.category.listing_restricted";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("categoryId", categoryId);
+        }
+    }
+
+    record CategoryListingProhibited(String categoryId) implements CatalogDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BUSINESS_RULE;
+        }
+
+        @Override
+        public String code() {
+            return "cat.domain.category.listing_prohibited";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of("categoryId", categoryId);
         }
     }
 }

@@ -9,6 +9,9 @@ public record ProductSummaryResponse(
         String slug,
         String categoryName,
         String categoryId,
+        String condition,
+        String conditionNote,
         ProductResponse.Media thumbnail,
         List<VariantResponse.Publication> publications
-) {}
+) {
+}

@@ -45,8 +45,12 @@ public class ProductEntity implements Serializable {
     private String categoryId;
 
     @Setter
-    @Column(name = "listing_condition")
-    private String listingCondition;
+    @Column(name = "listing_condition", nullable = false)
+    private String listingCondition = "NEW";
+
+    @Setter
+    @Column(name = "condition_note", length = 500)
+    private String conditionNote;
 
     @Setter
     @Column(name = "moderation_note", length = 500)

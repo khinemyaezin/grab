@@ -24,9 +24,12 @@ public class FindCatalogVariantSliceService implements FindCatalogVariantSliceUs
                 slice.productId(),
                 slice.sellerId(),
                 slice.sku(),
+                slice.barcode(),
                 slice.title(),
                 slice.slug(),
                 slice.productStatus(),
+                slice.itemCondition(),
+                slice.conditionNote(),
                 slice.untracked(),
                 slice.media()
         );

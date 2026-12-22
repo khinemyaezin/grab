@@ -30,10 +30,12 @@ public class SellerCatalogRootController {
         model.add(SellerWorkflowApiLinks.getCreateSellableProduct(null));
         model.add(SellerWorkflowApiLinks.updateSellableProduct());
         model.add(SellerWorkflowApiLinks.getUpdateSellableProduct(null));
+        model.add(SellerProductApiLinks.getQuickListingContext());
+        model.add(SellerProductApiLinks.getQuickListing(null));
         model.add(SellerWorkflowApiLinks.updateProductVariant());
         model.add(SellerWorkflowApiLinks.getUpdateProductVariant(null));
 
-        model.add(SellerCategoryApiLinks.getLeafNodes(null));
+        model.add(SellerCategoryApiLinks.getLeafNodes(null, null));
         model.add(SellerCategoryApiLinks.getCategoryTree(null));
 
         model.add(SellerVariantOptionApiLinks.listVariantOptions(null, null));

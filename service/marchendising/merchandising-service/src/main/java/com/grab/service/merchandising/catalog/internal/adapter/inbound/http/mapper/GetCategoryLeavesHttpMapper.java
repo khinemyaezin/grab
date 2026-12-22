@@ -3,6 +3,7 @@ package com.grab.service.merchandising.catalog.internal.adapter.inbound.http.map
 import com.catalog.application.model.read.CategoryLeavesResult;
 import com.catalog.application.model.read.CategoryResult;
 import com.catalog.application.model.read.GetCategoryLeafNodesByNameQuery;
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.grab.framework.mapper.IdMapper;
 import com.grab.service.contract.http.merchandising.catalog.CatalogCategoryHttpResponse;
 import com.grab.service.merchandising.internal.config.CentralMapperConfig;
@@ -15,7 +16,14 @@ import java.util.List;
 public abstract class GetCategoryLeavesHttpMapper {
 
     public GetCategoryLeafNodesByNameQuery toQuery(String name) {
-        return new GetCategoryLeafNodesByNameQuery(name);
+        return toQuery(name, null);
+    }
+
+    public GetCategoryLeafNodesByNameQuery toQuery(String name, String listingRestriction) {
+        ListingRestriction restriction = (listingRestriction == null || listingRestriction.isBlank())
+                ? null
+                : ListingRestriction.fromName(listingRestriction);
+        return new GetCategoryLeafNodesByNameQuery(name, restriction);
     }
 
     public List<CatalogCategoryHttpResponse> toResponse(CategoryLeavesResult result) {

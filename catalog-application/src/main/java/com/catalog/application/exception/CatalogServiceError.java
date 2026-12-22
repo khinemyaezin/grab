@@ -13,7 +13,7 @@ public sealed interface CatalogServiceError extends MessageSource permits
         CatalogServiceError.ParentCategoryNotFoundForCategory,
         CatalogServiceError.CategoryHasAssignedProducts,
         CatalogServiceError.CategoryListingProhibited,
-        CatalogServiceError.CategoryC2CNotAllowed,
+        CatalogServiceError.CategoryListingRestricted,
         CatalogServiceError.VariantNotFound,
         CatalogServiceError.VariantNotFoundOrNotDeleted,
         CatalogServiceError.VariantDeletedCannotUpdate,
@@ -172,7 +172,7 @@ public sealed interface CatalogServiceError extends MessageSource permits
         }
     }
 
-    record CategoryC2CNotAllowed(String categoryId) implements CatalogServiceError {
+    record CategoryListingRestricted(String categoryId) implements CatalogServiceError {
         @Override
         public ErrorCategory kind() {
             return ErrorCategory.BUSINESS_RULE;
@@ -180,7 +180,7 @@ public sealed interface CatalogServiceError extends MessageSource permits
 
         @Override
         public String code() {
-            return "cat.service.category.c2c_not_allowed";
+            return "cat.service.category.listing_restricted";
         }
 
         @Override

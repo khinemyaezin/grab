@@ -19,6 +19,7 @@ public abstract class CreateProductHttpMapper {
     @Mapping(target = "product.name", source = "request.name")
     @Mapping(target = "product.categoryId", source = "request.categoryId")
     @Mapping(target = "product.condition", source = "request.condition")
+    @Mapping(target = "product.conditionNote", source = "request.conditionNote")
     @Mapping(target = "product.slug", source = "request.slug")
     @Mapping(target = "product.status", source = "request.status")
     @Mapping(target = "product.variants", source = "request.variants")
@@ -40,6 +41,7 @@ public abstract class CreateProductHttpMapper {
                         request != null ? request.name() : null,
                         0L,
                         v.sku(),
+                        null,
                         result.status(),
                         null,
                         false,
@@ -63,6 +65,7 @@ public abstract class CreateProductHttpMapper {
                 null,
                 category,
                 request != null ? request.condition() : null,
+                request != null ? request.conditionNote() : null,
                 result.status(),
                 request != null ? request.slug() : null,
                 0L,

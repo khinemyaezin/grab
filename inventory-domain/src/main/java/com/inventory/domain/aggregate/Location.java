@@ -33,9 +33,17 @@ public class Location extends AggregateRoot<Id> {
         this.address = address;
     }
 
+    public static final String HOME_DISPATCH_NAME = "Home Dispatch";
+
     public static Location create(Id id, Id merchantId, String code, String name, LocationType type, Address address) {
         Location location = new Location(id, merchantId, code, name, type, address, true);
         location.addEvent(new LocationCreatedEvent(id, merchantId, code, name, type, LocalDateTime.now()));
+        return location;
+    }
+
+    public static Location createHomeDispatch(Id id, Id merchantId, String code, Address address) {
+        Location location = new Location(id, merchantId, code, HOME_DISPATCH_NAME, LocationType.HOME_DISPATCH, address, true);
+        location.addEvent(new LocationCreatedEvent(id, merchantId, code, HOME_DISPATCH_NAME, LocationType.HOME_DISPATCH, LocalDateTime.now()));
         return location;
     }
 
@@ -75,6 +83,10 @@ public class Location extends AggregateRoot<Id> {
 
     public boolean isStore() {
         return type == LocationType.STORE;
+    }
+
+    public boolean isHomeDispatch() {
+        return type == LocationType.HOME_DISPATCH;
     }
 
     @Override

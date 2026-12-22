@@ -20,6 +20,7 @@ public abstract class ProductEntityMapper {
     @Mapping(source = "merchantId", target = ProductEntity_.MERCHANT_ID)
     @Mapping(source = "categoryId", target = ProductEntity_.CATEGORY_ENTITY)
     @Mapping(source = "listingCondition", target = ProductEntity_.LISTING_CONDITION)
+    @Mapping(source = "conditionNote", target = ProductEntity_.CONDITION_NOTE)
     @Mapping(source = "slug", target = ProductEntity_.SLUG)
     @Mapping(source = "featured", target = ProductEntity_.FEATURED)
     public abstract void toEntity(Product source, @MappingTarget ProductEntity destination);

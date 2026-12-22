@@ -1,6 +1,7 @@
 package com.catalog.adapter.persistence.repository;
 
 import com.catalog.adapter.persistence.entity.CategoryEntity;
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.catalog.adapter.persistence.repository.config.CategoryRepositoryTestConfig;
 import com.catalog.application.model.read.CategoryView;
 import jakarta.persistence.EntityManager;
@@ -54,7 +55,7 @@ public class CategoryJpaRepositoryTest extends CategoryRepositoryTestConfig {
         entity.setDepth(depth);
         entity.setActive(true);
         entity.setListingAllowed(true);
-        entity.setC2cAllowed(true);
+        entity.setListingRestriction(ListingRestriction.OPEN);
         entityManager.persist(entity);
     }
 

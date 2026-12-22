@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,13 +26,15 @@ public record CreateSellableProductRequest(
             @NotBlank String name,
             @NotBlank String categoryId,
             @NotBlank String condition,
+            @Size(max = 500) String conditionNote,
             String slug,
             String status,
             @NotEmpty @Valid List<VariantPayload> variants
     ) {}
 
     public record VariantPayload(
-            @NotBlank String sku,
+            String sku,
+            @Size(max = 32) String barcode,
             @Valid List<VariationPayload> variations,
             Boolean manageInventory
     ) {}
@@ -51,10 +54,10 @@ public record CreateSellableProductRequest(
     ) {}
 
     public record PricingLinePayload(
-            @NotBlank String sku,
+            String sku,
             String title,
             @NotBlank String currencyCode,
-            @NotNull @DecimalMin("0") BigDecimal amount,
+            @NotNull @DecimalMin(value = "0", inclusive = false) BigDecimal amount,
             @Min(1) Integer minQuantity,
             @Min(1) Integer maxQuantity,
             @Valid List<PriceRulePayload> rules
@@ -68,7 +71,7 @@ public record CreateSellableProductRequest(
     ) {}
 
     public record InventoryLinePayload(
-            @NotBlank String sku,
+            String sku,
             @NotBlank String locationId,
             @Min(0) int initialQuantity,
             @Min(0) Integer safetyStock,
@@ -78,7 +81,7 @@ public record CreateSellableProductRequest(
     ) {}
 
     public record PublicationLinePayload(
-            @NotBlank String sku,
+            String sku,
             @NotBlank String salesChannelId
     ) {}
 

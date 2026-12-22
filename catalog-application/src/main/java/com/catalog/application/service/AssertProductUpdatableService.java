@@ -24,13 +24,16 @@ public class AssertProductUpdatableService implements AssertProductUpdatableUseC
 
     private final ProductQueryPort productQueryPort;
     private final CategoryQueryPort categoryQueryPort;
+    private final CategoryEligibilityValidator categoryEligibilityValidator;
 
     public AssertProductUpdatableService(
             ProductQueryPort productQueryPort,
-            CategoryQueryPort categoryQueryPort
+            CategoryQueryPort categoryQueryPort,
+            CategoryEligibilityValidator categoryEligibilityValidator
     ) {
         this.productQueryPort = Objects.requireNonNull(productQueryPort, "productQueryPort");
         this.categoryQueryPort = Objects.requireNonNull(categoryQueryPort, "categoryQueryPort");
+        this.categoryEligibilityValidator = Objects.requireNonNull(categoryEligibilityValidator, "categoryEligibilityValidator");
     }
 
     @Override
@@ -49,7 +52,7 @@ public class AssertProductUpdatableService implements AssertProductUpdatableUseC
             );
         }
 
-        validateCategory(query.categoryId());
+        validateCategory(merchantId, query.categoryId());
         ProductStatus currentStatus = product.status();
         validateTargetStatus(currentStatus, query.targetStatus());
 
@@ -58,7 +61,7 @@ public class AssertProductUpdatableService implements AssertProductUpdatableUseC
         return new AssertProductUpdatableResult(productId, currentStatusName, variants);
     }
 
-    private void validateCategory(String categoryId) {
+    private void validateCategory(String merchantId, String categoryId) {
         if (categoryId == null || categoryId.isBlank()) {
             return;
         }
@@ -66,16 +69,7 @@ public class AssertProductUpdatableService implements AssertProductUpdatableUseC
         if (categories == null || categories.isEmpty()) {
             throw new CatalogServiceException(new CatalogServiceError.CategoryNotFound(categoryId));
         }
-        CategoryView category = categories.getFirst();
-        if (!category.active() || !category.listingAllowed()) {
-            throw new CatalogServiceException(new CatalogServiceError.CategoryListingProhibited(categoryId));
-        }
-        if (!category.leaf()) {
-            throw new CatalogDomainValidationException(
-                    new CatalogDomainError.CategoryNotLeaf(categoryId),
-                    "Category must be a leaf category."
-            );
-        }
+        categoryEligibilityValidator.validateView(categories.getFirst(), merchantId);
     }
 
     private void validateTargetStatus(ProductStatus currentStatus, String targetStatusRaw) {

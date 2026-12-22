@@ -23,6 +23,7 @@ public class UpdateSellerProductCommandHandler
                 command.name(),
                 command.categoryId(),
                 command.condition(),
+                command.conditionNote(),
                 command.slug(),
                 command.expectedProductVersion()
         );

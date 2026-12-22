@@ -67,6 +67,7 @@ public final class UpdateProductVariantWorkflowProvider
 
     private static final String OP_CREATE = "CREATE";
     private static final String OP_ADJUST = "ADJUST";
+    private static final String OP_UPSERT = "UPSERT";
 
     private final WorkflowDefinition<UpdateProductVariantInput, UpdateProductVariantResult> definition;
 
@@ -214,7 +215,8 @@ public final class UpdateProductVariantWorkflowProvider
     }
 
     private static boolean hasAdjustInventoryLines(StepContext<UpdateProductVariantInput> ctx) {
-        return hasInventoryLinesWithOp(ctx.input().inventoryLines(), OP_ADJUST);
+        return hasInventoryLinesWithOp(ctx.input().inventoryLines(), OP_ADJUST)
+                || hasInventoryLinesWithOp(ctx.input().inventoryLines(), OP_UPSERT);
     }
 
     private static boolean hasInventoryLinesWithOp(List<InventorySyncLineInput> lines, String expectedOp) {
@@ -287,6 +289,7 @@ public final class UpdateProductVariantWorkflowProvider
                 input.productId(),
                 input.variantId(),
                 input.sku().trim(),
+                input.barcode(),
                 input.manageInventory(),
                 input.expectedProductVersion(),
                 input.expectedVariantVersion()
@@ -357,13 +360,22 @@ public final class UpdateProductVariantWorkflowProvider
         UpdateProductVariantInput input = ctx.input();
         List<AdjustInventoryItemsStepRequest.AdjustLine> mapped = new ArrayList<>();
         for (InventorySyncLineInput line : input.inventoryLines()) {
-            if (!OP_ADJUST.equalsIgnoreCase(line.op())) {
+            if (line == null) {
+                continue;
+            }
+            boolean isAdjust = OP_ADJUST.equalsIgnoreCase(line.op());
+            boolean isUpsert = OP_UPSERT.equalsIgnoreCase(line.op());
+            if (!isAdjust && !isUpsert) {
                 continue;
             }
             InventorySyncLineInput.AdjustInventoryInput adjust = line.adjust();
+            String sku = line.sku() != null && !line.sku().isBlank() ? line.sku().trim() : input.sku().trim();
             AdjustInventoryItemsStepRequest.AdjustLine adjustLine =
                     new AdjustInventoryItemsStepRequest.AdjustLine(
                             line.inventoryItemId(),
+                            isUpsert ? input.variantId() : null,
+                            sku,
+                            line.locationId(),
                             adjust.newOnHandQuantity(),
                             adjust.reason()
                     );

@@ -70,6 +70,7 @@ class SetVariantMediaServiceTest {
                 new CommonId("electronics"),
                 null,
                 null,
+                null,
                 List.of(),
                 List.of(new ProductMedia(
                         new CommonId("media-1"),

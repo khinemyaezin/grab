@@ -3,9 +3,9 @@ package com.grab.service.workflow.internal.definition.sellableproduct.updatevari
 import com.grab.service.contract.event.workflow.sellableproduct.shared.InventorySyncLineInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PriceRuleInput;
 import com.grab.service.contract.event.workflow.sellableproduct.updatevariant.UpdateProductVariantInput;
+import com.grab.service.workflow.internal.definition.sellableproduct.shared.SellableProductInputRules;
 import io.workflow.domain.core.exception.WorkflowAuthorizationException;
 
-import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +30,7 @@ final class UpdateProductVariantValidator {
         requireNonBlank(input.productId(), "productId");
         requireNonBlank(input.variantId(), "variantId");
         requireNonBlank(input.sku(), "sku");
+        SellableProductInputRules.validateBarcode(input.barcode(), "barcode");
         validatePrice(input.price());
         validateInventoryLines(input.inventoryLines());
         validateChannelChanges(input.publishSalesChannelIds(), input.unpublishSalesChannelIds());
@@ -69,10 +70,7 @@ final class UpdateProductVariantValidator {
             return;
         }
         requireNonBlank(price.currencyCode(), "price.currencyCode");
-        BigDecimal amount = price.amount();
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("price.amount must be non-negative");
-        }
+        SellableProductInputRules.validatePositivePrice(price.amount(), "price.amount");
         Integer minQuantity = price.minQuantity();
         Integer maxQuantity = price.maxQuantity();
         if (minQuantity != null && minQuantity < 1) {
@@ -104,6 +102,7 @@ final class UpdateProductVariantValidator {
         requireBatchLimit(inventoryLines.size(), "inventoryLines");
         Set<String> seenCreateLocations = new HashSet<>();
         Set<String> seenAdjustItemIds = new HashSet<>();
+        Set<String> seenUpsertLocations = new HashSet<>();
         for (InventorySyncLineInput line : inventoryLines) {
             if (line == null) {
                 throw new IllegalArgumentException("inventoryLines must not contain null entries");
@@ -128,6 +127,16 @@ final class UpdateProductVariantValidator {
                 boolean added = seenAdjustItemIds.add(inventoryItemId);
                 if (!added) {
                     throw new IllegalArgumentException("Duplicate inventory ADJUST line for item: " + inventoryItemId);
+                }
+                InventorySyncLineInput.AdjustInventoryInput adjust = line.adjust();
+                if (adjust == null || adjust.newOnHandQuantity() < 0) {
+                    throw new IllegalArgumentException("inventoryLines[].adjust.newOnHandQuantity must be non-negative");
+                }
+            } else if ("UPSERT".equalsIgnoreCase(op)) {
+                String locationId = requireNonBlank(line.locationId(), "inventoryLines[].locationId");
+                boolean added = seenUpsertLocations.add(locationId);
+                if (!added) {
+                    throw new IllegalArgumentException("Duplicate inventory UPSERT line for location: " + locationId);
                 }
                 InventorySyncLineInput.AdjustInventoryInput adjust = line.adjust();
                 if (adjust == null || adjust.newOnHandQuantity() < 0) {

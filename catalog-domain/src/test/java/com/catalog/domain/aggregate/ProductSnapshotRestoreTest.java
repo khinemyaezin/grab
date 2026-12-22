@@ -44,6 +44,7 @@ class ProductSnapshotRestoreTest {
         ProductVariant initialVar1 = new ProductVariant(
                 oldVariantId,
                 "SKU-1-OLD",
+                "012345678905",
                 ProductVariantStatus.ACTIVE,
                 vars1,
                 false,
@@ -59,6 +60,7 @@ class ProductSnapshotRestoreTest {
                 "Old Product",
                 oldCategoryId,
                 ListingCondition.NEW,
+                null,
                 ProductStatus.DRAFT,
                 "old-product",
                 List.of(oldDesc),
@@ -74,6 +76,7 @@ class ProductSnapshotRestoreTest {
         ProductVariant snapshotVar1 = new ProductVariant(
                 oldVariantId,
                 "SKU-1-OLD",
+                "012345678905",
                 ProductVariantStatus.ACTIVE,
                 vars1,
                 false,
@@ -84,7 +87,7 @@ class ProductSnapshotRestoreTest {
         ProductVariant snapshotVar2 = ProductVariant.create(droppedVariantId, "SKU-2", vars2, true);
         List<ProductVariant> beforeVariants = List.of(snapshotVar1, snapshotVar2);
 
-        product.updateMetadata(new ProductMetadata("New Product", newCategoryId, ListingCondition.USED, "new-product"));
+        product.updateMetadata(new ProductMetadata("New Product", newCategoryId, ListingCondition.USED, "Minor wear on box", "new-product"));
         ProductVariant updatedVar1 = ProductVariant.create(oldVariantId, "SKU-1-NEW", vars1, true);
         product.updateVariant(initialVar1, updatedVar1);
         product.markVariantsDeletedSilently(List.of(droppedVariantId));
@@ -98,6 +101,7 @@ class ProductSnapshotRestoreTest {
         assertThat(product.getName()).isEqualTo("Old Product");
         assertThat(product.getCategoryId()).isEqualTo(oldCategoryId);
         assertThat(product.getListingCondition()).isEqualTo(ListingCondition.NEW);
+        assertThat(product.getConditionNote()).isNull();
         assertThat(product.getSlug()).isEqualTo("old-product");
         assertThat(product.getStatus()).isEqualTo(ProductStatus.DRAFT);
         assertThat(product.getDescriptions()).containsExactly(oldDesc);
@@ -107,6 +111,7 @@ class ProductSnapshotRestoreTest {
                 .isPresent()
                 .hasValueSatisfying(v -> {
                     assertThat(v.getSku()).isEqualTo("SKU-1-OLD");
+                    assertThat(v.getBarcode()).isEqualTo("012345678905");
                     assertThat(v.isManageInventory()).isFalse();
                 });
         assertThat(product.findVariantById(droppedVariantId))

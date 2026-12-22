@@ -24,7 +24,7 @@ public class SaveSellerCategoryCommandHandler
                 command.parentId(),
                 command.active(),
                 command.listingAllowed(),
-                command.c2cAllowed()
+                command.listingRestriction()
         );
         return outboundPort.saveCategory(record);
     }

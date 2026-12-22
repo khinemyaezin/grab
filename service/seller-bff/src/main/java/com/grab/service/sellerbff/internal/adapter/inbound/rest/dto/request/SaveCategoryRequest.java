@@ -8,5 +8,5 @@ public record SaveCategoryRequest(
         String parentId,
         Boolean active,
         Boolean listingAllowed,
-        Boolean c2cAllowed
+        String listingRestriction
 ) {}

@@ -7,9 +7,9 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.PriceRule
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PublicationLineInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.VariationInput;
 import com.grab.service.contract.event.workflow.sellableproduct.update.UpdateSellableProductInput;
+import com.grab.service.workflow.internal.definition.sellableproduct.shared.SellableProductInputRules;
 import io.workflow.domain.core.exception.WorkflowAuthorizationException;
 
-import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -44,7 +44,7 @@ final class UpdateSellableProductValidator {
         }
         requireNonBlank(product.name(), "product.name");
         requireNonBlank(product.categoryId(), "product.categoryId");
-        requireNonBlank(product.condition(), "product.condition");
+        SellableProductInputRules.validateConditionAndNote(product.condition(), product.conditionNote());
         validateVariantSync(product.variantSync());
         validatePricingLines(input.pricingLines());
         validateInventoryLines(input.inventoryLines());
@@ -90,6 +90,7 @@ final class UpdateSellableProductValidator {
                     throw new IllegalArgumentException("Duplicate variant SKU: " + trimmedSku);
                 }
             }
+            SellableProductInputRules.validateBarcode(override.barcode(), "product.variantSync.overrides[].barcode");
             validateVariations(override.variations());
         }
     }
@@ -144,10 +145,7 @@ final class UpdateSellableProductValidator {
             }
             requireNonBlank(line.sku(), "pricingLines[].sku");
             requireNonBlank(line.currencyCode(), "pricingLines[].currencyCode");
-            BigDecimal amount = line.amount();
-            if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
-                throw new IllegalArgumentException("pricingLines[].amount must be non-negative");
-            }
+            SellableProductInputRules.validatePositivePrice(line.amount(), "pricingLines[].amount");
             validateQuantityRange(line.minQuantity(), line.maxQuantity(), "pricingLines[]");
             validatePriceRules(line.rules(), "pricingLines[].rules");
         }
@@ -186,6 +184,7 @@ final class UpdateSellableProductValidator {
         requireBatchLimit(lines.size(), "inventoryLines");
         Set<String> seenCreatePairs = new HashSet<>();
         Set<String> seenAdjustItemIds = new HashSet<>();
+        Set<String> seenUpsertPairs = new HashSet<>();
         for (InventorySyncLineInput line : lines) {
             if (line == null) {
                 throw new IllegalArgumentException("inventoryLines must not contain null entries");
@@ -212,6 +211,17 @@ final class UpdateSellableProductValidator {
                 boolean added = seenAdjustItemIds.add(inventoryItemId);
                 if (!added) {
                     throw new IllegalArgumentException("Duplicate inventory ADJUST line for item: " + inventoryItemId);
+                }
+                InventorySyncLineInput.AdjustInventoryInput adjust = line.adjust();
+                if (adjust == null || adjust.newOnHandQuantity() < 0) {
+                    throw new IllegalArgumentException("inventoryLines[].adjust.newOnHandQuantity must be non-negative");
+                }
+            } else if ("UPSERT".equalsIgnoreCase(op)) {
+                String locationId = requireNonBlank(line.locationId(), "inventoryLines[].locationId");
+                String pairKey = sku + "::" + locationId;
+                boolean added = seenUpsertPairs.add(pairKey);
+                if (!added) {
+                    throw new IllegalArgumentException("Duplicate inventory UPSERT line for SKU and location: " + pairKey);
                 }
                 InventorySyncLineInput.AdjustInventoryInput adjust = line.adjust();
                 if (adjust == null || adjust.newOnHandQuantity() < 0) {

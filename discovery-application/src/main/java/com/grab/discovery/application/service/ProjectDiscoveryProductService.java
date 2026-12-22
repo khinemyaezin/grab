@@ -14,6 +14,7 @@ import com.grab.discovery.application.port.inbound.ProjectDiscoveryProductUseCas
 import com.grab.discovery.application.port.outbound.CatalogPort;
 import com.grab.discovery.application.port.outbound.DiscoveryProductRepository;
 import com.grab.discovery.application.port.outbound.InventoryPort;
+import com.grab.discovery.application.port.outbound.MerchantProfilePort;
 import com.grab.discovery.application.port.outbound.SalesChannelQueryPort;
 import com.grab.framework.id.Id;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +36,7 @@ public class ProjectDiscoveryProductService implements ProjectDiscoveryProductUs
     private final SalesChannelQueryPort salesChannels;
     private final DiscoveryProductRepository projections;
     private final DiscoveryProjectionPolicy policy;
+    private final MerchantProfilePort merchantProfiles;
 
     @Override
     public void execute(ProjectDiscoveryProductCommand command) {
@@ -219,15 +221,19 @@ public class ProjectDiscoveryProductService implements ProjectDiscoveryProductUs
                         option.values().stream().sorted().toList()
                 ))
                 .toList();
+        String sellerType = resolveSellerType(product.merchantId(), previous);
         DiscoveryProductProjection projection = policy.compose(
                 target.salesChannelId(),
                 product.productId(),
                 product.merchantId(),
+                sellerType,
                 product.categoryId(),
                 product.title(),
                 product.slug(),
                 product.description(),
                 product.thumbnail(),
+                product.condition(),
+                product.conditionNote(),
                 product.status(),
                 salesChannels.isEnabled(target.salesChannelId()),
                 options,
@@ -259,6 +265,7 @@ public class ProjectDiscoveryProductService implements ProjectDiscoveryProductUs
             variants.add(new DiscoveryProductProjection.VariantFact(
                     variant.variantId(),
                     variant.sku(),
+                    variant.barcode(),
                     variant.title(),
                     variant.status(),
                     orderedOptionValues(variant.optionValues()),
@@ -294,6 +301,16 @@ public class ProjectDiscoveryProductService implements ProjectDiscoveryProductUs
             return previous.updatedAt();
         }
         return candidate;
+    }
+
+    private String resolveSellerType(Id merchantId, DiscoveryProductProjection previous) {
+        if (merchantProfiles != null && merchantId != null) {
+            Optional<String> resolved = merchantProfiles.findSellerType(merchantId);
+            if (resolved != null && resolved.isPresent()) {
+                return resolved.get();
+            }
+        }
+        return previous == null ? null : previous.sellerType();
     }
 
     private void addTarget(Map<String, TargetPair> targets, Id channelId, Id productId) {

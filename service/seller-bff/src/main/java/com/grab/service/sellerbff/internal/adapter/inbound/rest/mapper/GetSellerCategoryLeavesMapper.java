@@ -11,7 +11,7 @@ import java.util.List;
 @Mapper(config = CentralMapperConfig.class)
 public abstract class GetSellerCategoryLeavesMapper {
 
-    public abstract GetSellerCategoryLeavesQuery toQuery(String name);
+    public abstract GetSellerCategoryLeavesQuery toQuery(String name, String listingRestriction);
 
     public abstract CategoryResponse toResponse(CategoryOutboundResult result);
 

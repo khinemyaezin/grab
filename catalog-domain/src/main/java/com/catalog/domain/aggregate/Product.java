@@ -14,6 +14,8 @@ import com.catalog.domain.event.ProductVariantDeletedEvent;
 import com.catalog.domain.event.ProductVariantRestoredEvent;
 import com.catalog.domain.exception.CatalogDomainError;
 import com.catalog.domain.exception.CatalogDomainValidationException;
+import com.catalog.domain.policy.ListingConditionPolicy;
+import com.catalog.domain.valueobject.ConditionNote;
 import com.catalog.domain.valueobject.ListingCondition;
 import com.catalog.domain.valueobject.ProductMetadata;
 import com.catalog.domain.valueobject.ProductSlug;
@@ -65,6 +67,9 @@ public class Product extends AggregateRoot<Id> {
     private ListingCondition listingCondition;
 
     @Getter
+    private String conditionNote;
+
+    @Getter
     private final long version;
 
     public Product(
@@ -73,6 +78,7 @@ public class Product extends AggregateRoot<Id> {
             String name,
             Id categoryId,
             ListingCondition listingCondition,
+            String conditionNote,
             ProductStatus status,
             String slug,
             List<Description> descriptions,
@@ -85,7 +91,8 @@ public class Product extends AggregateRoot<Id> {
         ProductTitle validatedTitle = ProductTitle.of(name);
         this.name = validatedTitle.value();
         this.categoryId = Objects.requireNonNull(categoryId);
-        this.listingCondition = listingCondition;
+        this.listingCondition = ListingCondition.defaultIfNull(listingCondition);
+        this.conditionNote = ConditionNote.normalizeNullable(conditionNote);
         this.status = status == null ? ProductStatus.DRAFT : status;
         ProductSlug resolvedSlug = (slug == null || slug.isBlank())
                 ? ProductSlug.fromTitle(validatedTitle)
@@ -104,7 +111,7 @@ public class Product extends AggregateRoot<Id> {
     }
 
     public static Product create(Id id, Id merchantId, String name, Id categoryId) {
-        return create(id, merchantId, name, categoryId, null, null, List.of(), List.of());
+        return create(id, merchantId, name, categoryId, ListingCondition.NEW, null, null, List.of(), List.of());
     }
 
     public static Product create(
@@ -113,16 +120,22 @@ public class Product extends AggregateRoot<Id> {
             String name,
             Id categoryId,
             ListingCondition condition,
+            String conditionNote,
             String slug,
             List<Description> descriptions,
             List<ProductMedia> medias
     ) {
+        ListingCondition resolvedCondition = condition == null ? ListingCondition.NEW : condition;
+        ConditionNote validatedNote = ConditionNote.ofNullable(conditionNote);
+        ListingConditionPolicy.validate(resolvedCondition, validatedNote);
+        String normalizedNote = validatedNote == null ? null : validatedNote.value();
         return new Product(
                 id,
                 merchantId,
                 name,
                 categoryId,
-                condition,
+                resolvedCondition,
+                normalizedNote,
                 ProductStatus.DRAFT,
                 slug,
                 descriptions,
@@ -340,7 +353,8 @@ public class Product extends AggregateRoot<Id> {
 
         this.name = previousMetadata.name();
         this.categoryId = previousCategoryId;
-        this.listingCondition = previousMetadata.condition();
+        this.listingCondition = ListingCondition.defaultIfNull(previousMetadata.condition());
+        this.conditionNote = ConditionNote.normalizeNullable(previousMetadata.conditionNote());
         this.slug = previousMetadata.slug();
         this.status = targetStatus;
 
@@ -378,7 +392,8 @@ public class Product extends AggregateRoot<Id> {
                 super.addEvent(new ProductVariantRestoredEvent(this.getId(), variantId));
             }
             boolean detailsChanged = !Objects.equals(currentVariant.getSku(), previousVariant.getSku())
-                    || currentVariant.isManageInventory() != previousVariant.isManageInventory();
+                    || currentVariant.isManageInventory() != previousVariant.isManageInventory()
+                    || !Objects.equals(currentVariant.getBarcode(), previousVariant.getBarcode());
             if (detailsChanged) {
                 super.addEvent(new ProductVariantChangeEvent(
                         this.getId(),
@@ -392,7 +407,7 @@ public class Product extends AggregateRoot<Id> {
 
     public ProductMetadata metadata() {
         return new ProductMetadata(
-                name, categoryId, listingCondition, slug
+                name, categoryId, listingCondition, conditionNote, slug
         );
     }
 
@@ -403,10 +418,15 @@ public class Product extends AggregateRoot<Id> {
                 ? ProductSlug.of(this.slug)
                 : ProductSlug.of(next.slug());
         Id nextCategoryId = Objects.requireNonNull(next.categoryId());
+        ListingCondition nextCondition = ListingCondition.defaultIfNull(next.condition());
+        ConditionNote validatedConditionNote = ConditionNote.ofNullable(next.conditionNote());
+        ListingConditionPolicy.validate(nextCondition, validatedConditionNote);
+        String normalizedConditionNote = validatedConditionNote == null ? null : validatedConditionNote.value();
         ProductMetadata normalizedNext = new ProductMetadata(
                 validatedTitle.value(),
                 nextCategoryId,
-                next.condition(),
+                nextCondition,
+                normalizedConditionNote,
                 validatedSlug.value()
         );
 
@@ -419,7 +439,8 @@ public class Product extends AggregateRoot<Id> {
         }
 
         this.name = validatedTitle.value();
-        this.listingCondition = next.condition();
+        this.listingCondition = nextCondition;
+        this.conditionNote = normalizedConditionNote;
         this.slug = validatedSlug.value();
 
         addEvent(new ProductUpdatedEvent(getId(), this.name, this.categoryId));
@@ -577,6 +598,8 @@ public class Product extends AggregateRoot<Id> {
                     "Listing is incomplete."
             );
         }
+        ConditionNote validatedNote = ConditionNote.ofNullable(this.conditionNote);
+        ListingConditionPolicy.validate(this.listingCondition, validatedNote);
         if (this.getActiveVariants().isEmpty()) {
             throw new CatalogDomainValidationException(
                     new CatalogDomainError.ProductActivationRequiresActiveVariants(),

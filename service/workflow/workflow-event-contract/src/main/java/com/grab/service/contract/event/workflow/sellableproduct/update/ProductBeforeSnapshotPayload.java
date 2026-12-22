@@ -6,6 +6,7 @@ public record ProductBeforeSnapshotPayload(
         String name,
         String categoryId,
         String condition,
+        String conditionNote,
         String status,
         String slug,
         List<DescriptionSnapshot> descriptions,
@@ -31,12 +32,14 @@ public record ProductBeforeSnapshotPayload(
     public record VariantSnapshot(
             String variantId,
             String sku,
+            String barcode,
             String status,
             boolean manageInventory,
             List<VariationSnapshot> variations,
             List<String> mediaIds,
             String thumbnailMediaId
-    ) {}
+    ) {
+    }
 
     public record VariationSnapshot(
             String typeId,

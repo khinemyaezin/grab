@@ -7,6 +7,7 @@ import com.catalog.application.model.read.CategoryView;
 import com.catalog.application.exception.CatalogServiceException;
 import com.catalog.application.model.read.CategoryResult;
 import com.catalog.application.model.read.GetCategoryParentQuery;
+import com.catalog.domain.valueobject.ListingRestriction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,7 +37,7 @@ class GetCategoryParentServiceTest {
     void handle_mapsParentFromQueryRepository() {
         when(categoryQueryRepository.exists("cat-2")).thenReturn(true);
         when(categoryQueryRepository.findParent("cat-2")).thenReturn(Optional.of(
-                new CategoryView("cat-1", "Electronics", null, true, true, true, false)
+                new CategoryView("cat-1", "Electronics", null, true, true, ListingRestriction.OPEN, false)
         ));
 
         CategoryResult result = service.execute(new GetCategoryParentQuery("cat-2"));

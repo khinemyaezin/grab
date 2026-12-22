@@ -20,7 +20,7 @@ public class GetSellerCategoryLeavesQueryHandler
 
     @Override
     public List<CategoryOutboundResult> handle(GetSellerCategoryLeavesQuery query) {
-        return outboundPort.findLeafCategories(query.name());
+        return outboundPort.findLeafCategories(query.name(), query.listingRestriction());
     }
 
     @Override

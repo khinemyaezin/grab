@@ -10,6 +10,7 @@ import com.pricing.application.util.PricingResultMapper;
 import com.pricing.domain.aggregate.PriceSet;
 import com.pricing.domain.entity.Price;
 import com.pricing.domain.entity.PriceRule;
+import com.pricing.domain.policy.C2cPricingPolicy;
 import com.pricing.domain.port.outbound.PriceSetRepository;
 import com.pricing.domain.port.outbound.VariantPriceSetLinkRepository;
 import com.pricing.domain.valueobject.CurrencyCode;
@@ -237,12 +238,14 @@ public class UpsertVariantPricesBatchService implements UpsertVariantPricesBatch
     }
 
     private Price toBasePrice(UpsertVariantPricesBatchCommand.Line line, Id priceSetId) {
+        MoneyAmount amount = MoneyAmount.of(line.amount());
+        C2cPricingPolicy.validatePositiveConsumerPrice(amount);
         return Price.createBase(
                 idGenerator.generateId(),
                 priceSetId,
                 line.title(),
                 CurrencyCode.of(line.currencyCode()),
-                MoneyAmount.of(line.amount()),
+                amount,
                 line.minQuantity(),
                 line.maxQuantity(),
                 PricingResultMapper.toRules(idGenerator, line.rules())

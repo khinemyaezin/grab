@@ -27,10 +27,12 @@ public record UpdateSellableProductInput(
             String name,
             String categoryId,
             String condition,
+            String conditionNote,
             String slug,
             String status,
             VariantSyncInput variantSync
-    ) {}
+    ) {
+    }
 
     public record VariantSyncInput(
             String intent,
@@ -40,10 +42,12 @@ public record UpdateSellableProductInput(
 
     public record VariantOverrideInput(
             String sku,
+            String barcode,
             String matrixKey,
             List<VariationInput> variations,
             Boolean manageInventory
-    ) {}
+    ) {
+    }
 
     public record VariantTypeInput(
             String typeId,

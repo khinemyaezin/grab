@@ -2,10 +2,17 @@ package com.grab.service.sellerbff;
 
 import com.grab.archunit.ArchUnitSupport;
 import com.grab.archunit.BffArchRules;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition;
 import org.junit.jupiter.api.Test;
+
+import java.util.Set;
+import java.util.stream.Collectors;
 
 class SellerBffArchitectureTest {
 
@@ -118,5 +125,35 @@ class SellerBffArchitectureTest {
         BffArchRules.noDomainOrPersistenceAdapterDependencies().check(classes);
         BffArchRules.controllersMustNotInjectStoresOrRepositories().check(classes);
         BffArchRules.dtosMustBeRecords().check(classes);
+    }
+
+    @Test
+    void commandHandlersMustNotOrchestrateMultipleDomainOutboundPorts() {
+        Set<String> edgeSessionPorts = Set.of(
+                "com.grab.service.sellerbff.port.outbound.SellerSessionRevocationOutboundPort",
+                "com.grab.service.sellerbff.port.outbound.SellerOidcProviderOutboundPort"
+        );
+        JavaClasses classes = ArchUnitSupport.importProductionClasses(PACKAGE);
+        ArchRule rule = ArchRuleDefinition.classes()
+                .that().resideInAPackage("com.grab.service.sellerbff.internal.command.handler..")
+                .and().areTopLevelClasses()
+                .should(new ArchCondition<>("inject at most one domain outbound port") {
+                    @Override
+                    public void check(JavaClass item, ConditionEvents events) {
+                        Set<String> domainPorts = item.getFields().stream()
+                                .map(field -> field.getRawType().getName())
+                                .filter(name -> name.startsWith("com.grab.service.sellerbff.port.outbound."))
+                                .filter(name -> !edgeSessionPorts.contains(name))
+                                .collect(Collectors.toSet());
+                        if (domainPorts.size() > 1) {
+                            events.add(SimpleConditionEvent.violated(
+                                    item,
+                                    item.getSimpleName() + " injects multiple domain outbound ports: " + domainPorts
+                                            + " (move multi-context write orchestration into workflow-service)"
+                            ));
+                        }
+                    }
+                });
+        rule.check(classes);
     }
 }

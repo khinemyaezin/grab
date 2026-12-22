@@ -98,6 +98,7 @@ public class ProductSearchService implements ProductSearchUseCase {
             Map<String, ProductHeroMediaView> heroMediaByProductId,
             Map<String, List<ProductSearchResult.Publication>> publicationsByProductId
     ) {
+        String resolvedCondition = (view.condition() == null || view.condition().isBlank()) ? "NEW" : view.condition();
         return new ProductSearchResult(
                 view.id(),
                 view.name(),
@@ -105,6 +106,8 @@ public class ProductSearchService implements ProductSearchUseCase {
                 view.slug(),
                 resolveCategoryName(categoryViewMap, view.categoryId()),
                 view.categoryId(),
+                resolvedCondition,
+                view.conditionNote(),
                 toThumbnail(heroMediaByProductId.get(view.id())),
                 publicationsByProductId.getOrDefault(view.id(), List.of())
         );

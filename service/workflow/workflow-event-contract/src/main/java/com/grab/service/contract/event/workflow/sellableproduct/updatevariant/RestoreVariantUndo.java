@@ -6,5 +6,7 @@ public record RestoreVariantUndo(
         String variantId,
         String expectedCurrentSku,
         String previousSku,
+        String previousBarcode,
         boolean previousManageInventory
-) {}
+) {
+}

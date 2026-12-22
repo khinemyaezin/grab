@@ -6,7 +6,6 @@ import java.util.List;
 
 public record GetProductPayload(
         String sellerId,
-        String sellerType,
         String condition,
         boolean offerEligible,
         List<Description> descriptions,

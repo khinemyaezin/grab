@@ -25,9 +25,12 @@ public class FindPublishedVariantService implements FindPublishedVariantUseCase 
                 slice.productId(),
                 slice.sellerId(),
                 slice.sku(),
+                slice.barcode(),
                 slice.title(),
                 slice.slug(),
                 slice.productStatus(),
+                slice.itemCondition(),
+                slice.conditionNote(),
                 slice.untracked(),
                 slice.media()
         );

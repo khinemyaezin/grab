@@ -16,7 +16,7 @@ public interface SellerCategoryOutboundPort {
 
     List<CategoryOutboundResult> findChildren(String categoryId);
 
-    List<CategoryOutboundResult> findLeafCategories(String name);
+    List<CategoryOutboundResult> findLeafCategories(String name, String listingRestriction);
 
     void deleteCategory(String categoryId);
 
@@ -25,7 +25,7 @@ public interface SellerCategoryOutboundPort {
             String parentId,
             Boolean active,
             Boolean listingAllowed,
-            Boolean c2cAllowed
+            String listingRestriction
     ) {}
 
     record CategoryOutboundResult(
@@ -34,13 +34,16 @@ public interface SellerCategoryOutboundPort {
             String parentId,
             boolean active,
             boolean listingAllowed,
-            boolean c2cAllowed
+            String listingRestriction
     ) {}
 
     record CategoryNodeOutboundResult(
             String id,
             String name,
             String slug,
+            boolean active,
+            boolean listingAllowed,
+            String listingRestriction,
             List<CategoryNodeOutboundResult> children
     ) {}
 }

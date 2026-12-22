@@ -6,5 +6,9 @@ public record CategoryTreeNodeHttpResponse(
         String id,
         String name,
         String parentId,
+        boolean active,
+        boolean listingAllowed,
+        String listingRestriction,
         List<CategoryTreeNodeHttpResponse> children
-) {}
+) {
+}

@@ -45,6 +45,15 @@ public class CartLineEntity {
     @Column
     private String sku;
 
+    @Column(length = 32)
+    private String barcode;
+
+    @Column(name = "item_condition", nullable = false, length = 32)
+    private String itemCondition = "NEW";
+
+    @Column(name = "condition_note", length = 500)
+    private String conditionNote;
+
     @Column(name = "unit_price", nullable = false, precision = 19, scale = 4)
     private BigDecimal unitPrice;
 

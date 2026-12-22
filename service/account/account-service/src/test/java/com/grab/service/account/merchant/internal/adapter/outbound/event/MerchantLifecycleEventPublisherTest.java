@@ -35,7 +35,13 @@ class MerchantLifecycleEventPublisherTest {
                 "user-1",
                 2L,
                 occurredAt,
-                "SG"
+                "SG",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
         );
 
         publisher.approved(event);

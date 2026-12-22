@@ -17,4 +17,12 @@ public interface LocationQueryPort {
     Optional<LocationView> findById(String locationId);
 
     Optional<LocationView> findByCode(String code);
+
+    default Optional<LocationView> findByMerchantIdAndType(String merchantId, LocationType type) {
+        return Optional.empty();
+    }
+
+    default boolean isRoutedToChannel(String locationId, String salesChannelId) {
+        return false;
+    }
 }

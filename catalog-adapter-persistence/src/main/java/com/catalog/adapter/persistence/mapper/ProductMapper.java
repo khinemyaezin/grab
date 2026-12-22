@@ -23,6 +23,7 @@ public abstract class ProductMapper {
     @Mapping(source = "entity." + ProductEntity_.MERCHANT_ID , target="merchantId")
     @Mapping(source = "entity." + ProductEntity_.CATEGORY_ENTITY , target="categoryId")
     @Mapping(source = "entity." + ProductEntity_.LISTING_CONDITION , target="listingCondition")
+    @Mapping(source = "entity." + ProductEntity_.CONDITION_NOTE , target="conditionNote")
     @Mapping(source = "entity." + ProductEntity_.STATUS , target="status")
     @Mapping(source = "entity." + ProductEntity_.SLUG, target = "slug")
     @Mapping(target = "version", expression = "java(entity.getVersion() == null ? 0L : entity.getVersion())")

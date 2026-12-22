@@ -9,6 +9,7 @@ public record CatalogVariantHttpResponse(
         String productName,
         long productVersion,
         String sku,
+        String barcode,
         String status,
         String matrixKey,
         boolean manageInventory,

@@ -66,14 +66,20 @@ public class BuyabilityQueryAdapter implements BuyabilityQueryPort {
 
     private VariantSlice toSlice(ProductVariantEntity variant) {
         ProductEntity product = variant.getProduct();
+        String rawCondition = product == null ? null : product.getListingCondition();
+        String resolvedCondition = (rawCondition == null || rawCondition.isBlank()) ? "NEW" : rawCondition;
+        String conditionNote = product == null ? null : product.getConditionNote();
         return new VariantSlice(
                 variant.getUuid(),
                 product == null ? null : product.getUuid(),
                 variant.getMerchantId(),
                 variant.getSku(),
+                variant.getBarcode(),
                 product == null ? null : product.getName(),
                 product == null ? null : product.getSlug(),
                 product == null || product.getStatus() == null ? null : product.getStatus().name(),
+                resolvedCondition,
+                conditionNote,
                 !variant.isManageInventory(),
                 variant.getThumbnailMediaUuid()
         );

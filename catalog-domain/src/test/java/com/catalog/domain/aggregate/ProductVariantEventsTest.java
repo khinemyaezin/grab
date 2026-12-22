@@ -48,7 +48,7 @@ class ProductVariantEventsTest {
         product.addVariant(variant);
         product.pullEvents();
 
-        ProductVariant updated = new ProductVariant(new CommonId("v1"), "SKU002", ProductVariantStatus.ACTIVE, List.of(
+        ProductVariant updated = new ProductVariant(new CommonId("v1"), "SKU002", null, ProductVariantStatus.ACTIVE, List.of(
                 new ProductVariation(new CommonId("red"), new CommonId("color"))
         ), true, List.of(), null, 0L);
         boolean ok = product.updateVariant(variant, updated);

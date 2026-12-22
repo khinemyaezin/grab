@@ -1,6 +1,7 @@
 package com.catalog.adapter.persistence.repository.impl;
 
 import com.catalog.adapter.persistence.entity.CategoryEntity;
+import com.catalog.domain.valueobject.ListingRestriction;
 import com.catalog.adapter.persistence.repository.CategoryJpaRetrievingDelegate;
 import com.catalog.adapter.persistence.repository.config.CategoryRepositoryTestConfig;
 import com.nestedset.app.config.JpaNestedSetRepositoryConfiguration;
@@ -129,7 +130,7 @@ public class CategoryJpaRetrievingDelegateImplTest extends CategoryRepositoryTes
         entity.setDepth(depth);
         entity.setActive(true);
         entity.setListingAllowed(true);
-        entity.setC2cAllowed(true);
+        entity.setListingRestriction(ListingRestriction.OPEN);
         entityManager.persist(entity);
     }
 }

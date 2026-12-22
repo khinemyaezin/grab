@@ -10,28 +10,9 @@ public record ProductView(
         String categoryId,
         String merchantId,
         boolean featured,
-        String condition
+        String condition,
+        String conditionNote
 ) {
-    public ProductView(
-            String id,
-            String name,
-            String status,
-            String slug,
-            String categoryId
-    ) {
-        this(id, name, status, slug, categoryId, null, false, null);
-    }
-
-    public ProductView(
-            String id,
-            String name,
-            ProductStatus status,
-            String slug,
-            String categoryId
-    ) {
-        this(id, name, status != null ? status.name() : null, slug, categoryId, null, false, null);
-    }
-
     public ProductView(
             String id,
             String name,
@@ -40,7 +21,8 @@ public record ProductView(
             String categoryId,
             String merchantId,
             Boolean featured,
-            String condition
+            String condition,
+            String conditionNote
     ) {
         this(
                 id,
@@ -50,7 +32,8 @@ public record ProductView(
                 categoryId,
                 merchantId,
                 featured != null && featured,
-                condition
+                condition == null || condition.isBlank() ? "NEW" : condition,
+                conditionNote
         );
     }
 }

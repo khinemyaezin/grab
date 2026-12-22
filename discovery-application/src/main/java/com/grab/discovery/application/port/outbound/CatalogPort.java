@@ -33,11 +33,14 @@ public interface CatalogPort {
             String slug,
             String description,
             String thumbnail,
+            String condition,
+            String conditionNote,
             String status,
             List<ProductOption> options,
             List<VariantFacts> variants
     ) {
         public ProductFacts {
+            condition = condition == null || condition.isBlank() ? "NEW" : condition;
             options = options == null ? List.of() : List.copyOf(options);
             variants = variants == null ? List.of() : List.copyOf(variants);
         }
@@ -53,6 +56,7 @@ public interface CatalogPort {
             Id productId,
             Id variantId,
             String sku,
+            String barcode,
             String title,
             String status,
             boolean manageInventory,

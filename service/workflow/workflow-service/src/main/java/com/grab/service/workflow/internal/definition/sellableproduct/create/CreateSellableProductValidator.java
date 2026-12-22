@@ -6,9 +6,9 @@ import com.grab.service.contract.event.workflow.sellableproduct.shared.MediaInpu
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PriceRuleInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.PublicationLineInput;
 import com.grab.service.contract.event.workflow.sellableproduct.shared.VariationInput;
+import com.grab.service.workflow.internal.definition.sellableproduct.shared.SellableProductInputRules;
 import io.workflow.domain.core.exception.WorkflowAuthorizationException;
 
-import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -40,18 +40,35 @@ final class CreateSellableProductValidator {
         }
         requireNonBlank(product.name(), "product.name");
         requireNonBlank(product.categoryId(), "product.categoryId");
-        requireNonBlank(product.condition(), "product.condition");
+        SellableProductInputRules.validateConditionAndNote(product.condition(), product.conditionNote());
 
-        Map<String, Boolean> variantInventoryFlags = validateVariants(product.variants());
+        boolean allowAutoSku = isStandaloneAutoSku(product.variants(), input.variantTypes());
+        Map<String, Boolean> variantInventoryFlags = validateVariants(product.variants(), allowAutoSku);
         validateVariantTypes(input.variantTypes());
-        validatePricingLines(input.pricingLines(), variantInventoryFlags);
-        validateInventoryLines(input.inventoryLines(), variantInventoryFlags);
-        validatePublicationLines(input.publicationLines(), variantInventoryFlags);
+        validatePricingLines(input.pricingLines(), variantInventoryFlags, allowAutoSku);
+        validateInventoryLines(input.inventoryLines(), variantInventoryFlags, allowAutoSku);
+        validatePublicationLines(input.publicationLines(), variantInventoryFlags, allowAutoSku);
         validateMedias(input.medias());
         validateDescriptions(input.descriptions());
     }
 
-    private static Map<String, Boolean> validateVariants(List<CreateSellableProductInput.VariantInput> variants) {
+    private static boolean isStandaloneAutoSku(
+            List<CreateSellableProductInput.VariantInput> variants,
+            List<CreateSellableProductInput.VariantTypeInput> variantTypes
+    ) {
+        if (variantTypes != null && !variantTypes.isEmpty()) {
+            return false;
+        }
+        if (variants == null || variants.size() != 1 || variants.getFirst() == null) {
+            return false;
+        }
+        return variants.getFirst().sku() == null;
+    }
+
+    private static Map<String, Boolean> validateVariants(
+            List<CreateSellableProductInput.VariantInput> variants,
+            boolean allowAutoSku
+    ) {
         if (variants == null || variants.isEmpty()) {
             throw new IllegalArgumentException("product.variants must not be empty");
         }
@@ -61,14 +78,20 @@ final class CreateSellableProductValidator {
             if (variant == null) {
                 throw new IllegalArgumentException("product.variants must not contain null entries");
             }
-            String sku = requireNonBlank(variant.sku(), "product.variants[].sku").trim();
-            String normalizedSku = sku.toLowerCase(Locale.ROOT);
+            String normalizedSku;
+            if (allowAutoSku && variant.sku() == null) {
+                normalizedSku = "";
+            } else {
+                String sku = requireNonBlank(variant.sku(), "product.variants[].sku").trim();
+                normalizedSku = sku.toLowerCase(Locale.ROOT);
+            }
             Boolean manageInventory = variant.manageInventory();
             boolean tracked = !Boolean.FALSE.equals(manageInventory);
             Boolean previous = variantInventoryFlags.put(normalizedSku, tracked);
             if (previous != null) {
-                throw new IllegalArgumentException("Duplicate variant SKU: " + sku);
+                throw new IllegalArgumentException("Duplicate variant SKU: " + variant.sku());
             }
+            SellableProductInputRules.validateBarcode(variant.barcode(), "product.variants[].barcode");
             validateVariations(variant.variations());
         }
         return variantInventoryFlags;
@@ -113,7 +136,8 @@ final class CreateSellableProductValidator {
 
     private static void validatePricingLines(
             List<CreateSellableProductInput.PricingLineInput> pricingLines,
-            Map<String, Boolean> variantInventoryFlags
+            Map<String, Boolean> variantInventoryFlags,
+            boolean allowAutoSku
     ) {
         if (pricingLines == null) {
             return;
@@ -123,15 +147,12 @@ final class CreateSellableProductValidator {
             if (line == null) {
                 throw new IllegalArgumentException("pricingLines must not contain null entries");
             }
-            String sku = requireNonBlank(line.sku(), "pricingLines[].sku").trim();
-            if (!variantInventoryFlags.containsKey(sku.toLowerCase(Locale.ROOT))) {
-                throw new IllegalArgumentException("Pricing line references unknown variant SKU: " + sku);
+            String normalizedSku = resolveSkuKey(line.sku(), "pricingLines[].sku", allowAutoSku);
+            if (!variantInventoryFlags.containsKey(normalizedSku)) {
+                throw new IllegalArgumentException("Pricing line references unknown variant SKU: " + line.sku());
             }
             requireNonBlank(line.currencyCode(), "pricingLines[].currencyCode");
-            BigDecimal amount = line.amount();
-            if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
-                throw new IllegalArgumentException("pricingLines[].amount must be non-negative");
-            }
+            SellableProductInputRules.validatePositivePrice(line.amount(), "pricingLines[].amount");
             Integer minQuantity = line.minQuantity();
             Integer maxQuantity = line.maxQuantity();
             if (minQuantity != null && minQuantity < 1) {
@@ -163,7 +184,8 @@ final class CreateSellableProductValidator {
 
     private static void validateInventoryLines(
             List<CreateSellableProductInput.InventoryLineInput> inventoryLines,
-            Map<String, Boolean> variantInventoryFlags
+            Map<String, Boolean> variantInventoryFlags,
+            boolean allowAutoSku
     ) {
         if (inventoryLines == null) {
             return;
@@ -174,14 +196,13 @@ final class CreateSellableProductValidator {
             if (line == null) {
                 throw new IllegalArgumentException("inventoryLines must not contain null entries");
             }
-            String sku = requireNonBlank(line.sku(), "inventoryLines[].sku").trim();
-            String normalizedSku = sku.toLowerCase(Locale.ROOT);
+            String normalizedSku = resolveSkuKey(line.sku(), "inventoryLines[].sku", allowAutoSku);
             Boolean tracked = variantInventoryFlags.get(normalizedSku);
             if (tracked == null) {
-                throw new IllegalArgumentException("Inventory line references unknown variant SKU: " + sku);
+                throw new IllegalArgumentException("Inventory line references unknown variant SKU: " + line.sku());
             }
             if (!tracked) {
-                throw new IllegalArgumentException("Inventory line targets unmanaged variant SKU: " + sku);
+                throw new IllegalArgumentException("Inventory line targets unmanaged variant SKU: " + line.sku());
             }
             String locationId = requireNonBlank(line.locationId(), "inventoryLines[].locationId");
             String pairKey = normalizedSku + "::" + locationId;
@@ -201,7 +222,8 @@ final class CreateSellableProductValidator {
 
     private static void validatePublicationLines(
             List<PublicationLineInput> publicationLines,
-            Map<String, Boolean> variantInventoryFlags
+            Map<String, Boolean> variantInventoryFlags,
+            boolean allowAutoSku
     ) {
         if (publicationLines == null) {
             return;
@@ -212,10 +234,9 @@ final class CreateSellableProductValidator {
             if (line == null) {
                 throw new IllegalArgumentException("publicationLines must not contain null entries");
             }
-            String sku = requireNonBlank(line.sku(), "publicationLines[].sku").trim();
-            String normalizedSku = sku.toLowerCase(Locale.ROOT);
+            String normalizedSku = resolveSkuKey(line.sku(), "publicationLines[].sku", allowAutoSku);
             if (!variantInventoryFlags.containsKey(normalizedSku)) {
-                throw new IllegalArgumentException("Publication line references unknown variant SKU: " + sku);
+                throw new IllegalArgumentException("Publication line references unknown variant SKU: " + line.sku());
             }
             String salesChannelId = requireNonBlank(line.salesChannelId(), "publicationLines[].salesChannelId");
             String pairKey = normalizedSku + "::" + salesChannelId;
@@ -263,6 +284,13 @@ final class CreateSellableProductValidator {
         if (value != null && value < 0) {
             throw new IllegalArgumentException(fieldName + " must be non-negative");
         }
+    }
+
+    private static String resolveSkuKey(String rawSku, String fieldName, boolean allowAutoSku) {
+        if (allowAutoSku && rawSku == null) {
+            return "";
+        }
+        return requireNonBlank(rawSku, fieldName).trim().toLowerCase(Locale.ROOT);
     }
 
     private static String requireNonBlank(String value, String fieldName) {

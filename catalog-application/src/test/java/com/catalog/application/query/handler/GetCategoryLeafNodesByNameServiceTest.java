@@ -6,6 +6,7 @@ import com.catalog.application.port.outbound.CategoryQueryPort;
 import com.catalog.application.model.read.CategoryView;
 import com.catalog.application.model.read.CategoryLeavesResult;
 import com.catalog.application.model.read.GetCategoryLeafNodesByNameQuery;
+import com.catalog.domain.valueobject.ListingRestriction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,11 +33,11 @@ class GetCategoryLeafNodesByNameServiceTest {
 
     @Test
     void handle_mapsLeafNodesFromQueryRepository() {
-        when(categoryQueryRepository.findLeafNodesByName("elect")).thenReturn(List.of(
-                new CategoryView("cat-4", "Android Phones", "cat-2", true, true, true, true)
+        when(categoryQueryRepository.findLeafNodesByName("elect", null)).thenReturn(List.of(
+                new CategoryView("cat-4", "Android Phones", "cat-2", true, true, ListingRestriction.OPEN, true)
         ));
 
-        CategoryLeavesResult result = service.execute(new GetCategoryLeafNodesByNameQuery("elect"));
+        CategoryLeavesResult result = service.execute(new GetCategoryLeafNodesByNameQuery("elect", null));
 
         assertThat(result.leaves()).singleElement()
                 .satisfies(leaf -> {

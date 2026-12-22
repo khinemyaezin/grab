@@ -55,6 +55,18 @@ public interface SellerInventoryOutboundPort {
 
     void deleteBin(String binId);
 
+    default Optional<HomeDispatchOutboundResult> getHomeDispatch(String merchantId, String websiteSalesChannelId) {
+        return Optional.empty();
+    }
+
+    record HomeDispatchOutboundResult(
+            String locationId,
+            String code,
+            String name,
+            boolean active,
+            boolean routedToWebsite
+    ) {}
+
     record CreateItemRecord(
             String merchantId,
             String actorId,

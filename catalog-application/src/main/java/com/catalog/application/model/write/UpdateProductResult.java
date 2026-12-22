@@ -7,6 +7,7 @@ public record UpdateProductResult(
         String name,
         String categoryId,
         String condition,
+        String conditionNote,
         String status,
         String slug,
         List<GetProductPayload.Description> descriptions,
@@ -15,20 +16,6 @@ public record UpdateProductResult(
         ProductBeforeSnapshot beforeSnapshot,
         List<String> pendingRemovedVariantIds
 ) {
-
-    public UpdateProductResult(
-            String productId,
-            String name,
-            String categoryId,
-            String condition,
-            String status,
-            String slug,
-            List<GetProductPayload.Description> descriptions,
-            List<GetProductPayload.Media> medias,
-            List<VariantRef> variants
-    ) {
-        this(productId, name, categoryId, condition, status, slug, descriptions, medias, variants, null, List.of());
-    }
 
     public UpdateProductResult {
         descriptions = descriptions == null ? List.of() : List.copyOf(descriptions);

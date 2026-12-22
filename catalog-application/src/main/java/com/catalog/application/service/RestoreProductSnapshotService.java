@@ -136,6 +136,9 @@ public class RestoreProductSnapshotService implements RestoreProductSnapshotUseC
             if (!Objects.equals(left.getSku(), right.getSku())) {
                 return false;
             }
+            if (!Objects.equals(left.getBarcode(), right.getBarcode())) {
+                return false;
+            }
             if (!Objects.equals(left.getStatus(), right.getStatus())) {
                 return false;
             }
@@ -164,6 +167,7 @@ public class RestoreProductSnapshotService implements RestoreProductSnapshotUseC
                 snapshot.name(),
                 categoryId,
                 condition,
+                snapshot.conditionNote(),
                 snapshot.slug()
         );
     }
@@ -211,6 +215,7 @@ public class RestoreProductSnapshotService implements RestoreProductSnapshotUseC
                 ProductVariant variant = new ProductVariant(
                         variantId,
                         item.sku(),
+                        item.barcode(),
                         status,
                         variations,
                         item.manageInventory(),

@@ -147,8 +147,9 @@ public class CatalogCategoryHttpAdapter {
             InventoryScopeManifest.FULFILLMENT_LOCATION_SCOPE_KEY
     })
     public ResponseEntity<List<CatalogCategoryHttpResponse>> getLeafCategories(
-            @RequestParam(required = false) String name) {
-        GetCategoryLeafNodesByNameQuery query = getCategoryLeavesMapper.toQuery(name);
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String listingRestriction) {
+        GetCategoryLeafNodesByNameQuery query = getCategoryLeavesMapper.toQuery(name, listingRestriction);
         CategoryLeavesResult result = queryBus.dispatch(query);
         return ResponseEntity.ok(getCategoryLeavesMapper.toResponse(result));
     }

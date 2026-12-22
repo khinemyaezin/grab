@@ -6,6 +6,7 @@ public record ProductMetadata(
         String name,
         Id categoryId,
         ListingCondition condition,
+        String conditionNote,
         String slug
 ) {
 }

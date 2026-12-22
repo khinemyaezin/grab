@@ -35,6 +35,7 @@ import com.inventory.adapter.persistence.repository.jpa.ChannelFulfillmentRouteJ
 import com.inventory.adapter.persistence.repository.jpa.InventoryItemJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.InventoryReservationJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.LocationJpaRepository;
+import com.inventory.adapter.persistence.repository.jpa.MerchantWebsiteChannelJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.ProductVariantViewJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.StockMovementJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.ZoneJpaRepository;
@@ -47,6 +48,7 @@ import com.inventory.application.port.outbound.BinQueryPort;
 import com.inventory.application.port.outbound.InventoryQueryPort;
 import com.inventory.application.port.outbound.InventoryReservationQueryPort;
 import com.inventory.application.port.outbound.LocationQueryPort;
+import com.inventory.application.port.outbound.MerchantWebsiteChannelPort;
 import com.inventory.application.port.outbound.ProductVariantProjectionRepository;
 import com.inventory.application.port.outbound.ProductVariantViewQueryPort;
 import com.inventory.application.port.outbound.StockMovementQueryPort;
@@ -319,10 +321,21 @@ public class InventoryPersistenceConfig {
     }
 
     @Bean
-    public LocationQueryPort locationQueryPort(LocationJpaRepository jpaRepository,
-                                                   LocationSearchSpecification locationSearchSpecification,
-                                                   @Qualifier("inventoryPersistenceExecutor") PersistenceExecutor executor) {
-        return new LocationQueryAdapter(jpaRepository, locationSearchSpecification, executor);
+    public LocationQueryPort locationQueryPort(
+            LocationJpaRepository jpaRepository,
+            ChannelFulfillmentRouteJpaRepository routeJpaRepository,
+            LocationSearchSpecification locationSearchSpecification,
+            @Qualifier("inventoryPersistenceExecutor") PersistenceExecutor executor
+    ) {
+        return new LocationQueryAdapter(jpaRepository, routeJpaRepository, locationSearchSpecification, executor);
+    }
+
+    @Bean
+    public MerchantWebsiteChannelPort merchantWebsiteChannelPort(
+            MerchantWebsiteChannelJpaRepository repository,
+            @Qualifier("inventoryPersistenceExecutor") PersistenceExecutor executor
+    ) {
+        return new MerchantWebsiteChannelAdapter(repository, executor);
     }
 
     @Bean

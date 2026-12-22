@@ -23,6 +23,8 @@ public interface LocationJpaRepository extends JpaRepository<LocationEntity, Lon
 
     List<LocationEntity> findByMerchantId(String merchantId);
 
+    Optional<LocationEntity> findFirstByMerchantIdAndType(String merchantId, LocationType type);
+
     Page<LocationView> findAllByMerchantId(@Param("merchantId") String merchantId, Pageable pageable);
 
     Page<LocationView> findAllByMerchantIdAndActiveTrue(@Param("merchantId") String merchantId, Pageable pageable);

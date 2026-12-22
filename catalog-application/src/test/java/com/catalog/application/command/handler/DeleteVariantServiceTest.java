@@ -126,6 +126,7 @@ class DeleteVariantServiceTest {
                 new CommonId(CATEGORY_ID),
                 null,
                 null,
+                null,
                 List.of(new Description(null, "summary", "Summary", "Product summary")),
                 List.of(new ProductMedia(null, "/images/product.png", "/images/product.png", "image/png", 0))
         );

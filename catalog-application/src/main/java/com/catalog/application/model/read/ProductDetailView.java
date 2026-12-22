@@ -11,6 +11,7 @@ public record ProductDetailView(
         ProductStatus status,
         String slug,
         String listingCondition,
+        String conditionNote,
         String categoryId,
         boolean featured,
         long version,
@@ -38,6 +39,7 @@ public record ProductDetailView(
     public record VariantView(
             String id,
             String sku,
+            String barcode,
             String status,
             boolean manageInventory,
             long version,

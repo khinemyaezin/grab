@@ -2,6 +2,7 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas;
 
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerProductController;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerProductMediaController;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.controller.SellerQuickListingController;
 import org.springframework.hateoas.Link;
 
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
@@ -112,5 +113,15 @@ public final class SellerProductApiLinks {
     public static Link restoreVariant(String productId, String variantId) {
         return linkTo(methodOn(SellerProductController.class).restoreVariant(productId, variantId, null))
                 .withRel("restore-variant");
+    }
+
+    public static Link getQuickListingContext() {
+        return linkTo(methodOn(SellerQuickListingController.class).getQuickListingContext(null))
+                .withRel("get-quick-listing-context");
+    }
+
+    public static Link getQuickListing(String productId) {
+        return linkTo(methodOn(SellerQuickListingController.class).getQuickListing(productId, null))
+                .withRel("get-quick-listing");
     }
 }

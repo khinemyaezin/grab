@@ -29,6 +29,7 @@ public class SearchBuyableOffersService implements SearchBuyableOffersUseCase {
                 query.context().salesChannelId(),
                 query.keyword(),
                 query.categoryId(),
+                query.condition(),
                 query.pageable()
         );
         Set<Id> variantIds = collectVariantIds(products.getContent());

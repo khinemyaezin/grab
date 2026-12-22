@@ -60,6 +60,7 @@ class RestoreVariantServiceTest {
                 VARIANT_ID,
                 "NEW-SKU",
                 "OLD-SKU",
+                null,
                 false
         );
         service.execute(command);
@@ -85,6 +86,7 @@ class RestoreVariantServiceTest {
                 VARIANT_ID,
                 "NEW-SKU",
                 "OLD-SKU",
+                null,
                 false
         );
         service.execute(command);
@@ -103,6 +105,7 @@ class RestoreVariantServiceTest {
                 VARIANT_ID,
                 "NEW-SKU",
                 "OLD-SKU",
+                null,
                 false
         );
 

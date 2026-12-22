@@ -41,6 +41,9 @@ public class DiscoveryProductVariantEntity {
     @Column
     private String sku;
 
+    @Column(length = 32)
+    private String barcode;
+
     @Column(name = "variant_status", nullable = false, length = 64)
     private String variantStatus;
 }

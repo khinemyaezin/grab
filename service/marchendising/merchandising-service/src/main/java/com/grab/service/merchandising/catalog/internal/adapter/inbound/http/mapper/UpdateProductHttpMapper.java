@@ -20,6 +20,7 @@ public abstract class UpdateProductHttpMapper {
     @Mapping(target = "name", source = "request.name")
     @Mapping(target = "categoryId", source = "request.categoryId")
     @Mapping(target = "condition", source = "request.condition")
+    @Mapping(target = "conditionNote", source = "request.conditionNote")
     @Mapping(target = "slug", source = "request.slug")
     @Mapping(target = "variantSync", expression = "java(null)")
     @Mapping(target = "status", expression = "java(null)")
@@ -39,6 +40,7 @@ public abstract class UpdateProductHttpMapper {
                         result.name(),
                         0L,
                         v.sku(),
+                        null,
                         result.status(),
                         null,
                         false,
@@ -61,6 +63,7 @@ public abstract class UpdateProductHttpMapper {
                 null,
                 category,
                 result.condition(),
+                result.conditionNote(),
                 result.status(),
                 result.slug(),
                 0L,

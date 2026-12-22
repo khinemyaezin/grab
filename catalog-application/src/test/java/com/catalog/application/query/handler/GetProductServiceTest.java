@@ -152,6 +152,7 @@ class GetProductServiceTest {
                         "shirt",
                         null,
                         null,
+                        null,
                         false,
                         0L,
                         List.of(),
@@ -174,6 +175,7 @@ class GetProductServiceTest {
                         List.of(new ProductDetailView.VariantView(
                                 variantId.getValue(),
                                 "STANDALONE",
+                                null,
                                 "ACTIVE",
                                 true,
                                 0L,
@@ -232,6 +234,7 @@ class GetProductServiceTest {
                         "shirt",
                         null,
                         null,
+                        null,
                         false,
                         0L,
                         List.of(new ProductDetailView.DescriptionView(
@@ -244,6 +247,7 @@ class GetProductServiceTest {
                         List.of(new ProductDetailView.VariantView(
                                 variantId.getValue(),
                                 "STANDALONE",
+                                null,
                                 "ACTIVE",
                                 true,
                                 0L,
@@ -321,6 +325,7 @@ class GetProductServiceTest {
                 null,
                 null,
                 null,
+                null,
                 false,
                 0L,
                 List.of(),
@@ -328,6 +333,7 @@ class GetProductServiceTest {
                 List.of(new ProductDetailView.VariantView(
                         variantId,
                         sku,
+                        null,
                         "ACTIVE",
                         true,
                         0L,

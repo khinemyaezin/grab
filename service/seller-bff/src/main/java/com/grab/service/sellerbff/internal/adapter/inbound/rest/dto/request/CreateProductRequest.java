@@ -2,6 +2,7 @@ package com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
@@ -11,6 +12,7 @@ public record CreateProductRequest(
         String name,
         String categoryId,
         String condition,
+        @Size(max = 500) String conditionNote,
         String slug,
         String status,
         List<CreateVariantRequest> variants
@@ -27,6 +29,10 @@ public record CreateProductRequest(
         return product != null && product.condition() != null ? product.condition() : condition;
     }
 
+    public String resolveConditionNote() {
+        return product != null && product.conditionNote() != null ? product.conditionNote() : conditionNote;
+    }
+
     public String resolveSlug() {
         return product != null && product.slug() != null ? product.slug() : slug;
     }
@@ -41,7 +47,7 @@ public record CreateProductRequest(
         }
         if (product != null && product.variants() != null) {
             return product.variants().stream()
-                    .map(v -> new CreateVariantRequest(v.sku(), v.manageInventory()))
+                    .map(v -> new CreateVariantRequest(v.sku(), v.barcode(), v.manageInventory()))
                     .toList();
         }
         return List.of();
@@ -53,6 +59,7 @@ public record CreateProductRequest(
             @NotBlank(message = "Category ID is required")
             String categoryId,
             String condition,
+            @Size(max = 500) String conditionNote,
             String slug,
             String status,
             @Valid List<Variant> variants
@@ -81,13 +88,10 @@ public record CreateProductRequest(
     public record Variant(
             @NotBlank(message = "SKU is required")
             String sku,
+            @Size(max = 32) String barcode,
             @Valid List<Variation> variations,
             Boolean manageInventory
-    ) {
-        public Variant(String sku, List<Variation> variations) {
-            this(sku, variations, null);
-        }
-    }
+    ) {}
 
     public record Variation(
             @NotBlank String optionId,
@@ -97,6 +101,7 @@ public record CreateProductRequest(
     public record CreateVariantRequest(
             @NotBlank(message = "SKU is required")
             String sku,
+            @Size(max = 32) String barcode,
             Boolean manageInventory
     ) {}
 }

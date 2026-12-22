@@ -72,6 +72,7 @@ class RestoreProductSnapshotServiceTest {
                 "New Name",
                 NEW_CAT_ID,
                 ListingCondition.USED,
+                "Light wear",
                 ProductStatus.ACTIVE,
                 "new-slug",
                 List.of(Description.create(new CommonId("d-new"), "n", "t", "new")),
@@ -122,6 +123,7 @@ class RestoreProductSnapshotServiceTest {
                 "Old Name",
                 OLD_CAT_ID,
                 ListingCondition.NEW,
+                null,
                 ProductStatus.DRAFT,
                 "old-slug",
                 List.of(Description.create(new CommonId("d-old"), "overview", "Overview", "Old body")),
@@ -153,6 +155,7 @@ class RestoreProductSnapshotServiceTest {
                 "Concurrent Name",
                 NEW_CAT_ID,
                 ListingCondition.NEW,
+                null,
                 ProductStatus.ACTIVE,
                 "new-slug",
                 List.of(),
@@ -160,7 +163,7 @@ class RestoreProductSnapshotServiceTest {
                 List.of(),
                 0L
         );
-        current.updateMetadata(new ProductMetadata("Concurrent Name", NEW_CAT_ID, ListingCondition.NEW, "new-slug"));
+        current.updateMetadata(new ProductMetadata("Concurrent Name", NEW_CAT_ID, ListingCondition.NEW, null, "new-slug"));
         when(productRepository.find(PRODUCT_ID, MERCHANT_ID)).thenReturn(Optional.of(current));
 
         RestoreProductSnapshotCommand command = new RestoreProductSnapshotCommand(
@@ -187,6 +190,7 @@ class RestoreProductSnapshotServiceTest {
                 "Old Name",
                 OLD_CAT_ID.getValue(),
                 "NEW",
+                null,
                 "DRAFT",
                 "old-slug",
                 List.of(new ProductBeforeSnapshot.DescriptionSnapshot("d-old", "overview", "Overview", "Old body")),
@@ -200,6 +204,7 @@ class RestoreProductSnapshotServiceTest {
                 List.of(new ProductBeforeSnapshot.VariantSnapshot(
                         variantId,
                         "SKU-OLD",
+                        null,
                         "ACTIVE",
                         false,
                         List.of(new ProductBeforeSnapshot.VariationSnapshot("type-1", "opt-1")),

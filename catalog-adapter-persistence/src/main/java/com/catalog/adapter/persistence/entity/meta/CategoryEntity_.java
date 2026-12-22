@@ -1,6 +1,7 @@
 package com.catalog.adapter.persistence.entity.meta;
 
 import com.catalog.adapter.persistence.entity.CategoryEntity;
+import com.catalog.domain.valueobject.ListingRestriction;
 import jakarta.persistence.metamodel.SingularAttribute;
 import jakarta.persistence.metamodel.StaticMetamodel;
 
@@ -16,7 +17,7 @@ public class CategoryEntity_ {
     public static volatile SingularAttribute<CategoryEntity, Integer> depth;
     public static volatile SingularAttribute<CategoryEntity, Boolean> active;
     public static volatile SingularAttribute<CategoryEntity, Boolean> listingAllowed;
-    public static volatile SingularAttribute<CategoryEntity, Boolean> c2cAllowed;
+    public static volatile SingularAttribute<CategoryEntity, ListingRestriction> listingRestriction;
 
     // Optional: Define constants for attribute names as type-safe strings
     public static final String ID = "id";
@@ -27,5 +28,5 @@ public class CategoryEntity_ {
     public static final String DEPTH = "depth";
     public static final String ACTIVE = "active";
     public static final String LISTING_ALLOWED = "listingAllowed";
-    public static final String C2C_ALLOWED = "c2cAllowed";
+    public static final String LISTING_RESTRICTION = "listingRestriction";
 }

@@ -8,6 +8,7 @@ public record UpdateVariantCommand(
         Id productId,
         Id variantId,
         String sku,
+        String barcode,
         Boolean manageInventory,
         Long expectedProductVersion,
         Long expectedVariantVersion

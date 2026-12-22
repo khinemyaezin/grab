@@ -11,6 +11,7 @@ public record SearchBuyableOffersQuery(
         boolean regionServed,
         String keyword,
         Id categoryId,
+        String condition,
         Pageable pageable
 ) implements Query<Page<BuyableOfferResult>>, PageableQueryRequest {
 }

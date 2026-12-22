@@ -85,6 +85,7 @@ public final class UpdateSellableProductWorkflowProvider
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String OP_CREATE = "CREATE";
     private static final String OP_ADJUST = "ADJUST";
+    private static final String OP_UPSERT = "UPSERT";
 
     private final WorkflowDefinition<UpdateSellableProductInput, UpdateSellableProductResult> definition;
 
@@ -180,7 +181,7 @@ public final class UpdateSellableProductWorkflowProvider
         StepRef<AdjustInventoryItemsStepResult> adjustInventoryRef = builder
                 .step(STEP_ADJUST_INVENTORY, SharedSellableProductStepDescriptors.ADJUST_INVENTORY_ITEMS)
                 .when(UpdateSellableProductWorkflowProvider::hasAdjustInventoryLines)
-                .input(UpdateSellableProductWorkflowProvider::toAdjustInventoryRequest);
+                .input(ctx -> toAdjustInventoryRequest(ctx, updateProductRef));
 
         builder
                 .step(STEP_FINALIZE_REMOVED_VARIANTS, UpdateSellableProductStepDescriptors.FINALIZE_REMOVED_VARIANTS)
@@ -240,7 +241,8 @@ public final class UpdateSellableProductWorkflowProvider
 
     private static boolean hasAdjustInventoryLines(StepContext<UpdateSellableProductInput> ctx) {
         UpdateSellableProductInput input = ctx.input();
-        return hasInventoryLinesWithOp(input.inventoryLines(), OP_ADJUST);
+        return hasInventoryLinesWithOp(input.inventoryLines(), OP_ADJUST)
+                || hasInventoryLinesWithOp(input.inventoryLines(), OP_UPSERT);
     }
 
     private static boolean hasInventoryLinesWithOp(List<InventorySyncLineInput> lines, String expectedOp) {
@@ -491,18 +493,33 @@ public final class UpdateSellableProductWorkflowProvider
     }
 
     private static AdjustInventoryItemsStepRequest toAdjustInventoryRequest(
-            StepContext<UpdateSellableProductInput> ctx
+            StepContext<UpdateSellableProductInput> ctx,
+            StepRef<UpdateProductStepResult> updateProductRef
     ) {
         UpdateSellableProductInput input = ctx.input();
+        UpdateProductStepResult updated = ctx.get(updateProductRef);
+        Map<String, String> variantIdsBySku = VariantSkuResolver.indexVariantIdsBySku(updated.variants());
         List<AdjustInventoryItemsStepRequest.AdjustLine> mapped = new ArrayList<>();
         for (InventorySyncLineInput line : input.inventoryLines()) {
-            if (line == null || !OP_ADJUST.equalsIgnoreCase(line.op())) {
+            if (line == null) {
+                continue;
+            }
+            boolean isAdjust = OP_ADJUST.equalsIgnoreCase(line.op());
+            boolean isUpsert = OP_UPSERT.equalsIgnoreCase(line.op());
+            if (!isAdjust && !isUpsert) {
                 continue;
             }
             InventorySyncLineInput.AdjustInventoryInput adjust = line.adjust();
+            String trimmedSku = line.sku() == null ? null : line.sku().trim();
+            String variantId = isUpsert && trimmedSku != null && !trimmedSku.isBlank()
+                    ? VariantSkuResolver.requireVariantId(variantIdsBySku, trimmedSku)
+                    : null;
             AdjustInventoryItemsStepRequest.AdjustLine adjustLine =
                     new AdjustInventoryItemsStepRequest.AdjustLine(
                             line.inventoryItemId(),
+                            variantId,
+                            trimmedSku,
+                            line.locationId(),
                             adjust.newOnHandQuantity(),
                             adjust.reason()
                     );

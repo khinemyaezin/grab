@@ -24,6 +24,9 @@ public record CartResult(
             String sellerId,
             String title,
             String sku,
+            String barcode,
+            String itemCondition,
+            String conditionNote,
             BigDecimal unitPrice,
             int quantity
     ) {
@@ -65,6 +68,9 @@ public record CartResult(
                 line.sellerId(),
                 line.title(),
                 line.sku(),
+                line.barcode(),
+                line.itemCondition(),
+                line.conditionNote(),
                 line.unitPrice(),
                 line.quantity()
         );
@@ -78,6 +84,9 @@ public record CartResult(
                 line.getSellerId().getValue(),
                 line.getTitle(),
                 line.getSku(),
+                line.getBarcode(),
+                line.getItemCondition(),
+                line.getConditionNote(),
                 line.getUnitPrice(),
                 line.getQuantity()
         );

@@ -125,6 +125,8 @@ public abstract class CatalogDiscoveryHttpMapper {
                 prod.slug(),
                 description,
                 thumbnail,
+                prod.condition(),
+                prod.conditionNote(),
                 prod.status(),
                 options,
                 variants
@@ -158,6 +160,7 @@ public abstract class CatalogDiscoveryHttpMapper {
                 productId,
                 variant.id(),
                 variant.sku(),
+                variant.barcode(),
                 variant.matrixKey(),
                 variant.status(),
                 variant.manageInventory(),

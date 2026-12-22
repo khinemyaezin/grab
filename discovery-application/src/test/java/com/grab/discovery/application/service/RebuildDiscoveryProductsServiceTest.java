@@ -191,8 +191,8 @@ class RebuildDiscoveryProductsServiceTest {
 
     private DiscoveryProductProjection projection(boolean published, Instant watermark) {
         return new DiscoveryProductProjection(
-                CHANNEL_ID, PRODUCT_ID, null, null, "Product", null, null, null,
-                "ACTIVE", published, true, false, List.of(), List.of(), watermark, 2
+                CHANNEL_ID, PRODUCT_ID, null, null, null, "Product", null, null, null,
+                "NEW", null, "ACTIVE", published, true, false, List.of(), List.of(), watermark, 2
         );
     }
 }

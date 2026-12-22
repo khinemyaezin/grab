@@ -69,6 +69,7 @@ public final class CreateSellableProductWorkflowProvider
 
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String STATUS_DRAFT = "DRAFT";
+    private static final String STANDALONE_AUTO_SKU_MARKER = "__STANDALONE__";
 
     private final WorkflowDefinition<CreateSellableProductInput, CreateSellableProductResult> definition;
 
@@ -209,6 +210,7 @@ public final class CreateSellableProductWorkflowProvider
                 requested.name(),
                 requested.categoryId(),
                 requested.condition(),
+                requested.conditionNote(),
                 requested.slug(),
                 STATUS_DRAFT,
                 requested.variants()
@@ -250,14 +252,13 @@ public final class CreateSellableProductWorkflowProvider
         List<CreateSellableProductInput.PricingLineInput> inputLines = input.pricingLines();
         List<CreateVariantPriceSetsStepRequest.PricingAssignmentLine> mappedLines = new ArrayList<>();
         for (CreateSellableProductInput.PricingLineInput line : inputLines) {
-            String trimmedSku = line.sku().trim();
-            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, trimmedSku);
+            ResolvedVariant resolved = resolveVariant(created, variantIdsBySku, line.sku());
             List<PriceRuleInput> rules = line.rules();
             List<PriceRuleInput> safeRules = rules == null ? List.of() : List.copyOf(rules);
             CreateVariantPriceSetsStepRequest.PricingAssignmentLine assignmentLine =
                     new CreateVariantPriceSetsStepRequest.PricingAssignmentLine(
-                            variantId,
-                            trimmedSku,
+                            resolved.variantId(),
+                            resolved.sku(),
                             line.title(),
                             line.currencyCode(),
                             line.amount(),
@@ -281,12 +282,11 @@ public final class CreateSellableProductWorkflowProvider
         List<CreateSellableProductInput.InventoryLineInput> inputLines = input.inventoryLines();
         List<CreateInventoryItemsStepRequest.InventoryItemLine> mappedLines = new ArrayList<>();
         for (CreateSellableProductInput.InventoryLineInput line : inputLines) {
-            String trimmedSku = line.sku().trim();
-            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, trimmedSku);
+            ResolvedVariant resolved = resolveVariant(created, variantIdsBySku, line.sku());
             CreateInventoryItemsStepRequest.InventoryItemLine itemLine =
                     new CreateInventoryItemsStepRequest.InventoryItemLine(
-                            variantId,
-                            trimmedSku,
+                            resolved.variantId(),
+                            resolved.sku(),
                             line.locationId(),
                             line.initialQuantity(),
                             line.safetyStock(),
@@ -344,8 +344,8 @@ public final class CreateSellableProductWorkflowProvider
         List<PublicationLineInput> lines = input.publicationLines();
         List<PublishedTarget> targets = new ArrayList<>();
         for (PublicationLineInput line : lines) {
-            String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, line.sku());
-            PublishedTarget target = new PublishedTarget(variantId, line.salesChannelId());
+            ResolvedVariant resolved = resolveVariant(created, variantIdsBySku, line.sku());
+            PublishedTarget target = new PublishedTarget(resolved.variantId(), line.salesChannelId());
             targets.add(target);
         }
         List<PublishedTarget> immutableTargets = List.copyOf(targets);
@@ -401,21 +401,42 @@ public final class CreateSellableProductWorkflowProvider
         return List.copyOf(channelIds);
     }
 
+    private static ResolvedVariant resolveVariant(
+            CreateProductSetStepResult created,
+            Map<String, String> variantIdsBySku,
+            String rawSku
+    ) {
+        if (rawSku == null || rawSku.isBlank()) {
+            List<ResolvedVariant> variants = created.variants();
+            if (variants != null && variants.size() == 1) {
+                return variants.getFirst();
+            }
+        }
+        String trimmedSku = rawSku == null ? null : rawSku.trim();
+        String variantId = VariantSkuResolver.requireVariantId(variantIdsBySku, trimmedSku);
+        return new ResolvedVariant(variantId, trimmedSku);
+    }
+
     private static List<String> resolveTrackedPublicationSkus(CreateSellableProductInput input) {
         Set<String> unmanagedSkus = new LinkedHashSet<>();
         CreateSellableProductInput.ProductInput product = input.product();
         for (CreateSellableProductInput.VariantInput variant : product.variants()) {
             if (Boolean.FALSE.equals(variant.manageInventory())) {
-                unmanagedSkus.add(variant.sku());
+                String skuKey = (variant.sku() == null || variant.sku().isBlank())
+                        ? STANDALONE_AUTO_SKU_MARKER
+                        : variant.sku().trim();
+                unmanagedSkus.add(skuKey);
             }
         }
         Set<String> trackedSkus = new LinkedHashSet<>();
         List<PublicationLineInput> lines = input.publicationLines();
         if (lines != null) {
             for (PublicationLineInput line : lines) {
-                String sku = line.sku();
-                if (!unmanagedSkus.contains(sku)) {
-                    trackedSkus.add(sku);
+                String skuKey = (line.sku() == null || line.sku().isBlank())
+                        ? STANDALONE_AUTO_SKU_MARKER
+                        : line.sku().trim();
+                if (!unmanagedSkus.contains(skuKey)) {
+                    trackedSkus.add(skuKey);
                 }
             }
         }

@@ -14,6 +14,9 @@ public class CartLine {
     private final Id sellerId;
     private final String title;
     private final String sku;
+    private final String barcode;
+    private final String itemCondition;
+    private final String conditionNote;
     private BigDecimal unitPrice;
     private int quantity;
 
@@ -24,6 +27,9 @@ public class CartLine {
             Id sellerId,
             String title,
             String sku,
+            String barcode,
+            String itemCondition,
+            String conditionNote,
             BigDecimal unitPrice,
             int quantity
     ) {
@@ -33,6 +39,9 @@ public class CartLine {
         this.sellerId = Objects.requireNonNull(sellerId, "sellerId is required");
         this.title = title;
         this.sku = sku;
+        this.barcode = barcode;
+        this.itemCondition = itemCondition == null || itemCondition.isBlank() ? "NEW" : itemCondition;
+        this.conditionNote = conditionNote;
         this.unitPrice = Objects.requireNonNull(unitPrice, "unitPrice is required");
         this.quantity = quantity;
     }

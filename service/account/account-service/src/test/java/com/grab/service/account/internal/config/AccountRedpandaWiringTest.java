@@ -151,7 +151,10 @@ class AccountRedpandaWiringTest {
                             registry,
                             MerchantApprovedIntegrationEvent.class,
                             AccountRedpandaEventContractsConfig.MERCHANT_APPROVED,
-                            new MerchantApprovedIntegrationEvent("mer-1", "THIRD_PARTY", "SG", now, 1),
+                            new MerchantApprovedIntegrationEvent(
+                                    "mer-1", "THIRD_PARTY", "SG", now, 1,
+                                    null, null, null, null, null, null
+                            ),
                             "mer-1"
                     );
                     verifyManifestContract(

@@ -33,6 +33,7 @@ import com.catalog.application.port.outbound.BuyabilityQueryPort;
 import com.catalog.application.port.outbound.CategoryHierarchyQueryPort;
 import com.catalog.application.port.outbound.CategoryQueryPort;
 import com.catalog.application.port.outbound.MerchantAvailabilityQueryPort;
+import com.catalog.application.port.outbound.SellerListingCapabilityPort;
 import com.catalog.application.port.outbound.ProductAuditQueryPort;
 import com.catalog.application.port.outbound.ProductQueryPort;
 import com.catalog.application.port.outbound.ProductVariantQueryPort;
@@ -361,6 +362,13 @@ public class CatalogPersistenceConfig {
             CatalogMerchantAvailabilityJpaRepository availabilityJpaRepository
     ) {
         return new MerchantAvailabilityQueryAdapter(availabilityJpaRepository);
+    }
+
+    @Bean
+    public SellerListingCapabilityPort sellerListingCapabilityPort(
+            CatalogMerchantAvailabilityJpaRepository availabilityJpaRepository
+    ) {
+        return new SellerListingCapabilityAdapter(availabilityJpaRepository);
     }
 
     @Bean

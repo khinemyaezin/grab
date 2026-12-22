@@ -63,6 +63,7 @@ public class UpdateVariantService implements UpdateVariantUseCase {
         }
 
         String previousSku = existing.getSku();
+        String previousBarcode = existing.getBarcode();
         boolean previousManageInventory = existing.isManageInventory();
         Sku targetSku = Sku.of(command.sku());
 
@@ -77,9 +78,11 @@ public class UpdateVariantService implements UpdateVariantUseCase {
         ProductVariantStatus status = existing.isActive()
                 ? ProductVariantStatus.ACTIVE
                 : ProductVariantStatus.DELETED;
+        String nextBarcode = command.barcode() != null ? command.barcode() : existing.getBarcode();
         ProductVariant updated = new ProductVariant(
                 existing.getId(),
                 targetSku.value(),
+                nextBarcode,
                 status,
                 existing.getVariations().stream().toList(),
                 manageInventory,
@@ -102,8 +105,10 @@ public class UpdateVariantService implements UpdateVariantUseCase {
                 product.getId().getValue(),
                 updated.getId().getValue(),
                 updated.getSku(),
+                updated.getBarcode(),
                 updated.isActive() ? ProductVariantStatus.ACTIVE.name() : ProductVariantStatus.DELETED.name(),
                 previousSku,
+                previousBarcode,
                 previousManageInventory
         );
     }

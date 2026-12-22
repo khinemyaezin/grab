@@ -15,13 +15,16 @@ public final class ProductDetailEntityMapper {
 
     public static ProductDetailView toDetailView(ProductEntity entity) {
         long productVersion = entity.getVersion() == null ? 0L : entity.getVersion();
+        String rawCondition = entity.getListingCondition();
+        String resolvedCondition = (rawCondition == null || rawCondition.isBlank()) ? "NEW" : rawCondition;
         return new ProductDetailView(
                 entity.getUuid(),
                 entity.getName(),
                 entity.getMerchantId(),
                 entity.getStatus(),
                 entity.getSlug(),
-                entity.getListingCondition(),
+                resolvedCondition,
+                entity.getConditionNote(),
                 entity.getCategoryId(),
                 entity.isFeatured(),
                 productVersion,
@@ -39,6 +42,7 @@ public final class ProductDetailEntityMapper {
         return new ProductDetailView.VariantView(
                 variant.getUuid(),
                 variant.getSku(),
+                variant.getBarcode(),
                 variant.getStatus(),
                 variant.isManageInventory(),
                 variantVersion,

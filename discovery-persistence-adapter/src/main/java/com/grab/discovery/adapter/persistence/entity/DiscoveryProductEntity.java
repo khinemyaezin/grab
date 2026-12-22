@@ -53,6 +53,9 @@ public class DiscoveryProductEntity {
     @Column(name = "merchant_id")
     private String merchantId;
 
+    @Column(name = "seller_type", length = 64)
+    private String sellerType;
+
     @Column(name = "category_id")
     private String categoryId;
 
@@ -67,6 +70,12 @@ public class DiscoveryProductEntity {
 
     @Column(length = 2048)
     private String thumbnail;
+
+    @Column(name = "listing_condition", nullable = false, length = 32)
+    private String condition = "NEW";
+
+    @Column(name = "condition_note", length = 500)
+    private String conditionNote;
 
     @Column(name = "product_status", length = 64)
     private String productStatus;

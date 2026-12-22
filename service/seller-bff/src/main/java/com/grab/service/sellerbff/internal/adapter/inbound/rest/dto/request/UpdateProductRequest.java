@@ -1,11 +1,14 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.request;
 
+import jakarta.validation.constraints.Size;
+
 import java.util.List;
 
 public record UpdateProductRequest(
         String name,
         String categoryId,
         String condition,
+        @Size(max = 500) String conditionNote,
         String slug,
         Long expectedProductVersion,
         VariantSync variantSync
@@ -25,6 +28,7 @@ public record UpdateProductRequest(
 
     public record Variant(
             String sku,
+            @Size(max = 32) String barcode,
             String matrixKey,
             List<Variation> variations,
             Boolean manageInventory

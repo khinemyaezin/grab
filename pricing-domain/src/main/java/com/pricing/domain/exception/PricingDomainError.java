@@ -10,7 +10,9 @@ public sealed interface PricingDomainError extends MessageSource permits
         PricingDomainError.PriceNotFound,
         PricingDomainError.DuplicatePrice,
         PricingDomainError.InvalidQuantityRange,
-        PricingDomainError.InvalidPriceListWindow {
+        PricingDomainError.InvalidPriceListWindow,
+        PricingDomainError.NonPositiveConsumerPrice,
+        PricingDomainError.C2cPriceOverrideNotAllowed {
 
     record InvalidField(String field) implements PricingDomainError {
         @Override
@@ -100,6 +102,40 @@ public sealed interface PricingDomainError extends MessageSource permits
                     "startsAt", startsAt == null ? "" : startsAt,
                     "endsAt", endsAt == null ? "" : endsAt
             );
+        }
+    }
+
+    record NonPositiveConsumerPrice() implements PricingDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BAD_REQUEST;
+        }
+
+        @Override
+        public String code() {
+            return "pri.domain.price.non_positive";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of();
+        }
+    }
+
+    record C2cPriceOverrideNotAllowed() implements PricingDomainError {
+        @Override
+        public ErrorCategory kind() {
+            return ErrorCategory.BUSINESS_RULE;
+        }
+
+        @Override
+        public String code() {
+            return "pri.domain.c2c.price_override_not_allowed";
+        }
+
+        @Override
+        public Map<String, Object> args() {
+            return Map.of();
         }
     }
 }

@@ -11,11 +11,14 @@ public record DiscoveryProductView(
         Id salesChannelId,
         Id productId,
         Id merchantId,
+        String sellerType,
         Id categoryId,
         String title,
         String slug,
         String description,
         String thumbnail,
+        String condition,
+        String conditionNote,
         String productStatus,
         boolean published,
         boolean channelEnabled,
@@ -24,6 +27,7 @@ public record DiscoveryProductView(
         List<VariantFact> variants
 ) {
     public DiscoveryProductView {
+        condition = condition == null || condition.isBlank() ? "NEW" : condition;
         options = options == null ? List.of() : List.copyOf(options);
         variants = variants == null ? List.of() : List.copyOf(variants);
     }
@@ -37,6 +41,7 @@ public record DiscoveryProductView(
     public record VariantFact(
             Id variantId,
             String sku,
+            String barcode,
             String title,
             String status,
             Map<String, String> optionValues,

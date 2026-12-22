@@ -130,6 +130,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                         "Service Item",
                         "cat-1",
                         "NEW",
+                        null,
                         "service-item",
                         "ACTIVE",
                         new UpdateSellableProductInput.VariantSyncInput("LEAVE_AS_IS", List.of(), List.of())
@@ -194,6 +195,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                         "Mixed Variant Product",
                         "cat-1",
                         "NEW",
+                        null,
                         "mixed-variant-product",
                         "ACTIVE",
                         new UpdateSellableProductInput.VariantSyncInput(
@@ -201,12 +203,14 @@ class UpdateSellableProductWorkflowHarnessTest {
                                 List.of(
                                         new UpdateSellableProductInput.VariantOverrideInput(
                                                 "SKU-TRACKED",
+                                                null,
                                                 "k1",
                                                 List.of(),
                                                 true
                                         ),
                                         new UpdateSellableProductInput.VariantOverrideInput(
                                                 "SKU-DISABLED",
+                                                null,
                                                 "k2",
                                                 List.of(),
                                                 false
@@ -264,6 +268,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                         "Classic Tee Updated",
                         "cat-1",
                         "NEW",
+                        null,
                         "classic-tee",
                         "ACTIVE",
                         new UpdateSellableProductInput.VariantSyncInput("LEAVE_AS_IS", List.of(), List.of())
@@ -499,6 +504,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 "Classic Tee",
                 "cat-1",
                 "NEW",
+                null,
                 "classic-tee",
                 "ACTIVE",
                 new UpdateSellableProductInput.VariantSyncInput("LEAVE_AS_IS", List.of(), List.of())
@@ -513,6 +519,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                         "Classic Tee",
                         "cat-1",
                         "NEW",
+                        null,
                         "classic-tee",
                         "ACTIVE",
                         new UpdateSellableProductInput.VariantSyncInput("INVALID_INTENT", List.of(), List.of())
@@ -603,6 +610,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                         "Classic Tee Updated",
                         "cat-1",
                         "NEW",
+                        null,
                         "classic-tee",
                         "DRAFT",
                         new UpdateSellableProductInput.VariantSyncInput("COLLAPSE_TO_STANDALONE", List.of(), List.of())
@@ -832,6 +840,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                         "Classic Tee Updated",
                         "cat-1",
                         "NEW",
+                        null,
                         "classic-tee",
                         "ACTIVE",
                         new UpdateSellableProductInput.VariantSyncInput("LEAVE_AS_IS", List.of(), List.of())
@@ -876,6 +885,7 @@ class UpdateSellableProductWorkflowHarnessTest {
                 "Classic Tee",
                 "cat-1",
                 "NEW",
+                null,
                 "DRAFT",
                 "classic-tee-old",
                 List.of(),

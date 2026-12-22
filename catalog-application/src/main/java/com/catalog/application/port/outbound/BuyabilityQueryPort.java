@@ -22,9 +22,12 @@ public interface BuyabilityQueryPort {
             String productId,
             String sellerId,
             String sku,
+            String barcode,
             String title,
             String slug,
             String productStatus,
+            String itemCondition,
+            String conditionNote,
             boolean untracked,
             String media
     ) {

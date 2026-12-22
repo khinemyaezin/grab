@@ -33,7 +33,7 @@ class FindPublishedVariantServiceTest {
     void execute_mapsSliceWhenPublished() {
         when(buyabilityQueryPort.findPublished("var-1", "web-1")).thenReturn(Optional.of(
                 new BuyabilityQueryPort.VariantSlice(
-                        "var-1", "prod-1", "seller-1", "SKU-1", "Item", "item", "ACTIVE", false, null
+                        "var-1", "prod-1", "seller-1", "SKU-1", null, "Item", "item", "ACTIVE", "NEW", null, false, null
                 )
         ));
 

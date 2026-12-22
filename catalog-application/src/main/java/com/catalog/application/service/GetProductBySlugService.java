@@ -56,10 +56,10 @@ public class GetProductBySlugService implements GetProductBySlugUseCase {
             );
         }
 
-        return mapToSlugResult(product, availability.merchantType());
+        return mapToSlugResult(product);
     }
 
-    private GetProductBySlugResult mapToSlugResult(ProductDetailView product, String merchantType) {
+    private GetProductBySlugResult mapToSlugResult(ProductDetailView product) {
         List<String> optionIds = product.variants().stream()
                 .flatMap(v -> v.variations().stream())
                 .map(ProductDetailView.VariationView::optionId)
@@ -70,13 +70,15 @@ public class GetProductBySlugService implements GetProductBySlugUseCase {
         List<GetProductBySlugResult.Variant> variants = mapToSlugResultVariant(product.variants(), optionViews);
         List<GetProductBySlugResult.VariantType> variantTypes = extractSlugVariantTypes(optionViews);
 
+        String rawCondition = product.listingCondition();
+        String resolvedCondition = (rawCondition == null || rawCondition.isBlank()) ? "NEW" : rawCondition;
         return new GetProductBySlugResult(
                 product.id(),
                 product.name(),
                 product.categoryId(),
                 product.merchantId(),
-                merchantType,
-                product.listingCondition(),
+                resolvedCondition,
+                product.conditionNote(),
                 product.status().name(),
                 product.slug(),
                 product.featured(),
@@ -138,6 +140,7 @@ public class GetProductBySlugService implements GetProductBySlugUseCase {
             result.add(new GetProductBySlugResult.Variant(
                     variant.id(),
                     variant.sku(),
+                    variant.barcode(),
                     variant.status(),
                     variations,
                     variant.manageInventory(),

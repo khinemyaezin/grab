@@ -73,6 +73,7 @@ class ProductJpaAssemblerImplTest {
                 id("clothing"),
                 null,
                 null,
+                null,
                 List.of(
                         new Description(id("1001"), "summary", "Updated Summary", "Updated body"),
                         new Description(id("1002"), "details", "Details", "Detailed body")
@@ -118,6 +119,7 @@ class ProductJpaAssemblerImplTest {
                 id("merchant-1"),
                 "Camera",
                 id("electronics"),
+                null,
                 null,
                 null,
                 List.of(),
@@ -178,6 +180,7 @@ class ProductJpaAssemblerImplTest {
                 id("merchant-1"),
                 "Camera",
                 id("electronics"),
+                null,
                 null,
                 null,
                 List.of(),
@@ -324,6 +327,7 @@ class ProductJpaAssemblerImplTest {
                 id("electronics"),
                 null,
                 null,
+                null,
                 List.of(),
                 List.of(
                         new ProductMedia(id("m1"), "merchants/m/products/p1/a.jpg", "http://minio/a.jpg", "image/jpeg", 0),
@@ -353,6 +357,7 @@ class ProductJpaAssemblerImplTest {
                 id("merchant-1"),
                 "Camera",
                 id("electronics"),
+                null,
                 null,
                 null,
                 List.of(),

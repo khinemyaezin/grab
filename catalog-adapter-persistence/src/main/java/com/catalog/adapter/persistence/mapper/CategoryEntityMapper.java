@@ -14,6 +14,6 @@ public interface CategoryEntityMapper{
     @Mapping(source = "id", target = CategoryEntity_.UUID)
     @Mapping(source = "active", target = CategoryEntity_.ACTIVE)
     @Mapping(source = "listingAllowed", target = CategoryEntity_.LISTING_ALLOWED)
-    @Mapping(source = "c2cAllowed", target = CategoryEntity_.C2C_ALLOWED)
+    @Mapping(source = "listingRestriction", target = CategoryEntity_.LISTING_RESTRICTION)
     void toEntity(Category source, @MappingTarget CategoryEntity entity);
 }

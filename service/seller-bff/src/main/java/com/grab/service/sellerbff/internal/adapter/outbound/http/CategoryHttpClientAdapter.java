@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.util.UriBuilder;
 
 import java.util.Collections;
 import java.util.List;
@@ -80,15 +81,19 @@ public class CategoryHttpClientAdapter implements SellerCategoryOutboundPort {
     }
 
     @Override
-    public List<CategoryOutboundResult> findLeafCategories(String name) {
+    public List<CategoryOutboundResult> findLeafCategories(String name, String listingRestriction) {
         List<CatalogCategoryHttpResponse> responses = executor.call(SERVICE_NAME, () ->
                 merchandisingWebClient.get()
                         .uri(uriBuilder -> {
-                            var b = uriBuilder.path("/internal/v1/catalog/categories/leaves");
+                            UriBuilder builder = uriBuilder
+                                    .path("/internal/v1/catalog/categories/leaves");
                             if (name != null) {
-                                b.queryParam("name", name);
+                                builder.queryParam("name", name);
                             }
-                            return b.build();
+                            if (listingRestriction != null && !listingRestriction.isBlank()) {
+                                builder.queryParam("listingRestriction", listingRestriction);
+                            }
+                            return builder.build();
                         })
                         .retrieve()
                         .bodyToMono(new ParameterizedTypeReference<List<CatalogCategoryHttpResponse>>() {}));

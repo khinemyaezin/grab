@@ -16,6 +16,9 @@ public record AdjustInventoryItemsBatchCommand(
 
     public record Line(
             Id inventoryItemId,
+            String variantId,
+            String sku,
+            Id locationId,
             int newOnHandQuantity,
             AdjustmentReason reason
     ) {}

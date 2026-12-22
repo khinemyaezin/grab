@@ -118,6 +118,7 @@ class UnpublishProductFromChannelServiceTest {
                 "Shirt",
                 new CommonId("cat-1"),
                 null,
+                null,
                 ProductStatus.ACTIVE,
                 "shirt",
                 List.of(),

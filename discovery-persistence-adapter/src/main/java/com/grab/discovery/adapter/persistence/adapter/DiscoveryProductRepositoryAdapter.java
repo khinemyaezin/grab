@@ -146,6 +146,7 @@ public class DiscoveryProductRepositoryAdapter implements DiscoveryProductReposi
         membership.setDiscoveryProduct(entity);
         membership.setVariantId(variant.variantId().getValue());
         membership.setSku(variant.sku());
+        membership.setBarcode(variant.barcode());
         membership.setVariantStatus(variant.status());
         return membership;
     }

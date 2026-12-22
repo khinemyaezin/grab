@@ -2,6 +2,7 @@ package com.inventory.adapter.persistence.adapter;
 
 import com.grab.framework.support.PersistenceExecutor;
 import com.inventory.domain.enums.LocationType;
+import com.inventory.adapter.persistence.repository.jpa.ChannelFulfillmentRouteJpaRepository;
 import com.inventory.adapter.persistence.repository.jpa.LocationJpaRepository;
 import com.inventory.application.model.read.LocationSearchCriteria;
 import com.inventory.adapter.persistence.specification.jpa.LocationSearchSpecification;
@@ -27,6 +28,7 @@ class LocationQueryAdapterTest {
     private static final String LOCATION_RESOURCE = "Location";
 
     private LocationJpaRepository jpaRepository;
+    private ChannelFulfillmentRouteJpaRepository routeJpaRepository;
     private LocationSearchSpecification searchSpecification;
     private PersistenceExecutor executor;
     private LocationQueryAdapter repository;
@@ -34,9 +36,10 @@ class LocationQueryAdapterTest {
     @BeforeEach
     void setUp() {
         jpaRepository = mock(LocationJpaRepository.class);
+        routeJpaRepository = mock(ChannelFulfillmentRouteJpaRepository.class);
         searchSpecification = mock(LocationSearchSpecification.class);
         executor = mock(PersistenceExecutor.class);
-        repository = new LocationQueryAdapter(jpaRepository, searchSpecification, executor);
+        repository = new LocationQueryAdapter(jpaRepository, routeJpaRepository, searchSpecification, executor);
 
         when(executor.query(eq(LOCATION_RESOURCE), any(Supplier.class))).thenAnswer(invocation -> {
             Supplier<?> supplier = invocation.getArgument(1);
