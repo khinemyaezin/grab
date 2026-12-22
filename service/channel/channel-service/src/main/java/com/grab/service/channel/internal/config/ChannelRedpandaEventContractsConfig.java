@@ -8,6 +8,8 @@ import com.grab.service.contract.event.account.merchant.MerchantClosedIntegratio
 import com.grab.service.contract.event.account.merchant.MerchantReactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSuspendedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontStatusChangedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelCreatedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelEnabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelDisabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelEnabledIntegrationEvent;
@@ -41,7 +43,9 @@ public class ChannelRedpandaEventContractsConfig {
 
     public static final String SALES_CHANNEL_SECURITY_MANIFEST_DECLARED = "channel.saleschannel.security-manifest-declared";
     public static final String SALES_CHANNEL_CREATED = "channel.saleschannel.created";
+    public static final String MERCHANT_WEBSITE_CHANNEL_CREATED = "channel.saleschannel.merchant-website-created";
     public static final String SALES_CHANNEL_ENABLED = "channel.saleschannel.enabled";
+    public static final String MERCHANT_WEBSITE_CHANNEL_ENABLED = "channel.saleschannel.merchant-website-enabled";
     public static final String SALES_CHANNEL_DISABLED = "channel.saleschannel.disabled";
     public static final String MERCHANT_APPROVED = "account.merchant.approved";
     public static final String MERCHANT_SUSPENDED = "account.merchant.suspended";
@@ -85,12 +89,26 @@ public class ChannelRedpandaEventContractsConfig {
                         SalesChannelCreatedIntegrationEvent.class,
                         SalesChannelCreatedIntegrationEvent::salesChannelId
                 );
+        RedpandaEventContract<MerchantWebsiteChannelCreatedIntegrationEvent> merchantWebsiteChannelCreated =
+                RedpandaEventContract.of(
+                        MERCHANT_WEBSITE_CHANNEL_CREATED,
+                        SCHEMA_VERSION_V1,
+                        MerchantWebsiteChannelCreatedIntegrationEvent.class,
+                        MerchantWebsiteChannelCreatedIntegrationEvent::merchantId
+                );
         RedpandaEventContract<SalesChannelEnabledIntegrationEvent> salesChannelEnabled =
                 RedpandaEventContract.of(
                         SALES_CHANNEL_ENABLED,
                         SCHEMA_VERSION_V1,
                         SalesChannelEnabledIntegrationEvent.class,
                         SalesChannelEnabledIntegrationEvent::salesChannelId
+                );
+        RedpandaEventContract<MerchantWebsiteChannelEnabledIntegrationEvent> merchantWebsiteChannelEnabled =
+                RedpandaEventContract.of(
+                        MERCHANT_WEBSITE_CHANNEL_ENABLED,
+                        SCHEMA_VERSION_V1,
+                        MerchantWebsiteChannelEnabledIntegrationEvent.class,
+                        MerchantWebsiteChannelEnabledIntegrationEvent::merchantId
                 );
         RedpandaEventContract<SalesChannelDisabledIntegrationEvent> salesChannelDisabled =
                 RedpandaEventContract.of(
@@ -270,7 +288,9 @@ public class ChannelRedpandaEventContractsConfig {
         List<RedpandaEventContract<?>> contracts = List.of(
                 salesChannelManifest,
                 salesChannelCreated,
+                merchantWebsiteChannelCreated,
                 salesChannelEnabled,
+                merchantWebsiteChannelEnabled,
                 salesChannelDisabled,
                 merchantApproved,
                 merchantSuspended,

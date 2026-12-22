@@ -3,11 +3,12 @@ package com.grab.service.merchandising.internal.config;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContract;
 import com.grab.outbox.redpanda.adapter.RedpandaEventContractContributor;
 import com.grab.security.core.SecurityManifestDeclaredIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.C2cSellerApprovedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantClosedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantReactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSuspendedIntegrationEvent;
-import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelCreatedIntegrationEvent;
 import com.grab.service.contract.event.merchandising.catalog.CatalogSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.catalog.ProductDeletedIntegrationEvent;
 import com.grab.service.contract.event.merchandising.catalog.ProductPresentationChangedIntegrationEvent;
@@ -59,10 +60,11 @@ public class MerchandisingRedpandaEventContractsConfig {
     public static final String CATALOG_VARIANT_DELETED = "merchandising.catalog.variant-deleted";
     public static final String CATALOG_VARIANT_RESTORED = "merchandising.catalog.variant-restored";
     public static final String MERCHANT_APPROVED = "account.merchant.approved";
+    public static final String C2C_SELLER_APPROVED = "account.merchant.c2c-seller-approved";
     public static final String MERCHANT_SUSPENDED = "account.merchant.suspended";
     public static final String MERCHANT_REACTIVATED = "account.merchant.reactivated";
     public static final String MERCHANT_CLOSED = "account.merchant.closed";
-    public static final String SALES_CHANNEL_CREATED = "channel.saleschannel.created";
+    public static final String MERCHANT_WEBSITE_CHANNEL_CREATED = "channel.saleschannel.merchant-website-created";
     public static final String WORKFLOW_TASK_DISPATCHED = "workflow.task.dispatched";
     public static final String WORKFLOW_TASK_OUTCOME = "workflow.task.outcome";
     private static final int SCHEMA_VERSION_V1 = 1;
@@ -216,6 +218,13 @@ public class MerchandisingRedpandaEventContractsConfig {
                         MerchantApprovedIntegrationEvent.class,
                         MerchantApprovedIntegrationEvent::merchantId
                 );
+        RedpandaEventContract<C2cSellerApprovedIntegrationEvent> c2cSellerApproved =
+                RedpandaEventContract.of(
+                        C2C_SELLER_APPROVED,
+                        SCHEMA_VERSION_V1,
+                        C2cSellerApprovedIntegrationEvent.class,
+                        C2cSellerApprovedIntegrationEvent::merchantId
+                );
         RedpandaEventContract<MerchantSuspendedIntegrationEvent> merchantSuspended =
                 RedpandaEventContract.of(
                         MERCHANT_SUSPENDED,
@@ -237,12 +246,12 @@ public class MerchandisingRedpandaEventContractsConfig {
                         MerchantClosedIntegrationEvent.class,
                         MerchantClosedIntegrationEvent::merchantId
                 );
-        RedpandaEventContract<SalesChannelCreatedIntegrationEvent> salesChannelCreated =
+        RedpandaEventContract<MerchantWebsiteChannelCreatedIntegrationEvent> merchantWebsiteChannelCreated =
                 RedpandaEventContract.of(
-                        SALES_CHANNEL_CREATED,
+                        MERCHANT_WEBSITE_CHANNEL_CREATED,
                         SCHEMA_VERSION_V1,
-                        SalesChannelCreatedIntegrationEvent.class,
-                        SalesChannelCreatedIntegrationEvent::salesChannelId
+                        MerchantWebsiteChannelCreatedIntegrationEvent.class,
+                        MerchantWebsiteChannelCreatedIntegrationEvent::merchantId
                 );
         RedpandaEventContract<WorkflowTaskDispatchEvent> workflowTaskDispatched =
                 RedpandaEventContract.of(
@@ -280,10 +289,11 @@ public class MerchandisingRedpandaEventContractsConfig {
                 variantDeleted,
                 variantRestored,
                 merchantApproved,
+                c2cSellerApproved,
                 merchantSuspended,
                 merchantReactivated,
                 merchantClosed,
-                salesChannelCreated,
+                merchantWebsiteChannelCreated,
                 workflowTaskDispatched,
                 workflowTaskOutcome
         );

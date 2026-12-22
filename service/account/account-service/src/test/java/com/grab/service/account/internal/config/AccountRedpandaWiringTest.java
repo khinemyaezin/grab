@@ -25,14 +25,17 @@ import com.grab.framework.messaging.publisher.MessageBrokerPublisher;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
 import com.grab.service.contract.event.account.identity.IdentitySecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.account.identity.UserRegisteredIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.C2cSellerApprovedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantReactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantRoleDeclarationDeclaredIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSecurityManifestDeclaredIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontActivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontCreatedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontDeactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontStatusChangedIntegrationEvent;
-import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
-import com.grab.service.contract.event.channel.saleschannel.SalesChannelEnabledIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelCreatedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelEnabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.catalog.CatalogSecurityManifestDeclaredIntegrationEvent;
 import com.grab.service.contract.event.merchandising.inventory.InventorySecurityManifestDeclaredIntegrationEvent;
@@ -152,10 +155,18 @@ class AccountRedpandaWiringTest {
                             MerchantApprovedIntegrationEvent.class,
                             AccountRedpandaEventContractsConfig.MERCHANT_APPROVED,
                             new MerchantApprovedIntegrationEvent(
-                                    "mer-1", "THIRD_PARTY", "SG", now, 1,
-                                    null, null, null, null, null, null
+                                    "mer-1", "THIRD_PARTY", "SG", now, 1
                             ),
                             "mer-1"
+                    );
+                    verifyManifestContract(
+                            registry,
+                            C2cSellerApprovedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.C2C_SELLER_APPROVED,
+                            new C2cSellerApprovedIntegrationEvent(
+                                    "mer-2", "12 Main", null, "Yangon", "YG", "11111", "MM", now, 1
+                            ),
+                            "mer-2"
                     );
                     verifyManifestContract(
                             registry,
@@ -175,6 +186,14 @@ class AccountRedpandaWiringTest {
                     );
                     verifyManifestContract(
                             registry,
+                            StorefrontActivatedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.STOREFRONT_ACTIVATED,
+                            new StorefrontActivatedIntegrationEvent(
+                                    "sf-1", "mer-1", now, 1),
+                            "sf-1"
+                    );
+                    verifyManifestContract(
+                            registry,
                             StorefrontStatusChangedIntegrationEvent.class,
                             AccountRedpandaEventContractsConfig.STOREFRONT_STATUS_CHANGED,
                             new StorefrontStatusChangedIntegrationEvent(
@@ -183,18 +202,26 @@ class AccountRedpandaWiringTest {
                     );
                     verifyManifestContract(
                             registry,
-                            SalesChannelCreatedIntegrationEvent.class,
-                            AccountRedpandaEventContractsConfig.SALES_CHANNEL_CREATED,
-                            new SalesChannelCreatedIntegrationEvent(
-                                    "ch-1", "Website", "WEBSITE", "SELLER", "mer-1", "ENABLED", "reg-1", "SGD", now, 1),
-                            "ch-1"
+                            StorefrontDeactivatedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.STOREFRONT_DEACTIVATED,
+                            new StorefrontDeactivatedIntegrationEvent(
+                                    "sf-1", "mer-1", now, 1),
+                            "sf-1"
                     );
                     verifyManifestContract(
                             registry,
-                            SalesChannelEnabledIntegrationEvent.class,
-                            AccountRedpandaEventContractsConfig.SALES_CHANNEL_ENABLED,
-                            new SalesChannelEnabledIntegrationEvent("ch-1", "WEBSITE", "mer-1", now, 1),
-                            "ch-1"
+                            MerchantWebsiteChannelCreatedIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.MERCHANT_WEBSITE_CHANNEL_CREATED,
+                            new MerchantWebsiteChannelCreatedIntegrationEvent(
+                                    "ch-1", "mer-1", now, 1),
+                            "mer-1"
+                    );
+                    verifyManifestContract(
+                            registry,
+                            MerchantWebsiteChannelEnabledIntegrationEvent.class,
+                            AccountRedpandaEventContractsConfig.MERCHANT_WEBSITE_CHANNEL_ENABLED,
+                            new MerchantWebsiteChannelEnabledIntegrationEvent("ch-1", "mer-1", now, 1),
+                            "mer-1"
                     );
 
                     Optional<RedpandaEventContract<?>> roleDeclarationContract =

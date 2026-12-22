@@ -8,6 +8,8 @@ import com.grab.outbox.redpanda.adapter.RedpandaEventContractRegistry;
 import com.grab.outbox.redpanda.adapter.RedpandaOutboxEventDispatcher;
 import com.grab.redpanda.adapter.config.RedpandaAdapterConfiguration;
 import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelCreatedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelEnabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelDisabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelEnabledIntegrationEvent;
@@ -62,12 +64,28 @@ class ChannelRedpandaWiringTest {
                                         .isEqualTo(ChannelRedpandaEventContractsConfig.SALES_CHANNEL_CREATED);
                                 assertThat(contract.schemaVersion()).isEqualTo(1);
                             });
+                    assertThat(registry.findByEventClass(MerchantWebsiteChannelCreatedIntegrationEvent.class))
+                            .isPresent()
+                            .get()
+                            .satisfies(contract -> {
+                                assertThat(contract.eventType())
+                                        .isEqualTo(ChannelRedpandaEventContractsConfig.MERCHANT_WEBSITE_CHANNEL_CREATED);
+                                assertThat(contract.schemaVersion()).isEqualTo(1);
+                            });
                     assertThat(registry.findByEventClass(SalesChannelEnabledIntegrationEvent.class))
                             .isPresent()
                             .get()
                             .satisfies(contract -> {
                                 assertThat(contract.eventType())
                                         .isEqualTo(ChannelRedpandaEventContractsConfig.SALES_CHANNEL_ENABLED);
+                                assertThat(contract.schemaVersion()).isEqualTo(1);
+                            });
+                    assertThat(registry.findByEventClass(MerchantWebsiteChannelEnabledIntegrationEvent.class))
+                            .isPresent()
+                            .get()
+                            .satisfies(contract -> {
+                                assertThat(contract.eventType())
+                                        .isEqualTo(ChannelRedpandaEventContractsConfig.MERCHANT_WEBSITE_CHANNEL_ENABLED);
                                 assertThat(contract.schemaVersion()).isEqualTo(1);
                             });
                     assertThat(registry.findByEventClass(SalesChannelDisabledIntegrationEvent.class))

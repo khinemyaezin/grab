@@ -14,7 +14,6 @@ import com.catalog.domain.exception.CatalogDomainValidationException;
 import com.catalog.domain.valueobject.ListingCapability;
 import com.catalog.domain.valueobject.ListingRestriction;
 import com.catalog.domain.valueobject.ProductStatus;
-import com.grab.framework.id.impl.CommonId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

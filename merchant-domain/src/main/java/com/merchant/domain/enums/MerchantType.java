@@ -1,9 +1,26 @@
 package com.merchant.domain.enums;
 
+import java.util.Locale;
+import java.util.Optional;
+
 public enum MerchantType {
     FIRST_PARTY_RETAILER,
     THIRD_PARTY,
     C2C_SELLER;
+
+    public static Optional<MerchantType> fromCode(String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        String trimmed = code.trim();
+        String normalized = trimmed.toUpperCase(Locale.ROOT);
+        for (MerchantType candidate : values()) {
+            if (candidate.name().equals(normalized)) {
+                return Optional.of(candidate);
+            }
+        }
+        return Optional.empty();
+    }
 
     public boolean requiresBusinessRegistration() {
         return switch (this) {
@@ -20,6 +37,10 @@ public enum MerchantType {
     }
 
     public boolean requiresRegisteredAddress() {
+        return this == C2C_SELLER;
+    }
+
+    public boolean requiresHomeDispatch() {
         return this == C2C_SELLER;
     }
 

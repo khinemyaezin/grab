@@ -4,7 +4,6 @@ import com.grab.framework.id.IdGenerator;
 import com.catalog.domain.aggregate.ProductVariant;
 import com.catalog.domain.valueobject.ProductVariation;
 import com.catalog.adapter.persistence.entity.ProductVariantEntity;
-import com.catalog.adapter.persistence.mapper.CentralMapperConfig;
 import com.grab.framework.id.Id;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

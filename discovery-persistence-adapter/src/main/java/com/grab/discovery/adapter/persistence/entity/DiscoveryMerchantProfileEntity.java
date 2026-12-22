@@ -16,7 +16,7 @@ import java.time.Instant;
 public class DiscoveryMerchantProfileEntity {
 
     @Id
-    @Column(name = "merchant_id", nullable = false, length = 255)
+    @Column(name = "merchant_id", nullable = false)
     private String merchantId;
 
     @Column(name = "seller_type", nullable = false, length = 64)

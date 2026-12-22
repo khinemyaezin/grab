@@ -5,6 +5,7 @@ import com.grab.framework.domain.Event;
 import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
+import com.grab.service.contract.event.account.merchant.C2cSellerApprovedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantApplicationStartedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantApprovedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantClosedIntegrationEvent;
@@ -13,11 +14,15 @@ import com.grab.service.contract.event.account.merchant.MerchantMemberRoleChange
 import com.grab.service.contract.event.account.merchant.MerchantProfileUpdatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantReactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSuspendedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontActivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontBrandingUpdatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontCreatedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontDeactivatedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.StorefrontStatusChangedIntegrationEvent;
 import com.merchant.application.model.read.GetMerchantQuery;
 import com.merchant.application.model.write.MerchantAccountResult;
+import com.merchant.domain.enums.MerchantType;
+import com.merchant.domain.enums.StorefrontStatus;
 import com.merchant.domain.event.MerchantApplicationStartedEvent;
 import com.merchant.domain.event.MerchantApprovedEvent;
 import com.merchant.domain.event.MerchantClosedEvent;
@@ -36,7 +41,10 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 public class MerchantLifecycleEventPublisher {
@@ -56,22 +64,36 @@ public class MerchantLifecycleEventPublisher {
         String merchantId = event.merchantId();
         String merchantType = event.merchantType();
         String primaryMarketCountryCode = event.primaryMarketCountryCode();
+        Instant occurredAt = event.occurredAt();
         int version = Math.toIntExact(event.aggregateVersion());
         MerchantApprovedIntegrationEvent integration = new MerchantApprovedIntegrationEvent(
                 merchantId,
                 merchantType,
                 primaryMarketCountryCode,
-                event.occurredAt(),
-                version,
-                event.addressLine1(),
-                event.addressLine2(),
-                event.addressCity(),
-                event.addressRegion(),
-                event.addressPostalCode(),
-                event.addressCountryCode()
+                occurredAt,
+                version
         );
-        List<Event> events = List.of(integration);
-        outbox.produce("MerchantAccount", merchantId, events);
+        List<Event> events = new ArrayList<>();
+        events.add(integration);
+        Optional<MerchantType> parsedType = MerchantType.fromCode(merchantType);
+        boolean requiresHomeDispatch = parsedType.map(MerchantType::requiresHomeDispatch).orElse(false);
+        if (requiresHomeDispatch) {
+            String resolvedCountry = resolveCountryCode(event.addressCountryCode(), primaryMarketCountryCode);
+            C2cSellerApprovedIntegrationEvent c2cEvent = new C2cSellerApprovedIntegrationEvent(
+                    merchantId,
+                    event.addressLine1(),
+                    event.addressLine2(),
+                    event.addressCity(),
+                    event.addressRegion(),
+                    event.addressPostalCode(),
+                    resolvedCountry,
+                    occurredAt,
+                    version
+            );
+            events.add(c2cEvent);
+        }
+        List<Event> immutableEvents = List.copyOf(events);
+        outbox.produce("MerchantAccount", merchantId, immutableEvents);
     }
 
     @EventListener
@@ -133,17 +155,33 @@ public class MerchantLifecycleEventPublisher {
     public void storefrontCreated(StorefrontCreatedEvent event) {
         String storefrontId = event.storefrontId();
         String merchantId = event.merchantId();
+        String status = event.status();
+        Instant occurredAt = event.occurredAt();
         int version = Math.toIntExact(event.aggregateVersion());
         StorefrontCreatedIntegrationEvent integration = new StorefrontCreatedIntegrationEvent(
                 storefrontId,
                 merchantId,
                 event.name(),
                 event.slug(),
-                event.status(),
-                event.occurredAt(),
+                status,
+                occurredAt,
                 version
         );
-        outbox.produce("Storefront", storefrontId, List.of(integration));
+        List<Event> events = new ArrayList<>();
+        events.add(integration);
+        Optional<StorefrontStatus> parsedStatus = StorefrontStatus.fromCode(status);
+        boolean active = parsedStatus.map(StorefrontStatus::isActive).orElse(false);
+        if (active) {
+            StorefrontActivatedIntegrationEvent activated = new StorefrontActivatedIntegrationEvent(
+                    storefrontId,
+                    merchantId,
+                    occurredAt,
+                    version
+            );
+            events.add(activated);
+        }
+        List<Event> immutableEvents = List.copyOf(events);
+        outbox.produce("Storefront", storefrontId, immutableEvents);
     }
 
     @EventListener
@@ -172,10 +210,38 @@ public class MerchantLifecycleEventPublisher {
 
     @EventListener
     public void storefrontStatus(StorefrontStatusChangedEvent event) {
+        String storefrontId = event.storefrontId();
+        String merchantId = event.merchantId();
+        String status = event.status();
+        Instant occurredAt = event.occurredAt();
         StorefrontStatusChangedIntegrationEvent integration = new StorefrontStatusChangedIntegrationEvent(
-                event.storefrontId(), event.merchantId(), event.slug(), event.previousStatus(), event.status(),
-                event.occurredAt(), 1);
-        outbox.produce("Storefront", event.storefrontId(), List.of(integration));
+                storefrontId, merchantId, event.slug(), event.previousStatus(), status,
+                occurredAt, 1);
+        List<Event> events = new ArrayList<>();
+        events.add(integration);
+        Optional<StorefrontStatus> parsedStatus = StorefrontStatus.fromCode(status);
+        boolean active = parsedStatus.map(StorefrontStatus::isActive).orElse(false);
+        if (active) {
+            StorefrontActivatedIntegrationEvent activated = new StorefrontActivatedIntegrationEvent(
+                    storefrontId,
+                    merchantId,
+                    occurredAt,
+                    1
+            );
+            events.add(activated);
+        }
+        boolean deactivated = parsedStatus.map(StorefrontStatus::isDeactivated).orElse(false);
+        if (deactivated) {
+            StorefrontDeactivatedIntegrationEvent deactivatedEvent = new StorefrontDeactivatedIntegrationEvent(
+                    storefrontId,
+                    merchantId,
+                    occurredAt,
+                    1
+            );
+            events.add(deactivatedEvent);
+        }
+        List<Event> immutableEvents = List.copyOf(events);
+        outbox.produce("Storefront", storefrontId, immutableEvents);
     }
 
     @EventListener
@@ -211,6 +277,13 @@ public class MerchantLifecycleEventPublisher {
         );
         List<Event> events = List.of(integration);
         outbox.produce("MerchantMember", memberId, events);
+    }
+
+    private String resolveCountryCode(String addressCountry, String primaryMarketCountryCode) {
+        if (addressCountry != null && !addressCountry.isBlank()) {
+            return addressCountry;
+        }
+        return primaryMarketCountryCode;
     }
 
     private String merchantType(MerchantLifecycleEvent event) {

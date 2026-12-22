@@ -5,7 +5,7 @@ import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.inbox.ProcessedEventRepository;
 import com.grab.outbox.infrastructure.inbox.AbstractIntegrationEventListener;
-import com.grab.service.contract.event.account.merchant.StorefrontCreatedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontActivatedIntegrationEvent;
 import com.merchant.application.model.write.LinkDefaultStorefrontChannelCommand;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
@@ -15,7 +15,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Component
 public class StorefrontCreatedChannelLinkListener extends AbstractIntegrationEventListener {
     private static final String CONSUMER_KEY = "merchant.link-storefront-channel";
-    private static final String ACTIVE_STATUS = "ACTIVE";
 
     private final CommandBus commandBus;
     private final IdGenerator idGenerator;
@@ -32,14 +31,11 @@ public class StorefrontCreatedChannelLinkListener extends AbstractIntegrationEve
     }
 
     @EventListener
-    public void onStorefrontCreated(StorefrontCreatedIntegrationEvent event) {
-        if (!ACTIVE_STATUS.equalsIgnoreCase(event.status())) {
-            return;
-        }
+    public void onStorefrontActivated(StorefrontActivatedIntegrationEvent event) {
         processDelivery(CONSUMER_KEY, () -> linkStorefront(event));
     }
 
-    private void linkStorefront(StorefrontCreatedIntegrationEvent event) {
+    private void linkStorefront(StorefrontActivatedIntegrationEvent event) {
         Id merchantId = idGenerator.convertIdFrom(event.merchantId());
         Id storefrontId = idGenerator.convertIdFrom(event.storefrontId());
         LinkDefaultStorefrontChannelCommand command =

@@ -9,7 +9,6 @@ import com.catalog.domain.aggregate.ProductMedia;
 import com.catalog.domain.aggregate.ProductVariant;
 import com.catalog.adapter.persistence.entity.ProductDescriptionEntity;
 import com.catalog.adapter.persistence.entity.ProductEntity;
-import com.catalog.adapter.persistence.mapper.CentralMapperConfig;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 

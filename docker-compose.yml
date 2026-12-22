@@ -235,7 +235,7 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
       REDPANDA_CONSUMER_ENABLED: "${MERCHANDISING_REDPANDA_CONSUMER_ENABLED:-true}"
       REDPANDA_CONSUMER_GROUP_ID: "${MERCHANDISING_REDPANDA_CONSUMER_GROUP_ID:-grab.merchandising.events.v1}"
-      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${MERCHANDISING_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched}"
+      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${MERCHANDISING_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched,account.merchant.approved,account.merchant.c2c-seller-approved,account.merchant.suspended,account.merchant.reactivated,account.merchant.closed,channel.saleschannel.merchant-website-created,merchandising.catalog.product-presentation-changed,merchandising.catalog.product-deleted,merchandising.catalog.variant-added,merchandising.catalog.variant-updated,merchandising.catalog.variant-deleted,merchandising.catalog.variant-restored}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8082/actuator/health/readiness || exit 1"]
       interval: 10s
@@ -279,7 +279,7 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: "${SPRING_KAFKA_BOOTSTRAP_SERVERS:-redpanda:9092}"
       REDPANDA_CONSUMER_ENABLED: "${CHANNEL_REDPANDA_CONSUMER_ENABLED:-true}"
       REDPANDA_CONSUMER_GROUP_ID: "${CHANNEL_REDPANDA_CONSUMER_GROUP_ID:-grab.channel.events.v1}"
-      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${CHANNEL_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched,account.merchant.approved}"
+      REDPANDA_CONSUMER_SUBSCRIBED_EVENTS: "${CHANNEL_REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:-workflow.task.dispatched,account.merchant.approved,account.merchant.suspended,account.merchant.reactivated,account.merchant.closed,account.merchant.storefront-status-changed,channel.saleschannel.enabled,channel.saleschannel.disabled,merchandising.catalog.product-published-to-channel,merchandising.catalog.product-unpublished-from-channel,merchandising.catalog.product-presentation-changed,merchandising.catalog.product-status-changed,merchandising.catalog.product-deleted,merchandising.catalog.variant-added,merchandising.catalog.variant-updated,merchandising.catalog.variant-deleted,merchandising.catalog.variant-restored,merchandising.inventory.location-linked-to-channel,merchandising.inventory.location-unlinked-from-channel,merchandising.inventory.location-status-changed,merchandising.inventory.stock-adjusted,merchandising.inventory.stock-received,merchandising.inventory.stock-reserved,merchandising.inventory.stock-shipped,merchandising.inventory.status-changed}"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8083/actuator/health/readiness || exit 1"]
       interval: 10s

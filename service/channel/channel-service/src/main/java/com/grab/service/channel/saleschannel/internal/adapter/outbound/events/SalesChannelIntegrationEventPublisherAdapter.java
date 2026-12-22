@@ -6,6 +6,8 @@ import com.grab.framework.event.DomainEventProducer;
 import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.service.channel.saleschannel.internal.adapter.RegionCurrencyLookup;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelCreatedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelEnabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelDisabledIntegrationEvent;
 import com.grab.service.contract.event.channel.saleschannel.SalesChannelEnabledIntegrationEvent;
@@ -14,10 +16,13 @@ import com.saleschannel.application.port.outbound.SalesChannelIntegrationEventPu
 import com.saleschannel.domain.event.SalesChannelCreatedEvent;
 import com.saleschannel.domain.event.SalesChannelDisabledEvent;
 import com.saleschannel.domain.event.SalesChannelEnabledEvent;
+import com.saleschannel.domain.policy.SalesChannelWebsitePolicy;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +34,7 @@ public class SalesChannelIntegrationEventPublisherAdapter implements SalesChanne
     private final QueryBus queryBus;
     private final IdGenerator idGenerator;
     private final RegionCurrencyLookup regionCurrencyLookup;
+    private final SalesChannelWebsitePolicy websitePolicy;
 
     public SalesChannelIntegrationEventPublisherAdapter(
             @Qualifier("salesChannelDomainEventProducer") DomainEventProducer outbox,
@@ -40,6 +46,7 @@ public class SalesChannelIntegrationEventPublisherAdapter implements SalesChanne
         this.queryBus = queryBus;
         this.idGenerator = idGenerator;
         this.regionCurrencyLookup = regionCurrencyLookup;
+        this.websitePolicy = new SalesChannelWebsitePolicy();
     }
 
     @Override
@@ -57,35 +64,65 @@ public class SalesChannelIntegrationEventPublisherAdapter implements SalesChanne
             Optional<String> currencyOpt = regionCurrencyLookup.findCurrencyCode(defaultRegionId);
             defaultCurrencyCode = currencyOpt.orElse(null);
         }
+        String type = event.type();
+        String merchantId = event.merchantId();
+        Instant occurredAt = event.occurredAt();
         SalesChannelCreatedIntegrationEvent integrationEvent = new SalesChannelCreatedIntegrationEvent(
                 salesChannelId,
                 event.name(),
-                event.type(),
+                type,
                 event.owner(),
-                event.merchantId(),
+                merchantId,
                 event.status(),
                 defaultRegionId,
                 defaultCurrencyCode,
-                event.occurredAt(),
+                occurredAt,
                 EVENT_VERSION
         );
-        List<Event> events = List.of(integrationEvent);
-        outbox.produce("SalesChannel", salesChannelId, events);
+        List<Event> events = new ArrayList<>();
+        events.add(integrationEvent);
+        if (websitePolicy.isMerchantWebsite(type, merchantId)) {
+            MerchantWebsiteChannelCreatedIntegrationEvent websiteEvent =
+                    new MerchantWebsiteChannelCreatedIntegrationEvent(
+                            salesChannelId,
+                            merchantId,
+                            occurredAt,
+                            EVENT_VERSION
+                    );
+            events.add(websiteEvent);
+        }
+        List<Event> immutableEvents = List.copyOf(events);
+        outbox.produce("SalesChannel", salesChannelId, immutableEvents);
     }
 
     @Override
     @EventListener
     public void publishSalesChannelEnabled(SalesChannelEnabledEvent event) {
         String salesChannelId = event.salesChannelId();
+        String type = event.type();
+        String merchantId = event.merchantId();
+        Instant occurredAt = event.occurredAt();
         SalesChannelEnabledIntegrationEvent integrationEvent = new SalesChannelEnabledIntegrationEvent(
                 salesChannelId,
-                event.type(),
-                event.merchantId(),
-                event.occurredAt(),
+                type,
+                merchantId,
+                occurredAt,
                 EVENT_VERSION
         );
-        List<Event> events = List.of(integrationEvent);
-        outbox.produce("SalesChannel", salesChannelId, events);
+        List<Event> events = new ArrayList<>();
+        events.add(integrationEvent);
+        if (websitePolicy.isMerchantWebsite(type, merchantId)) {
+            MerchantWebsiteChannelEnabledIntegrationEvent websiteEvent =
+                    new MerchantWebsiteChannelEnabledIntegrationEvent(
+                            salesChannelId,
+                            merchantId,
+                            occurredAt,
+                            EVENT_VERSION
+                    );
+            events.add(websiteEvent);
+        }
+        List<Event> immutableEvents = List.copyOf(events);
+        outbox.produce("SalesChannel", salesChannelId, immutableEvents);
     }
 
     @Override

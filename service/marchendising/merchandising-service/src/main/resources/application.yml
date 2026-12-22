@@ -223,5 +223,5 @@ redpanda:
     retry-backoff: ${REDPANDA_CONSUMER_RETRY_BACKOFF:2s}
     dead-letter-topic: ${REDPANDA_CONSUMER_DEAD_LETTER_TOPIC:}
     replay-window: ${REDPANDA_CONSUMER_REPLAY_WINDOW:7d}
-    subscribed-events: ${REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:}
+    subscribed-events: ${REDPANDA_CONSUMER_SUBSCRIBED_EVENTS:workflow.task.dispatched,account.merchant.approved,account.merchant.c2c-seller-approved,account.merchant.suspended,account.merchant.reactivated,account.merchant.closed,channel.saleschannel.merchant-website-created,merchandising.catalog.product-presentation-changed,merchandising.catalog.product-deleted,merchandising.catalog.variant-added,merchandising.catalog.variant-updated,merchandising.catalog.variant-deleted,merchandising.catalog.variant-restored}
     ignored-events: ${REDPANDA_CONSUMER_IGNORED_EVENTS:}

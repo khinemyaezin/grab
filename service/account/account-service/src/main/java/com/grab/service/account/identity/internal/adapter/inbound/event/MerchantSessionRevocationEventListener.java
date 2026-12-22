@@ -2,7 +2,7 @@ package com.grab.service.account.identity.internal.adapter.inbound.event;
 
 import com.grab.service.contract.event.account.merchant.MerchantClosedIntegrationEvent;
 import com.grab.service.contract.event.account.merchant.MerchantSuspendedIntegrationEvent;
-import com.grab.service.contract.event.account.merchant.StorefrontStatusChangedIntegrationEvent;
+import com.grab.service.contract.event.account.merchant.StorefrontDeactivatedIntegrationEvent;
 import com.grab.framework.cqrs.command.CommandBus;
 import com.grab.framework.inbox.ProcessedEventRepository;
 import com.grab.outbox.infrastructure.inbox.AbstractIntegrationEventListener;
@@ -43,11 +43,8 @@ public class MerchantSessionRevocationEventListener extends AbstractIntegrationE
     }
 
     @EventListener
-    public void onStorefrontStatusChanged(StorefrontStatusChangedIntegrationEvent event) {
+    public void onStorefrontDeactivated(StorefrontDeactivatedIntegrationEvent event) {
         processDelivery("identity.revoke-storefront-sessions", () -> {
-            if (!"SUSPENDED".equals(event.status()) && !"CLOSED".equals(event.status())) {
-                return;
-            }
             RevokeSessionsByScopeCommand command = new RevokeSessionsByScopeCommand(
                     MERCHANT_STOREFRONT_SCOPE,
                     event.storefrontId()

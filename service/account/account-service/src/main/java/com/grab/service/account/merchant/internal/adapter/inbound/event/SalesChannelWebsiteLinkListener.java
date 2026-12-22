@@ -5,8 +5,8 @@ import com.grab.framework.id.Id;
 import com.grab.framework.id.IdGenerator;
 import com.grab.framework.inbox.ProcessedEventRepository;
 import com.grab.outbox.infrastructure.inbox.AbstractIntegrationEventListener;
-import com.grab.service.contract.event.channel.saleschannel.SalesChannelCreatedIntegrationEvent;
-import com.grab.service.contract.event.channel.saleschannel.SalesChannelEnabledIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelCreatedIntegrationEvent;
+import com.grab.service.contract.event.channel.saleschannel.MerchantWebsiteChannelEnabledIntegrationEvent;
 import com.merchant.application.model.write.LinkDefaultStorefrontChannelCommand;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
@@ -16,7 +16,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Component
 public class SalesChannelWebsiteLinkListener extends AbstractIntegrationEventListener {
     private static final String CONSUMER_KEY = "merchant.link-channel-storefront";
-    private static final String WEBSITE_TYPE = "WEBSITE";
 
     private final CommandBus commandBus;
     private final IdGenerator idGenerator;
@@ -33,32 +32,17 @@ public class SalesChannelWebsiteLinkListener extends AbstractIntegrationEventLis
     }
 
     @EventListener
-    public void onSalesChannelCreated(SalesChannelCreatedIntegrationEvent event) {
-        String type = event.type();
+    public void onMerchantWebsiteChannelCreated(MerchantWebsiteChannelCreatedIntegrationEvent event) {
         String merchantId = event.merchantId();
-        if (!isMerchantWebsite(type, merchantId)) {
-            return;
-        }
         String salesChannelId = event.salesChannelId();
         processDelivery(CONSUMER_KEY, () -> linkChannel(merchantId, salesChannelId));
     }
 
     @EventListener
-    public void onSalesChannelEnabled(SalesChannelEnabledIntegrationEvent event) {
-        String type = event.type();
+    public void onMerchantWebsiteChannelEnabled(MerchantWebsiteChannelEnabledIntegrationEvent event) {
         String merchantId = event.merchantId();
-        if (!isMerchantWebsite(type, merchantId)) {
-            return;
-        }
         String salesChannelId = event.salesChannelId();
         processDelivery(CONSUMER_KEY, () -> linkChannel(merchantId, salesChannelId));
-    }
-
-    private boolean isMerchantWebsite(String type, String merchantId) {
-        if (!WEBSITE_TYPE.equalsIgnoreCase(type)) {
-            return false;
-        }
-        return merchantId != null && !merchantId.isBlank();
     }
 
     private void linkChannel(String merchantIdValue, String salesChannelIdValue) {
