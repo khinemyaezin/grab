@@ -20,7 +20,7 @@ import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/categories")
+@RequestMapping("/api/v1/catalog/categories")
 @RequiredArgsConstructor
 public class SellerCategoryController {
 

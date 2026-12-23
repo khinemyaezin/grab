@@ -1,7 +1,9 @@
 package com.grab.service.sellerbff.internal.adapter.inbound.rest.assembler;
 
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.ProductSummaryResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.CatalogCapabilities;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerProductApiLinks;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerWorkflowApiLinks;
 import org.springframework.data.domain.Page;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.IanaLinkRelations;
@@ -14,19 +16,36 @@ import java.util.List;
 @Component
 public class ProductSummaryModelAssembler implements RepresentationModelAssembler<ProductSummaryResponse, EntityModel<ProductSummaryResponse>> {
 
+    private static final CatalogCapabilities DEFAULT_FULL_CAPABILITIES =
+            new CatalogCapabilities(true, true, false, true, true);
+
     @Override
     public EntityModel<ProductSummaryResponse> toModel(ProductSummaryResponse summary) {
+        return toModel(summary, DEFAULT_FULL_CAPABILITIES);
+    }
+
+    public EntityModel<ProductSummaryResponse> toModel(
+            ProductSummaryResponse summary,
+            CatalogCapabilities capabilities
+    ) {
         if (summary == null) {
             return null;
         }
+        CatalogCapabilities effective = capabilities != null ? capabilities : DEFAULT_FULL_CAPABILITIES;
         EntityModel<ProductSummaryResponse> model = EntityModel.of(summary);
         if (summary.productId() != null) {
             String productId = summary.productId();
             model.add(SellerProductApiLinks.getProduct(productId));
-            if ("ARCHIVED".equalsIgnoreCase(summary.status())) {
-                model.add(SellerProductApiLinks.restoreProduct(productId));
-            } else {
-                model.add(SellerProductApiLinks.deleteProduct(productId));
+            boolean archived = "ARCHIVED".equalsIgnoreCase(summary.status());
+            if (effective.canWriteCatalog()) {
+                if (archived) {
+                    model.add(SellerProductApiLinks.restoreProduct(productId));
+                } else {
+                    model.add(SellerProductApiLinks.deleteProduct(productId));
+                    if (effective.quickListingMode()) {
+                        model.add(SellerProductApiLinks.getQuickListing(productId));
+                    }
+                }
             }
         }
         return model;
@@ -39,9 +58,12 @@ public class ProductSummaryModelAssembler implements RepresentationModelAssemble
             String categoryId,
             String productStatus,
             int page,
-            int size) {
+            int size,
+            CatalogCapabilities capabilities
+    ) {
+        CatalogCapabilities effective = capabilities != null ? capabilities : DEFAULT_FULL_CAPABILITIES;
         List<EntityModel<ProductSummaryResponse>> items = products.getContent().stream()
-                .map(this::toModel)
+                .map(summary -> toModel(summary, effective))
                 .toList();
         PagedModel.PageMetadata metadata = new PagedModel.PageMetadata(size, page, products.getTotalElements());
         PagedModel<EntityModel<ProductSummaryResponse>> model = PagedModel.of(items, metadata);
@@ -50,7 +72,12 @@ public class ProductSummaryModelAssembler implements RepresentationModelAssemble
                 .withSelfRel());
         model.add(SellerProductApiLinks.listProducts());
         model.add(SellerProductApiLinks.searchProducts(null, null, null, null, null, null));
-        model.add(SellerProductApiLinks.createProduct());
+        if (effective.canWriteCatalog()) {
+            model.add(SellerWorkflowApiLinks.createSellableProduct());
+            if (effective.canWriteVariantMatrix()) {
+                model.add(SellerProductApiLinks.createProduct());
+            }
+        }
         if (products.hasPrevious()) {
             model.add(SellerProductApiLinks.searchProducts(query, variantStatus, categoryId, productStatus, page - 1, size)
                     .expand()

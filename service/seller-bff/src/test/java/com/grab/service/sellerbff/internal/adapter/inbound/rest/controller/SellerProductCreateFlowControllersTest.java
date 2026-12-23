@@ -16,12 +16,14 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.Pro
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.VariantResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.VariationMatrixResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerApiRootController;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerCatalogCapabilityResolver;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerCatalogRootController;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerInventoryRootController;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerPricingRootController;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerInventoryCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerInventoryQueryService;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerMerchantQueryService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerProductCommandService;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerProductQueryService;
 import org.junit.jupiter.api.AfterEach;
@@ -74,8 +76,11 @@ class SellerProductCreateFlowControllersTest {
         assertThat(eventStreamLink).isPresent();
         assertThat(eventStreamLink.get().getHref()).endsWith("/api/v1/events/stream");
 
-        SellerCatalogRootController catalogRootController = new SellerCatalogRootController();
-        ResponseEntity<RepresentationModel<?>> catalogRoot = catalogRootController.root();
+        SellerMerchantQueryService merchantQueryService = mock(SellerMerchantQueryService.class);
+        SellerCatalogRootController catalogRootController = new SellerCatalogRootController(
+                new SellerCatalogCapabilityResolver(merchantQueryService)
+        );
+        ResponseEntity<RepresentationModel<?>> catalogRoot = catalogRootController.root(testPrincipal());
         assertThat(catalogRoot.getBody()).isNotNull();
         Optional<Link> stagedUploadLink = catalogRoot.getBody().getLink("create-staged-media-upload");
         assertThat(stagedUploadLink).isPresent();
@@ -216,12 +221,14 @@ class SellerProductCreateFlowControllersTest {
     void getProductReturnsFullEnrichedProductShapeForPostCreateRedirect() {
         SellerProductCommandService commandService = mock(SellerProductCommandService.class);
         SellerProductQueryService queryService = mock(SellerProductQueryService.class);
+        SellerMerchantQueryService merchantQueryService = mock(SellerMerchantQueryService.class);
         SellerProductController controller = new SellerProductController(
                 commandService,
                 queryService,
                 new ProductModelAssembler(),
                 new ProductSummaryModelAssembler(),
-                new VariantModelAssembler()
+                new VariantModelAssembler(),
+                new SellerCatalogCapabilityResolver(merchantQueryService)
         );
 
         ProductResponse fullProduct = new ProductResponse(

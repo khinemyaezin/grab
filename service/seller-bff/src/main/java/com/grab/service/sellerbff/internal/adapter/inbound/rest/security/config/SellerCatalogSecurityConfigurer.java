@@ -20,53 +20,57 @@ final class SellerCatalogSecurityConfigurer implements SellerModuleSecurityConfi
                 .authenticated();
         access.requestMatchers(HEAD, "/api/v1/catalog")
                 .authenticated();
-        access.requestMatchers(GET, "/api/v1/products",
-                        "/api/v1/products/{productId}",
-                        "/api/v1/products/by-slug/{slug}",
-                        "/api/v1/products/{productId}/variants/{variantId}")
+        access.requestMatchers(GET, "/api/v1/catalog/products",
+                        "/api/v1/catalog/products/{productId}",
+                        "/api/v1/catalog/products/{productId}/quick-listing",
+                        "/api/v1/catalog/products/by-slug/{slug}",
+                        "/api/v1/catalog/products/{productId}/variants/{variantId}",
+                        "/api/v1/catalog/products/quick-listing-context")
                 .hasAuthority(CatalogAuthorityManifest.READ);
-        access.requestMatchers(HEAD, "/api/v1/products",
-                        "/api/v1/products/{productId}",
-                        "/api/v1/products/by-slug/{slug}",
-                        "/api/v1/products/{productId}/variants/{variantId}")
+        access.requestMatchers(HEAD, "/api/v1/catalog/products",
+                        "/api/v1/catalog/products/{productId}",
+                        "/api/v1/catalog/products/{productId}/quick-listing",
+                        "/api/v1/catalog/products/by-slug/{slug}",
+                        "/api/v1/catalog/products/{productId}/variants/{variantId}",
+                        "/api/v1/catalog/quick-listing-context")
                 .hasAuthority(CatalogAuthorityManifest.READ);
-        access.requestMatchers(POST, "/api/v1/products",
-                        "/api/v1/products/{productId}/publish",
-                        "/api/v1/products/{productId}/suspend",
-                        "/api/v1/products/{productId}/restore",
-                        "/api/v1/products/{productId}/variants/{variantId}/restore",
+        access.requestMatchers(POST, "/api/v1/catalog/products",
+                        "/api/v1/catalog/products/{productId}/publish",
+                        "/api/v1/catalog/products/{productId}/suspend",
+                        "/api/v1/catalog/products/{productId}/restore",
+                        "/api/v1/catalog/products/{productId}/variants/{variantId}/restore",
                         "/api/v1/catalog/media/staged-uploads",
                         "/api/v1/catalog/media/products/{productId}/uploads",
                         "/api/v1/catalog/media/products/{productId}/variants/{variantId}/batch")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);
         access.requestMatchers(POST, "/api/v1/catalog/variation-matrix")
                 .hasAuthority(CatalogAuthorityManifest.READ);
-        access.requestMatchers(PUT, "/api/v1/products/{productId}",
-                        "/api/v1/products/{productId}/descriptions",
+        access.requestMatchers(PUT, "/api/v1/catalog/products/{productId}",
+                        "/api/v1/catalog/products/{productId}/descriptions",
                         "/api/v1/catalog/media/products/{productId}")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);
-        access.requestMatchers(DELETE, "/api/v1/products/{productId}",
-                        "/api/v1/products/{productId}/variants/{variantId}")
+        access.requestMatchers(DELETE, "/api/v1/catalog/products/{productId}",
+                        "/api/v1/catalog/products/{productId}/variants/{variantId}")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);
-        access.requestMatchers(PATCH, "/api/v1/products/{productId}/status")
+        access.requestMatchers(PATCH, "/api/v1/catalog/products/{productId}/status")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);
-        access.requestMatchers(GET, "/api/v1/categories/tree",
-                        "/api/v1/categories/leaf-nodes",
-                        "/api/v1/categories/{categoryId}",
-                        "/api/v1/categories/{categoryId}/children",
+        access.requestMatchers(GET, "/api/v1/catalog/categories/tree",
+                        "/api/v1/catalog/categories/leaf-nodes",
+                        "/api/v1/catalog/categories/{categoryId}",
+                        "/api/v1/catalog/categories/{categoryId}/children",
                         "/api/v1/variant-options",
                         "/api/v1/variant-options/types")
                 .hasAuthority(CatalogAuthorityManifest.READ);
-        access.requestMatchers(HEAD, "/api/v1/categories/tree",
-                        "/api/v1/categories/leaf-nodes",
-                        "/api/v1/categories/{categoryId}",
-                        "/api/v1/categories/{categoryId}/children",
+        access.requestMatchers(HEAD, "/api/v1/catalog/categories/tree",
+                        "/api/v1/catalog/categories/leaf-nodes",
+                        "/api/v1/catalog/categories/{categoryId}",
+                        "/api/v1/catalog/categories/{categoryId}/children",
                         "/api/v1/variant-options",
                         "/api/v1/variant-options/types")
                 .hasAuthority(CatalogAuthorityManifest.READ);
-        access.requestMatchers(POST, "/api/v1/categories")
+        access.requestMatchers(POST, "/api/v1/catalog/categories")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);
-        access.requestMatchers(DELETE, "/api/v1/categories/{categoryId}")
+        access.requestMatchers(DELETE, "/api/v1/catalog/categories/{categoryId}")
                 .hasAuthority(CatalogAuthorityManifest.WRITE);
     }
 }

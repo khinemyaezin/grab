@@ -32,7 +32,7 @@ public final class SellerDiscoveryApiLinks {
     }
 
     public static Link catalogRoot() {
-        return linkTo(methodOn(SellerCatalogRootController.class).root())
+        return linkTo(methodOn(SellerCatalogRootController.class).root(null))
                 .withRel("get-catalog-root");
     }
 

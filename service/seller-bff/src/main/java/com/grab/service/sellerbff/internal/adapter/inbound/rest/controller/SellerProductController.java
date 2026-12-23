@@ -13,6 +13,8 @@ import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.Pro
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.ProductSummaryResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.ReplaceProductDescriptionsResponse;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.dto.response.VariantResponse;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.CatalogCapabilities;
+import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerCatalogCapabilityResolver;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.hateoas.SellerProductApiLinks;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.security.principal.SellerSecurityPrincipal;
 import com.grab.service.sellerbff.internal.adapter.inbound.rest.service.SellerProductCommandService;
@@ -40,7 +42,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 
 @RestController
-@RequestMapping("/api/v1/products")
+@RequestMapping("/api/v1/catalog/products")
 @RequiredArgsConstructor
 public class SellerProductController {
 
@@ -49,6 +51,7 @@ public class SellerProductController {
     private final ProductModelAssembler productModelAssembler;
     private final ProductSummaryModelAssembler productSummaryModelAssembler;
     private final VariantModelAssembler variantModelAssembler;
+    private final SellerCatalogCapabilityResolver capabilityResolver;
 
     @PostMapping
     @Operation(description = "HAL relation create-product creates a product. Follow get-product in the result to retrieve it.")
@@ -56,19 +59,21 @@ public class SellerProductController {
             @Valid @RequestBody CreateProductRequest request,
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
         ProductResponse response = productCommandService.createProduct(principal.requiredScopeId(), request);
+        CatalogCapabilities capabilities = capabilityResolver.resolve(principal);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(response.id())
                 .toUri();
-        return ResponseEntity.created(location).body(productModelAssembler.toCommandModel(response));
+        return ResponseEntity.created(location).body(productModelAssembler.toCommandModel(response, capabilities));
     }
 
     @GetMapping("/{productId}")
     public ResponseEntity<EntityModel<ProductResponse>> getProduct(
             @PathVariable String productId,
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
+        CatalogCapabilities capabilities = capabilityResolver.resolve(principal);
         return productQueryService.getProduct(principal.requiredScopeId(), productId)
-                .map(productModelAssembler::toModel)
+                .map(product -> productModelAssembler.toModel(product, capabilities))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -77,8 +82,9 @@ public class SellerProductController {
     public ResponseEntity<EntityModel<ProductResponse>> getProductBySlug(
             @PathVariable String slug,
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
+        CatalogCapabilities capabilities = capabilityResolver.resolve(principal);
         return productQueryService.getProductBySlug(principal.requiredScopeId(), slug)
-                .map(productModelAssembler::toModel)
+                .map(product -> productModelAssembler.toModel(product, capabilities))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -95,10 +101,11 @@ public class SellerProductController {
             @RequestParam(required = false, defaultValue = "20") Integer size) {
         int resolvedPage = page != null ? page : 0;
         int resolvedSize = size != null ? size : 20;
+        CatalogCapabilities capabilities = capabilityResolver.resolve(principal);
         Page<ProductSummaryResponse> productPage = productQueryService.searchProducts(
                 principal.requiredScopeId(), query, variantStatus, categoryId, productStatus, resolvedPage, resolvedSize);
         return ResponseEntity.ok(productSummaryModelAssembler.toPageModel(
-                productPage, query, variantStatus, categoryId, productStatus, resolvedPage, resolvedSize));
+                productPage, query, variantStatus, categoryId, productStatus, resolvedPage, resolvedSize, capabilities));
     }
 
     @PutMapping("/{productId}")
@@ -108,7 +115,8 @@ public class SellerProductController {
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
         ProductResponse response = productCommandService.updateProduct(
                 principal.requiredScopeId(), productId, request);
-        return ResponseEntity.ok(productModelAssembler.toCommandModel(response));
+        CatalogCapabilities capabilities = capabilityResolver.resolve(principal);
+        return ResponseEntity.ok(productModelAssembler.toCommandModel(response, capabilities));
     }
 
     @DeleteMapping("/{productId}")
@@ -126,7 +134,8 @@ public class SellerProductController {
             @AuthenticationPrincipal SellerSecurityPrincipal principal) {
         ProductResponse response = productCommandService.updateProductStatus(
                 principal.requiredScopeId(), productId, request);
-        return ResponseEntity.ok(productModelAssembler.toCommandModel(response));
+        CatalogCapabilities capabilities = capabilityResolver.resolve(principal);
+        return ResponseEntity.ok(productModelAssembler.toCommandModel(response, capabilities));
     }
 
     @PutMapping("/{productId}/descriptions")
